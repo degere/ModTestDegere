@@ -92,14 +92,17 @@ end
 local function generate_seed()
     if cfg.seed_mode == "fixed" then
         return cfg.fixed_seed
-    elseif cfg.seed_mode == "date" then
-        local t = os.time and os.time() or game.time() or 0
-        return math.floor(t % 2147483647)
     end
-    -- random: fuente de entropía del juego + reloj
-    local t = (game and game.time and game.time()) or 0
-    local r = math.random(0, 2147483646)
-    return (t * 31 + r) % 2147483647
+    -- Defensivo: ninguna de las fuentes de entropía puede romper new_run
+    local t = 0
+    pcall(function()
+        if game and game.time then t = tonumber(game.time()) or 0 end
+    end)
+    local r = 0
+    pcall(function() r = math.random(0, 2147483646) end)
+    local seed = math.floor((t * 31 + r) % 2147483647)
+    if seed == 0 then seed = 12345 end
+    return seed
 end
 
 -- PRNG aritmético puro (compatible con el Lua 5.1 del motor, sin bitops):

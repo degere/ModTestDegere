@@ -73,7 +73,9 @@ end
 function load_state(m_data)
     pcall(function()
         local saved = m_data and m_data.roguelike
-        if saved and saved.seed ~= nil then
+        -- seed > 0: datos válidos (los guardados creados antes de new_run
+        -- tienen seed 0 y se tratan como partida sin el mod)
+        if saved and saved.seed ~= nil and saved.seed > 0 then
             roguelike_core.set_state({
                 seed      = saved.seed or 0,
                 attempt   = saved.attempt or 0,
@@ -90,10 +92,28 @@ function load_state(m_data)
                 saved.seed or 0, saved.attempt or 0, saved.level or 1,
                 tostring(saved.active))
         else
-            -- Primera carga (nueva partida o partida sin el mod instalado)
+            -- Sin datos: partida nueva (o sin el mod). El modo se fija AQUÍ
+            -- también, porque el autosave inicial puede crearse antes de que
+            -- el motor dispare on_game_load.
             run_fresh = true
+            read_mode()
+            log("sin datos de run: se iniciará una nueva (modo: %s)",
+                tostring(roguelike_core.is_mode_active()))
         end
     end)
+end
+
+-- Lee la casilla "Modo Roguelike" escrita por la UI de nueva partida
+function read_mode()
+    local active = false
+    pcall(function()
+        local cfg = axr_main and axr_main.config
+        active = cfg and cfg:r_value("character_creation",
+            "new_game_roguelike_mode", 1) == true
+    end)
+    roguelike_core.get_raw_state().mode = active and "roguelike" or nil
+    log("modo roguelike activo: %s", tostring(active))
+    return active
 end
 
 -- Se dispara tras load_state, con los datos ya restaurados y sin db.actor
@@ -102,16 +122,8 @@ function on_game_load()
     level_change_pending = false
     if run_fresh then
         run_fresh = false
+        read_mode()
         roguelike_core.new_run(nil)
-        -- El modo se decidió en la pantalla de nueva partida (casilla
-        -- "Modo Roguelike" escrita en character_creation por ui_mm_faction_select)
-        pcall(function()
-            local cfg = axr_main and axr_main.config
-            local active = cfg and cfg:r_value("character_creation",
-                "new_game_roguelike_mode", 1) == true
-            roguelike_core.get_raw_state().mode = active and "roguelike" or nil
-            roguelike_core.log("modo roguelike activo: %s", tostring(active))
-        end)
         pending_announce = "new"
     end
 end
@@ -119,14 +131,18 @@ end
 -- Primer tick con db.actor disponible: sitio seguro para avisar al jugador
 function actor_on_first_update()
     death_handled = false
+    local lvl = 1
+    pcall(function() lvl = roguelike_progression.get_level() end)
     if pending_announce == "new" then
         pending_announce = nil
         local s = roguelike_core.get_state()
-        announce("Roguelike", "Run iniciada. Semilla: " .. tostring(s.seed))
+        announce("Roguelike", "Run iniciada. Nivel " .. tostring(lvl)
+            .. ". Semilla: " .. tostring(s.seed))
     elseif pending_announce == "restore" then
         pending_announce = nil
         local s = roguelike_core.get_state()
-        announce("Roguelike", "Run restaurada. Intento " .. tostring(s.attempt)
+        announce("Roguelike", "Run restaurada. Nivel " .. tostring(lvl)
+            .. ". Intento " .. tostring(s.attempt)
             .. ". Semilla: " .. tostring(s.seed))
     end
 end
