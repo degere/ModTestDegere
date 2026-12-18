@@ -143,9 +143,23 @@ local function apply_ctrl(obj, tier)
     pcall(function() obj:add_weapon_recoil(-CTRL_PER_TIER * tier) end)
 end
 
--- Chip de cargador: balas extra al cargador
-local function apply_mag(obj, tier)
-    pcall(function() obj:add_weapon_mag_size(tier) end)
+-- Chip de cargador: proporcional al cargador base del arma.
+-- Cada tier = +20% del tamano base (min. 1 bala). Rifle de 30 -> +6/tier,
+-- T5 = +30 balas. Escopeta de 6 -> +1/tier. Proporcional, no plano.
+local MAG_PER_TIER_PCT = 0.20
+local function apply_mag(obj, total_tiers)
+    local id = obj:id()
+    local base = chip_bases[id]
+    if not base then
+        local mag = 30
+        pcall(function() mag = obj:get_weapon_mag_size() end)
+        base = base or {}
+        base.mag = mag
+        chip_bases[id] = base
+    end
+    local per_tier = math.max(1, math.floor(base.mag * MAG_PER_TIER_PCT + 0.5))
+    local target = base.mag + per_tier * total_tiers
+    pcall(function() obj:set_weapon_mag_size(target) end)
 end
 
 -- Chip de fiabilidad: misfire relativo a la base guardada
@@ -175,12 +189,13 @@ local function reapply_item_chips(obj)
     local rof_total = sum_tiers(list, "rof")
     local acc_total = sum_tiers(list, "acc")
     local fia_total = sum_tiers(list, "fia")
-    local rof_done, acc_done, fia_done = false, false, false
+    local mag_total = sum_tiers(list, "mag")
+    local rof_done, acc_done, fia_done, mag_done = false, false, false, false
     for _, sec in ipairs(list) do
         local typ, tier = parse_chip(sec)
         if typ == "dmg" then apply_dmg(obj, tier)
         elseif typ == "ctrl" then apply_ctrl(obj, tier)
-        elseif typ == "mag" then apply_mag(obj, tier)
+        elseif typ == "mag" and not mag_done then apply_mag(obj, mag_total); mag_done = true
         elseif typ == "rof" and not rof_done then apply_rof(obj, rof_total); rof_done = true
         elseif typ == "acc" and not acc_done then apply_acc(obj, acc_total); acc_done = true
         elseif typ == "fia" and not fia_done then apply_fia(obj, fia_total); fia_done = true
@@ -233,7 +248,7 @@ function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
     elseif typ == "rof" then apply_rof(obj_2, sum_tiers(list, "rof"))
     elseif typ == "acc" then apply_acc(obj_2, sum_tiers(list, "acc"))
     elseif typ == "ctrl" then apply_ctrl(obj_2, tier)
-    elseif typ == "mag" then apply_mag(obj_2, tier)
+    elseif typ == "mag" then apply_mag(obj_2, sum_tiers(list, "mag"))
     elseif typ == "fia" then apply_fia(obj_2, sum_tiers(list, "fia"))
     elseif typ == "wpnheal" then
         pcall(function() obj_2:set_condition(1) end) -- reparacion instantanea
