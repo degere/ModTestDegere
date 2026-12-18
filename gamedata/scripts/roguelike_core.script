@@ -1,0 +1,201 @@
+--[[
+    roguelike_core.script
+    Núcleo del mod Roguelike para Anomaly 1.5.x.
+
+    Responsabilidades:
+      - Cargar configuración desde configs/mods/roguelike_mod.ltx
+      - Logging centralizado (consola + archivo users/roguelike.log)
+      - Generación y persistencia de la semilla de run
+      - Estado de run (intentos, modifiers, capitulación)
+
+    Este script no toca APIs del juego salvo por los puntos marcados,
+    de modo que se puede cargar y probar de forma aislada.
+]]
+
+local MOD_NAME    = "roguelike"
+local MOD_VERSION = "0.1.0-dev"
+
+-- ---------------------------------------------------------------------------
+-- Estado en memoria (se persiste vía save/load del juego en roguelike_run)
+-- ---------------------------------------------------------------------------
+local state = {
+    seed        = 0,      -- semilla de la run actual
+    attempt     = 0,      -- intento (muertes) dentro de la run
+    active      = false,  -- hay una run en curso
+    modifiers   = {},     -- pila de modifiers aplicados (nombres)
+}
+
+-- ---------------------------------------------------------------------------
+-- Configuración (LTX propio; recargable sin reiniciar partida)
+-- ---------------------------------------------------------------------------
+local cfg = {
+    debug              = false,
+    seed_mode          = "random",  -- random | date | fixed
+    fixed_seed         = 1337,
+    max_attempts       = 0,         -- 0 = ilimitado
+    allow_second_wind  = false,     -- 1 oportunidad extra por run
+}
+
+local function load_config()
+    -- ini_file es una API estándar del motor (disponible en Anomaly)
+    local ok, ini = pcall(function()
+        return ini_file("mods\\roguelike_mod.ltx")
+    end)
+    if not ok or not ini then
+        return
+    end
+
+    -- Lecturas defensivas: la API exacta de ini_file varía entre builds,
+    -- así que probamos y caemos al valor por defecto.
+    local function try(fn, ...)
+        local ok2, res = pcall(fn, ...)
+        if ok2 and res ~= nil and res ~= "" then return res end
+        return nil
+    end
+
+    local debug_v    = try(function() return ini:r_bool("core", "debug") end)
+    if debug_v ~= nil then cfg.debug = debug_v end
+
+    local mode_v     = try(function() return ini:r_string("core", "seed_mode") end)
+    if mode_v ~= nil then cfg.seed_mode = mode_v end
+
+    local fixed_v    = try(function() return ini:r_float("core", "fixed_seed") end)
+    if fixed_v ~= nil then cfg.fixed_seed = math.floor(fixed_v) end
+
+    local maxat_v    = try(function() return ini:r_float("core", "max_attempts") end)
+    if maxat_v ~= nil then cfg.max_attempts = math.floor(maxat_v) end
+
+    local sw_v       = try(function() return ini:r_bool("core", "allow_second_wind") end)
+    if sw_v ~= nil then cfg.allow_second_wind = sw_v end
+end
+
+-- ---------------------------------------------------------------------------
+-- Logging
+-- ---------------------------------------------------------------------------
+function log(fmt, ...)
+    if not cfg.debug then return end
+    local msg = string.format("[roguelike] " .. tostring(fmt), ...)
+    -- get_console es API del motor; puede no existir fuera del juego
+    local ok, con = pcall(get_console)
+    if ok and con then
+        pcall(con.execute, con, "load_msg " .. msg)
+    end
+    -- Ficha de log en users/ (persiste entre sesiones)
+    pcall(function()
+        local f = getFS and getFS():update_path("$logs$", "roguelike.log")
+        if f then
+            local fh = io.open(f, "a+")
+            if fh then fh:write(msg .. "\n") fh:close() end
+        end
+    end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Semilla de run
+-- ---------------------------------------------------------------------------
+local function generate_seed()
+    if cfg.seed_mode == "fixed" then
+        return cfg.fixed_seed
+    elseif cfg.seed_mode == "date" then
+        local t = os.time and os.time() or game.time() or 0
+        return math.floor(t % 2147483647)
+    end
+    -- random: fuente de entropía del juego + reloj
+    local t = (game and game.time and game.time()) or 0
+    local r = math.random(0, 2147483646)
+    return (t * 31 + r) % 2147483647
+end
+
+-- PRNG xorshift32: reproducible dada la semilla, sin depender de math.randomseed
+local rng_state = 1
+local function rng_next()
+    local x = rng_state
+    x = x ~ (x * 2)        -- shifts manuales: Lua 5.1 no tiene operadores bit
+    x = (x % 4294967296)
+    rng_state = x
+    return x
+end
+
+-- Versión aritmética pura (compatible Lua 5.1 del motor, sin bitops):
+local function rng_next_pure()
+    rng_state = (rng_state * 1103515245 + 12345) % 2147483648
+    return rng_state
+end
+
+function rng_int(min, max)
+    local span = max - min + 1
+    return min + (rng_next_pure() % span)
+end
+
+function rng_choice(tbl)
+    if #tbl == 0 then return nil end
+    return tbl[rng_int(1, #tbl)]
+end
+
+-- ---------------------------------------------------------------------------
+-- API pública
+-- ---------------------------------------------------------------------------
+function new_run(seed)
+    state.seed      = seed or generate_seed()
+    state.attempt   = 0
+    state.active    = true
+    state.modifiers = {}
+    rng_state       = state.seed % 2147483647 + 1
+    log("nueva run iniciada, semilla=%d", state.seed)
+    return state.seed
+end
+
+function end_run(reason)
+    log("run terminada (%s), semilla=%d, intentos=%d",
+        tostring(reason), state.seed, state.attempt)
+    state.active = false
+end
+
+function register_death()
+    if not state.active then return false end
+    state.attempt = state.attempt + 1
+    if cfg.max_attempts > 0 and state.attempt > cfg.max_attempts then
+        end_run("max_attempts")
+        return false
+    end
+    log("muerte registrada, intento %d", state.attempt)
+    return true
+end
+
+function add_modifier(name)
+    state.modifiers[#state.modifiers + 1] = name
+    log("modifier añadido: %s", name)
+end
+
+function get_state()
+    return {
+        seed      = state.seed,
+        attempt   = state.attempt,
+        active    = state.active,
+        modifiers = state.modifiers,
+        version   = MOD_VERSION,
+    }
+end
+
+function set_state(s)
+    if type(s) ~= "table" then return end
+    state.seed      = s.seed or 0
+    state.attempt   = s.attempt or 0
+    state.active    = s.active or false
+    state.modifiers = s.modifiers or {}
+    rng_state       = state.seed % 2147483647 + 1
+end
+
+function get_config()
+    return cfg
+end
+
+function version()
+    return MOD_VERSION
+end
+
+-- ---------------------------------------------------------------------------
+-- Arranque
+-- ---------------------------------------------------------------------------
+load_config()
+log("roguelike_core %s cargado", MOD_VERSION)

@@ -1,0 +1,90 @@
+--[[
+    roguelike_run.script
+    Ciclo de vida de la run: inicio (nueva partida), muerte del actor,
+    persistencia del estado entre guardados.
+
+    Persistencia: guarda el estado del núcleo en el almacén de la partida
+    usando la API de Anomaly (netpacket del actor). Si la API cambia,
+    falla de forma silenciosa y el estado se regenera.
+]]
+
+local CORE = "roguelike_core"
+
+-- ---------------------------------------------------------------------------
+-- Callbacks de ciclo de vida
+-- ---------------------------------------------------------------------------
+
+-- Llamar cuando arranca una nueva partida (integración: ver docs/INTEGRACION_ANOMALY.md)
+function on_new_game()
+    roguelike_core.new_run(nil)
+    local s = roguelike_core.get_state()
+    -- Mensaje en pantalla al jugador (API Anomaly: news_manager / send_tip)
+    pcall(function()
+        local game_ui = get_hud() and get_hud() or nil
+    end)
+    pcall(function()
+        db.actor:give_game_news("Roguelike", "Run iniciada. Semilla: " .. s.seed,
+            "ui_iconsTotal", 0, 4000)
+    end)
+end
+
+-- Llamar cuando muere el actor. Devuelve true si la run continúa
+-- (second wind / reinicio), false si la run terminó definitivamente.
+function on_actor_death()
+    local ok, cont = pcall(roguelike_core.register_death)
+    if not ok then return false end
+
+    if not cont then
+        -- Run perdida: marcar para pantalla de fin de run en integración UI
+        pcall(function()
+            db.actor:give_game_news("Roguelike", "Run perdida. Fin del intento.",
+                "ui_iconsTotal", 0, 4000)
+        end)
+        return false
+    end
+
+    pcall(function()
+        db.actor:give_game_news("Roguelike",
+            "Muerte " .. roguelike_core.get_state().attempt .. ". El Zone reclama su tributo.",
+            "ui_iconsTotal", 0, 4000)
+    end)
+    return true
+end
+
+-- ---------------------------------------------------------------------------
+-- Persistencia con el guardado de la partida
+-- El actor_binder de Anomaly llama a save/load de los binders registrados;
+-- en la integración se conectan a estos dos hooks.
+-- ---------------------------------------------------------------------------
+function save_packet(reader, writer)
+    pcall(function()
+        local s = roguelike_core.get_state()
+        writer:w_stringZ("rglk")
+        writer:w_u32(s.seed or 0)
+        writer:w_u32(s.attempt or 0)
+        writer:w_bool(s.active and true or false)
+        writer:w_u32(#(s.modifiers or {}))
+        for _, m in ipairs(s.modifiers or {}) do
+            writer:w_stringZ(m)
+        end
+    end)
+end
+
+function load_packet(reader)
+    pcall(function()
+        local magic = reader:r_stringZ()
+        if magic ~= "rglk" then return end
+        local s = {}
+        s.seed      = reader:r_u32()
+        s.attempt   = reader:r_u32()
+        s.active    = reader:r_bool()
+        local n     = reader:r_u32()
+        s.modifiers = {}
+        for i = 1, n do
+            s.modifiers[i] = reader:r_stringZ()
+        end
+        roguelike_core.set_state(s)
+        roguelike_core.log("estado restaurado: seed=%d attempt=%d active=%s",
+            s.seed, s.attempt, tostring(s.active))
+    end)
+end
