@@ -21,6 +21,15 @@
 
 local CLASSES = { "pistol", "shotgun", "rifle" }
 
+-- Arma inicial por clase (F2). Cifras/arms provisionales: el objetivo es que
+-- el jugador note la diferencia de clase desde el primer minuto.
+-- boxes = cajas de munición entregadas junto al arma.
+local CLASS_LOADOUT = {
+    pistol  = { weapon = "wpn_pm",   ammo = "ammo_9x18_fmj",    boxes = 2 },
+    shotgun = { weapon = "wpn_bm16", ammo = "ammo_12x70_buck",  boxes = 3 },
+    rifle   = { weapon = "wpn_ak74", ammo = "ammo_5.45x39_fmj", boxes = 3 },
+}
+
 -- Curva del metagame (XP total acumulada -> nivel de metagame).
 -- Más lenta que la curva de run (30 * n^1.3): el metagame es un proyecto
 -- a largo plazo entre runs. Provisional de F2.
@@ -198,6 +207,27 @@ function register_death(class, level)
     if (level or 1) > cs.best_level then cs.best_level = level end
     log("muerte en run de %s (nivel %d, mejor %d)", class, level or 0, cs.best_level)
     do_save()
+end
+
+-- Entrega el arma inicial de la clase al actor (solo en run nueva)
+function give_loadout(class)
+    load()
+    local l = CLASS_LOADOUT[class or "pistol"]
+    if not l then return end
+    pcall(function()
+        local actor = db.actor
+        if not actor or not alife then return end
+        local pos = actor:position()
+        local lvi = actor:level_vertex_id()
+        local gvi = actor:game_vertex_id()
+        local aid = actor:id()
+        alife():create(l.weapon, pos, lvi, gvi, aid)
+        for i = 1, l.boxes do
+            alife():create(l.ammo, pos, lvi, gvi, aid)
+        end
+        log("loadout entregado (%s): %s + %dx %s",
+            class, l.weapon, l.boxes, l.ammo)
+    end)
 end
 
 -- Nivel de metagame del personaje + progreso (xp, necesaria)

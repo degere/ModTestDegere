@@ -24,6 +24,7 @@ local run_fresh            = false  -- load_state no encontró datos: nueva part
 local pending_announce     = nil    -- "new" | "restore": anunciar cuando haya db.actor
 local level_change_pending = false  -- el actor se destruye por cambio de nivel
 local death_handled        = false  -- evita registrar la muerte dos veces
+local loadout_pending      = false  -- falta entregar el arma de clase (run nueva)
 
 local function log(fmt, ...)
     pcall(roguelike_core.log, fmt, ...)
@@ -69,6 +70,7 @@ function save_state(m_data)
             points    = s.points or 0,
             class     = s.class,
             modifiers = s.modifiers or {},
+            loadout_given = not loadout_pending,
         }
         log("estado guardado: seed=%d attempt=%d level=%d active=%s",
             s.seed or 0, s.attempt or 0, s.level or 1, tostring(s.active))
@@ -92,6 +94,10 @@ function load_state(m_data)
                 class     = saved.class,
                 modifiers = saved.modifiers or {},
             })
+            -- Si el arma de clase no se entregó nunca (guardado muy temprano
+            -- o antes de que existiera el sistema), entregarla ahora
+            loadout_pending = not saved.loadout_given
+            log("loadout pendiente: %s", tostring(loadout_pending))
             run_fresh = false
             pending_announce = "restore"
             log("estado restaurado: seed=%d attempt=%d level=%d active=%s",
@@ -143,6 +149,7 @@ function on_game_load()
         roguelike_core.new_run(nil)
         read_mode() -- DESPUÉS de new_run: fija mode y class sobre el estado nuevo
         pending_announce = "new"
+        loadout_pending = roguelike_core.is_mode_active()
         pcall(function()
             roguelike_meta.register_run_start(roguelike_core.get_raw_state().class)
         end)
@@ -165,6 +172,13 @@ function actor_on_first_update()
         announce("Roguelike", "Run restaurada. Nivel " .. tostring(lvl)
             .. ". Intento " .. tostring(s.attempt)
             .. ". Semilla: " .. tostring(s.seed))
+    end
+    -- Arma inicial de la clase: solo una vez por run (persiste en m_data)
+    if loadout_pending and roguelike_core.is_mode_active() then
+        loadout_pending = false
+        pcall(function()
+            roguelike_meta.give_loadout(roguelike_core.get_raw_state().class)
+        end)
     end
 end
 

@@ -7,7 +7,7 @@
 	</frame1>
 
 	<!-- Roguelike mod: nivel/XP del actor (solo visible en modo roguelike) -->
-	<roguelike_panel x="380" y="50" width="400" height="22" stretch="1">
+	<roguelike_panel x="380" y="76" width="400" height="22" stretch="1">
 		<text font="letterica16" r="255" g="205" b="80" align="l" vert_align="c"/>
 	</roguelike_panel>
 	
