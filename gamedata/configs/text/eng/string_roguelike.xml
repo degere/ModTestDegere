@@ -400,34 +400,40 @@
   <string id="roguelike_open_workshop">
     <text>Workshop / Craft</text>
   </string>
-  <string id="roguelike_chip_rep">
-    <text>Repair Kit Chip T1</text>
+  <string id="roguelike_chip_wpnheal">
+    <text>CHIP_WPNHEAL T1</text>
   </string>
-  <string id="roguelike_chip_rep_description">
+  <string id="roguelike_chip_wpnheal_description">
     <text>Weapon chip: fully repairs the weapon on install and slowly regenerates its condition over time. Drag it onto a weapon. (Max 10 chips per weapon) (Tier 1)</text>
   </string>
-  <string id="roguelike_chip_rep_t2">
-    <text>Repair Kit Chip T2</text>
+  <string id="roguelike_chip_wpnheal_t2">
+    <text>CHIP_WPNHEAL T2</text>
   </string>
-  <string id="roguelike_chip_rep_t2_description">
+  <string id="roguelike_chip_wpnheal_t2_description">
     <text>Weapon chip: fully repairs the weapon on install and slowly regenerates its condition over time. Drag it onto a weapon. (Max 10 chips per weapon) (Tier 2)</text>
   </string>
-  <string id="roguelike_chip_rep_t3">
-    <text>Repair Kit Chip T3</text>
+  <string id="roguelike_chip_wpnheal_t3">
+    <text>CHIP_WPNHEAL T3</text>
   </string>
-  <string id="roguelike_chip_rep_t3_description">
+  <string id="roguelike_chip_wpnheal_t3_description">
     <text>Weapon chip: fully repairs the weapon on install and slowly regenerates its condition over time. Drag it onto a weapon. (Max 10 chips per weapon) (Tier 3)</text>
   </string>
-  <string id="roguelike_chip_rep_t4">
-    <text>Repair Kit Chip T4</text>
+  <string id="roguelike_chip_wpnheal_t4">
+    <text>CHIP_WPNHEAL T4</text>
   </string>
-  <string id="roguelike_chip_rep_t4_description">
+  <string id="roguelike_chip_wpnheal_t4_description">
     <text>Weapon chip: fully repairs the weapon on install and slowly regenerates its condition over time. Drag it onto a weapon. (Max 10 chips per weapon) (Tier 4)</text>
   </string>
-  <string id="roguelike_chip_rep_t5">
-    <text>Repair Kit Chip T5</text>
+  <string id="roguelike_chip_wpnheal_t5">
+    <text>CHIP_WPNHEAL T5</text>
   </string>
-  <string id="roguelike_chip_rep_t5_description">
+  <string id="roguelike_chip_wpnheal_t5_description">
     <text>Weapon chip: fully repairs the weapon on install and slowly regenerates its condition over time. Drag it onto a weapon. (Max 10 chips per weapon) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_no_heal">
+    <text>You have no CHIP_WPNHEAL in your inventory.</text>
+  </string>
+  <string id="roguelike_repair_chip_btn">
+    <text>Repair with chip</text>
   </string>
 </string_table>

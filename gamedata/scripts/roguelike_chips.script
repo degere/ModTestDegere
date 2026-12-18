@@ -20,7 +20,7 @@ end
 
 local TYPES = {
     dmg = true, rof = true, acc = true, ctrl = true,
-    mag = true, fia = true, dur = true, rep = true,
+    mag = true, fia = true, dur = true, wpnheal = true,
 }
 
 local MAX_CHIPS = 10
@@ -65,7 +65,7 @@ function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
     if not typ then return end -- no es un chip: seguir con otros handlers
 
     local is_dur = (typ == "dur")
-    local is_rep = (typ == "rep")
+    local is_heal = (typ == "wpnheal")
     local target_ok = false
     pcall(function()
         target_ok = (IsWeapon and IsWeapon(obj_2)) or
@@ -89,8 +89,8 @@ function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
     local ok = false
     pcall(function() ok = obj_2:add_upgrade(up_id) end)
     if ok then
-        -- Chip de arreglo: reparacion instantanea al instalar
-        if is_rep then
+        -- CHIP_WPNHEAL: reparacion instantanea al instalar
+        if is_heal then
             pcall(function() obj_2:set_condition(1) end)
         end
         pcall(function() alife_release(obj_1) end)
@@ -175,7 +175,7 @@ function on_frame_update()
             if not (is_wpn or is_out) then return false end
 
             local rate = 0.001 * count_tiers(obj, "dur")
-                       + 0.003 * count_tiers(obj, "rep")
+                       + 0.003 * count_tiers(obj, "wpnheal")
             if rate > 0 then
                 local cond = obj:condition()
                 if cond and cond < 1 then

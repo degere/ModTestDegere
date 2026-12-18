@@ -1166,58 +1166,58 @@ inv_weight = +0.01
 
 
 ;;--=========================================================
-;;-- F5: CHIP DE ARREGLO (rep) - reparacion de condicion
+;;-- F5: CHIP DE ARREGLO (wpnheal) - reparacion de condicion
 ;;--=========================================================
-;;-- Chip de arreglo T1
-[roguelike_chip_rep]:roguelike_chip_base
-inv_name                                             = roguelike_chip_rep
-inv_name_short                                       = roguelike_chip_rep
-description                                          = roguelike_chip_rep_description
+;;-- CHIP_WPNHEAL T1
+[roguelike_chip_wpnheal]:roguelike_chip_base
+inv_name                                             = roguelike_chip_wpnheal
+inv_name_short                                       = roguelike_chip_wpnheal
+description                                          = roguelike_chip_wpnheal_description
 cost                                                 = 2500
 inv_grid_x                                           = 7
 inv_grid_y                                           = 0
 
-;;-- Chip de arreglo T2
-[roguelike_chip_rep_t2]:roguelike_chip_base
-inv_name                                             = roguelike_chip_rep_t2
-inv_name_short                                       = roguelike_chip_rep_t2
-description                                          = roguelike_chip_rep_t2_description
+;;-- CHIP_WPNHEAL T2
+[roguelike_chip_wpnheal_t2]:roguelike_chip_base
+inv_name                                             = roguelike_chip_wpnheal_t2
+inv_name_short                                       = roguelike_chip_wpnheal_t2
+description                                          = roguelike_chip_wpnheal_t2_description
 cost                                                 = 6000
 inv_grid_x                                           = 7
 inv_grid_y                                           = 0
 
-;;-- Chip de arreglo T3
-[roguelike_chip_rep_t3]:roguelike_chip_base
-inv_name                                             = roguelike_chip_rep_t3
-inv_name_short                                       = roguelike_chip_rep_t3
-description                                          = roguelike_chip_rep_t3_description
+;;-- CHIP_WPNHEAL T3
+[roguelike_chip_wpnheal_t3]:roguelike_chip_base
+inv_name                                             = roguelike_chip_wpnheal_t3
+inv_name_short                                       = roguelike_chip_wpnheal_t3
+description                                          = roguelike_chip_wpnheal_t3_description
 cost                                                 = 12000
 inv_grid_x                                           = 7
 inv_grid_y                                           = 0
 
-;;-- Chip de arreglo T4
-[roguelike_chip_rep_t4]:roguelike_chip_base
-inv_name                                             = roguelike_chip_rep_t4
-inv_name_short                                       = roguelike_chip_rep_t4
-description                                          = roguelike_chip_rep_t4_description
+;;-- CHIP_WPNHEAL T4
+[roguelike_chip_wpnheal_t4]:roguelike_chip_base
+inv_name                                             = roguelike_chip_wpnheal_t4
+inv_name_short                                       = roguelike_chip_wpnheal_t4
+description                                          = roguelike_chip_wpnheal_t4_description
 cost                                                 = 24000
 inv_grid_x                                           = 7
 inv_grid_y                                           = 0
 
-;;-- Chip de arreglo T5
-[roguelike_chip_rep_t5]:roguelike_chip_base
-inv_name                                             = roguelike_chip_rep_t5
-inv_name_short                                       = roguelike_chip_rep_t5
-description                                          = roguelike_chip_rep_t5_description
+;;-- CHIP_WPNHEAL T5
+[roguelike_chip_wpnheal_t5]:roguelike_chip_base
+inv_name                                             = roguelike_chip_wpnheal_t5
+inv_name_short                                       = roguelike_chip_wpnheal_t5
+description                                          = roguelike_chip_wpnheal_t5_description
 cost                                                 = 50000
 inv_grid_x                                           = 7
 inv_grid_y                                           = 0
 
-[roguelike_up_rep_t1]
+[roguelike_up_wpnheal_t1]
 scheme_index            = 0, 0
 known                   = 1
 effects                 =
-section                 = roguelike_up_sect_rep_t1
+section                 = roguelike_up_sect_wpnheal_t1
 property                = prop_durability
 precondition_functor    = inventory_upgrades.precondition_functor_a
 precondition_parameter  = true
@@ -1226,20 +1226,20 @@ effect_parameter        = something_here
 prereq_functor          = inventory_upgrades.prereq_functor_a
 prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
 prereq_params           = 
-name                    = roguelike_chip_rep
-description             = roguelike_chip_rep_description
+name                    = roguelike_chip_wpnheal
+description             = roguelike_chip_wpnheal_description
 icon                    = ui_inGame2_upgrade_unavailable
 
-[roguelike_up_sect_rep_t1]
+[roguelike_up_sect_wpnheal_t1]
 cost = 0
 value = ""
 inv_weight = +0.01
 
-[roguelike_up_rep_t2]
+[roguelike_up_wpnheal_t2]
 scheme_index            = 0, 0
 known                   = 1
 effects                 =
-section                 = roguelike_up_sect_rep_t2
+section                 = roguelike_up_sect_wpnheal_t2
 property                = prop_durability
 precondition_functor    = inventory_upgrades.precondition_functor_a
 precondition_parameter  = true
@@ -1248,20 +1248,20 @@ effect_parameter        = something_here
 prereq_functor          = inventory_upgrades.prereq_functor_a
 prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
 prereq_params           = 
-name                    = roguelike_chip_rep_t2
-description             = roguelike_chip_rep_t2_description
+name                    = roguelike_chip_wpnheal_t2
+description             = roguelike_chip_wpnheal_t2_description
 icon                    = ui_inGame2_upgrade_unavailable
 
-[roguelike_up_sect_rep_t2]
+[roguelike_up_sect_wpnheal_t2]
 cost = 0
 value = ""
 inv_weight = +0.01
 
-[roguelike_up_rep_t3]
+[roguelike_up_wpnheal_t3]
 scheme_index            = 0, 0
 known                   = 1
 effects                 =
-section                 = roguelike_up_sect_rep_t3
+section                 = roguelike_up_sect_wpnheal_t3
 property                = prop_durability
 precondition_functor    = inventory_upgrades.precondition_functor_a
 precondition_parameter  = true
@@ -1270,20 +1270,20 @@ effect_parameter        = something_here
 prereq_functor          = inventory_upgrades.prereq_functor_a
 prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
 prereq_params           = 
-name                    = roguelike_chip_rep_t3
-description             = roguelike_chip_rep_t3_description
+name                    = roguelike_chip_wpnheal_t3
+description             = roguelike_chip_wpnheal_t3_description
 icon                    = ui_inGame2_upgrade_unavailable
 
-[roguelike_up_sect_rep_t3]
+[roguelike_up_sect_wpnheal_t3]
 cost = 0
 value = ""
 inv_weight = +0.01
 
-[roguelike_up_rep_t4]
+[roguelike_up_wpnheal_t4]
 scheme_index            = 0, 0
 known                   = 1
 effects                 =
-section                 = roguelike_up_sect_rep_t4
+section                 = roguelike_up_sect_wpnheal_t4
 property                = prop_durability
 precondition_functor    = inventory_upgrades.precondition_functor_a
 precondition_parameter  = true
@@ -1292,20 +1292,20 @@ effect_parameter        = something_here
 prereq_functor          = inventory_upgrades.prereq_functor_a
 prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
 prereq_params           = 
-name                    = roguelike_chip_rep_t4
-description             = roguelike_chip_rep_t4_description
+name                    = roguelike_chip_wpnheal_t4
+description             = roguelike_chip_wpnheal_t4_description
 icon                    = ui_inGame2_upgrade_unavailable
 
-[roguelike_up_sect_rep_t4]
+[roguelike_up_sect_wpnheal_t4]
 cost = 0
 value = ""
 inv_weight = +0.01
 
-[roguelike_up_rep_t5]
+[roguelike_up_wpnheal_t5]
 scheme_index            = 0, 0
 known                   = 1
 effects                 =
-section                 = roguelike_up_sect_rep_t5
+section                 = roguelike_up_sect_wpnheal_t5
 property                = prop_durability
 precondition_functor    = inventory_upgrades.precondition_functor_a
 precondition_parameter  = true
@@ -1314,11 +1314,11 @@ effect_parameter        = something_here
 prereq_functor          = inventory_upgrades.prereq_functor_a
 prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
 prereq_params           = 
-name                    = roguelike_chip_rep_t5
-description             = roguelike_chip_rep_t5_description
+name                    = roguelike_chip_wpnheal_t5
+description             = roguelike_chip_wpnheal_t5_description
 icon                    = ui_inGame2_upgrade_unavailable
 
-[roguelike_up_sect_rep_t5]
+[roguelike_up_sect_wpnheal_t5]
 cost = 0
 value = ""
 inv_weight = +0.01
