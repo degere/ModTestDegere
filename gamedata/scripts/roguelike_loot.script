@@ -150,8 +150,16 @@ local MUTANT_PARTS = {
 -- Fallback si la facción es desconocida
 local LOOT_DEFAULT = LOOT_MID
 
+-- Facciones élite (mejor loot y mejor techo de chips)
+local ELITE_FACTIONS = {
+    monolith = true, greh = true, army = true,
+    killer   = true, isg  = true, dolg = true,
+}
+
 -- ---------------------------------------------------------------------------
 -- CHIPS DE ARMA (F5 definirá su efecto; ahora solo botín coleccionable)
+-- Regla del jugador: TODO enemigo suelta al menos un chip T1, y a mayor
+-- nivel de run, mejor tier puede caer (élites suben +1 el techo).
 -- ---------------------------------------------------------------------------
 
 local CHIPS = {
@@ -163,13 +171,58 @@ local CHIPS = {
     "roguelike_chip_dur",
 }
 
--- Probabilidad de chip por kill de stalker (normal vs facciones de élite)
-local CHIP_CHANCE        = 0.06
-local CHIP_CHANCE_ELITE  = 0.15
-local ELITE_FACTIONS = {
-    monolith = true, greh = true, army = true,
-    killer   = true, isg  = true, dolg = true,
-}
+-- Tier máximo alcanzable por nivel de run del actor (F5 añadirá los items
+-- _t2.._t5; hasta entonces la sección no existe y cae el fallback T1)
+local function tier_ceiling(actor_level)
+    if actor_level >= 40 then return 5
+    elseif actor_level >= 30 then return 4
+    elseif actor_level >= 20 then return 3
+    elseif actor_level >= 10 then return 2
+    end
+    return 1
+end
+
+-- Las facciones élite suben +1 el techo (mínimo 2)
+local function faction_tier_ceiling(actor_level, comm)
+    local t = tier_ceiling(actor_level)
+    if ELITE_FACTIONS[comm] then
+        t = t + 1
+        if t > 5 then t = 5 end
+        if t < 2 then t = 2 end
+    end
+    return t
+end
+
+-- Probabilidad de que el chip sea del techo en vez de uno menor:
+-- cuanto más alto el techo, más probable el tope (curva suave)
+local function roll_tier(ceiling)
+    if ceiling <= 1 then return 1 end
+    -- p(top) crece con el techo: T2->25%, T3->35%, T4->45%, T5->55%
+    local p_top = 0.15 + ceiling * 0.08
+    if math.random() < p_top then return ceiling end
+    -- si no, uniforme entre 1 y techo-1
+    return math.random(1, ceiling - 1)
+end
+
+-- Devuelve la sección de chip a crear, o nil si ninguna existe
+local function pick_chip_section(actor_level, comm)
+    local ceiling = faction_tier_ceiling(actor_level, comm)
+    local tier = roll_tier(ceiling)
+    local ini = sys_ini_()
+    -- tipo de chip al azar; intento del tier elegido, con fallback hacia T1
+    local base = CHIPS[math.random(#CHIPS)]
+    local t = tier
+    while t >= 1 do
+        local section = base
+        if t > 1 then section = section .. "_t" .. tostring(t) end
+        if ini and ini:section_exist(section) then
+            return section
+        end
+        log("seccion de chip inexistente: %s", section)
+        t = t - 1
+    end
+    return nil
+end
 
 -- ---------------------------------------------------------------------------
 -- Utilidades
@@ -298,17 +351,18 @@ function on_npc_death(victim, who)
             is_stalker and "cadaver" or "suelo", tostring(parent))
     end
 
-    -- Tirada independiente de CHIP (solo stalkers; élite suelta más)
-    if is_stalker then
-        local comm2
-        pcall(function() comm2 = victim:character_community() end)
-        local chip_chance = ELITE_FACTIONS[comm2] and CHIP_CHANCE_ELITE or CHIP_CHANCE
-        if math.random() < chip_chance then
-            local chip = CHIPS[math.random(#CHIPS)]
-            local ok2 = safe_create(chip, pos, lvi, gvi, victim:id())
-            if ok2 then
-                log("chip dropeado: %s (cadaver %s)", chip, tostring(comm2))
-            end
+    -- CHIP GARANTIZADO: todo enemigo suelta al menos un chip.
+    -- Stalkers: al cadáver. Mutantes: al suelo. Tier según nivel del actor
+    -- y facción (hasta que F5 añada los items _t2.._t5, cae T1).
+    local comm2
+    pcall(function() comm2 = victim:character_community() end)
+    local chip_section = pick_chip_section(lvl, comm2)
+    if chip_section then
+        local chip_parent = is_stalker and victim:id() or 65535
+        local ok2 = safe_create(chip_section, pos, lvi, gvi, chip_parent)
+        if ok2 then
+            log("chip garantizado: %s (nivel %d, faccion %s)", chip_section,
+                lvl, tostring(comm2))
         end
     end
 end
