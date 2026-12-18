@@ -79,6 +79,12 @@
   <string id="roguelike_chip_dur_description">
     <text>Placa de circuito fabricada en la Zona que ralentiza el desgaste de aquello a lo que se une. A diferencia de los demás chips, sirve tanto para armas como para armaduras. Hasta 10 pueden unirse a un mismo objeto. Su efecto se activará al instalarlo. (Próximamente)</text>
   </string>
+  <string id="roguelike_chip_fia">
+    <text>Chip de arma: Fiabilidad</text>
+  </string>
+  <string id="roguelike_chip_fia_description">
+    <text>Placa de circuito fabricada en la Zona, afinada para mantener el mecanismo limpio y fluido. El arma unida se atasca mucho menos. Hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
+  </string>
   <string id="roguelike_pda_panel_fmt">
     <text>Roguelike: $CLASE$ - Nivel $NIVEL$ ($XP$/$NECESARIA$ XP) - Meta $META$ - Intento $INTENTO$</text>
   </string>
