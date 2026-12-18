@@ -187,6 +187,22 @@ de Anomaly. Sin assets nuevos: los chips reutilizan iconos y texturas base.
 | Fiabilidad  | − desgaste por uso, menos atascos        |
 | Ergonomía   | − peso, + velocidad de puntería          |
 
+- **TIERS DE CHIP (decisión cerrada, petición del jugador — F5):**
+  - Cada categoría de chip tiene **5 tiers** (Tier 1 → Tier 5).
+  - **Crafting vertical: 5 chips de una tier se funden en 1 chip de la tier
+    superior** (5×T1 → 1×T2; 5×T2 → 1×T3; … hasta T5). El crafting se hace
+    desde el inventario/PDA, sin estaciones de trabajo.
+  - **Tier 5 es el salto de calidad**: mejora MUY notablemente el arma (la
+    diferencia entre un arma con T5 y sin chips debe sentirse al disparar).
+  - Coste total de un T5 desde cero: 5^4 = 625 chips T1 (obviamente se
+    consiguen por drops de élite/comercio, no solo por fundición — ver abajo).
+  - **Drops por tier (F3/F5/F6):** facciones bajas sueltan T1; élites (militares,
+    killers, monolito…) sueltan T2 ocasionalmente; minijefes (§3.1) y cofres
+    de zona desbloqueada (F7) pueden soltar T3-T4. El comercio (§6.bis) vende
+    T2-T3 y, muy caro, T4. T5: solo crafting + evento endgame (F8).
+  - Implementación F5: secciones por tier (`roguelike_chip_dmg_t1..t5`), los
+    drops actuales de F3 pasan a ser T1, y el crafting usa el sistema de
+    recetas del inventario o un mini-UI en el PDA.
 - Los chips admiten rangos/calidad (ej. Chip de Daño I / II / III); combinar
   los 10 huecos es la "build" del arma.
 - El arma equipada lo indica en su nombre (ej. "AKM [Daño+2] [Precisión+1]")

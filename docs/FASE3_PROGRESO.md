@@ -75,3 +75,16 @@
 - **F7 — Mundo**: minijefes + comercio en campamentos (aquí brilla el loot).
 - **F8 — Endgame**: Chernóbil + jefe final.
 - **F9 — Pulido**: balance, UI final, empaquetado.
+
+---
+
+## Anexo post-cierre: chips dropeables (adelanto de F5)
+
+- 5 chips de arma dropeables de stalkers: 6% normal, 15% élite, dentro del
+  cadáver. Items nuevos auto-incluidos vía `items_*.ltx` (sin tocar
+  system.ltx). Commit edbd080.
+- **Diseño cerrado por el jugador (apunta a F5):** cada chip tendrá
+  **5 tiers**; craftear = 5 chips de tier N → 1 de tier N+1 (hasta T5, que
+  mejora mucho el arma). Detalle completo en DISEÑO_ROGUELIKE.md §6.
+  Los drops actuales serán T1; élites/minijefes/comercio darán tiers
+  superiores según §6.
