@@ -1,4 +1,4 @@
-# FASE 4 — Perks y resistencias (CERRADA)
+# FASE 4 — Perks y resistencias (ABIERTA A EXPANSIÓN)
 
 ## Diseño aprobado por el jugador
 
@@ -62,4 +62,10 @@ s_wound/s_hp/s_burn, r_psi/r_expl/r_shock).
 ## Estado
 
 **Verificado por el jugador en juego**: pestaña PDA, compra de perks,
-peso, resistencias y persistencia entre runs. F4 CERRADA.
+peso, resistencias y persistencia entre runs.
+
+**F4 NO SE CIERRA**: el jugador quiere añadir más perks luego. Para
+expandir, agregar la sección en roguelike_perks.ltx + entrada en PERKS
+(en roguelike_perks.script) + strings eng/spa. Los efectos disponibles
+son los Boost* de CActorCondition y setters directos de peso/condición.
+Precision/daño de arma sigue siendo limitation del engine (sin setters).
