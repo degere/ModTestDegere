@@ -86,6 +86,9 @@ function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
         return
     end
 
+    local can = false
+    pcall(function() can = obj_2:can_add_upgrade(up_id) end)
+    log("drag: %s -> %s | can_add_upgrade=%s", up_id, obj_2:section(), tostring(can))
     local ok = false
     pcall(function() ok = obj_2:add_upgrade(up_id) end)
     if ok then
