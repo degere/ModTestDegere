@@ -59,8 +59,10 @@ function pda_contacts_tab:InitControls()
 
 	-- Roguelike mod: panel de nivel/XP del actor (barra superior de contactos).
 	-- Texto actualizado en Reset(); oculto fuera del modo roguelike.
+	-- OJO: SetText va sobre TextControl() (patrón vanilla de ui_pda_radio_tab).
 	pcall(function()
 		self.roguelike_panel = xml:InitStatic("roguelike_panel", self)
+		self.roguelike_panel_text = self.roguelike_panel:TextControl()
 	end)
 end
 
@@ -338,10 +340,12 @@ function pda_contacts_tab:UpdateRoguelikePanel()
 			:gsub("%$META%$", tostring(meta_lvl))
 			:gsub("%$INTENTO%$", tostring(st.attempt or 0))
 	end)
-	if ok and text then
-		self.roguelike_panel:SetText(text)
-		self.roguelike_panel:Show(true)
+	if ok and text and self.roguelike_panel_text then
+		pcall(function()
+			self.roguelike_panel_text:SetText(text)
+			self.roguelike_panel:Show(true)
+		end)
 	else
-		self.roguelike_panel:Show(false)
+		pcall(function() self.roguelike_panel:Show(false) end)
 	end
 end
