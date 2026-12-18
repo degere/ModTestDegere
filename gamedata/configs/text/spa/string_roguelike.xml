@@ -202,4 +202,10 @@
   <string id="roguelike_perk_cls_r_shock_desc">
     <text>+10% inmunidad a descargas electricas por nivel (arbol metagame de rifle)</text>
   </string>
+  <string id="roguelike_perk_run_maintain">
+    <text>Mantenimiento (arma)</text>
+  </string>
+  <string id="roguelike_perk_run_maintain_desc">
+    <text>Restaura lentamente la condicion del arma equipada: menos desgaste neto por nivel (run)</text>
+  </string>
 </string_table>

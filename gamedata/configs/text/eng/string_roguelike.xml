@@ -202,4 +202,10 @@
   <string id="roguelike_perk_cls_r_shock_desc">
     <text>+10% electric shock immunity per level (rifle meta tree)</text>
   </string>
+  <string id="roguelike_perk_run_maintain">
+    <text>Maintenance (weapon)</text>
+  </string>
+  <string id="roguelike_perk_run_maintain_desc">
+    <text>Slowly restores equipped weapon condition: less net wear per level (run)</text>
+  </string>
 </string_table>

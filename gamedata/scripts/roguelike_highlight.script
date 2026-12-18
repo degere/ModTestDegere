@@ -113,6 +113,8 @@ class "roguelike_hl_hud" (CUIScriptWnd)
 
     function roguelike_hl_hud:Update()
         CUIScriptWnd.Update(self)
+        -- perks con update por frame (desgaste de arma, F4)
+        pcall(function() roguelike_perks.on_frame_update() end)
         -- fuera de juego (inventario, PDA, mapa): no dibujar sobre la UI
         local hud_shown = true
         pcall(function() hud_shown = main_hud_shown() end)

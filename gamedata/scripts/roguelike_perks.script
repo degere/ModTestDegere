@@ -37,6 +37,7 @@ local PERKS = {
     { id = "run_expl",  kind = "run",  effect = "ExplImmunity",      value = 0.08, max_level = 3 },
     { id = "run_carry", kind = "run",  effect = "MaxWeight",         value = 10,   max_level = 5 },
     { id = "run_wound", kind = "run",  effect = "WoundImmunity",     value = 0.08, max_level = 3 },
+    { id = "run_maintain", kind = "run", effect = "WearRegen",       value = 0.002, max_level = 3 },
     -- arbol de pistola (metagame)
     { id = "cls_p_stamina", kind = "class", class = "pistol",  effect = "PowerRestore",     value = 0.15, max_level = 3 },
     { id = "cls_p_carry",   kind = "class", class = "pistol",  effect = "MaxWeight",        value = 10,   max_level = 3 },
@@ -155,18 +156,36 @@ end
 -- Efectos
 -- ---------------------------------------------------------------------------
 
+-- Dispatch explicito: el indexado dinamico cond["Boost"..effect] NO funciona
+-- con el binding del engine (solo funcionan los metodos directos, como en
+-- el vanilla: db.actor:cast_Actor():conditions():BoostX(...)).
+local function call_boost(cond, effect, value)
+    if effect == "RadiationImmunity" then cond:BoostRadiationImmunity(value)
+    elseif effect == "TelepaticImmunity" then cond:BoostTelepaticImmunity(value)
+    elseif effect == "BurnImmunity" then cond:BoostBurnImmunity(value)
+    elseif effect == "ExplImmunity" then cond:BoostExplImmunity(value)
+    elseif effect == "WoundImmunity" then cond:BoostWoundImmunity(value)
+    elseif effect == "ShockImmunity" then cond:BoostShockImmunity(value)
+    elseif effect == "MaxWeight" then cond:BoostMaxWeight(value)
+    elseif effect == "HpRestore" then cond:BoostHpRestore(value)
+    elseif effect == "PowerRestore" then cond:BoostPowerRestore(value)
+    else return false end
+    return true
+end
+
 local function apply_effect(p, level)
     if level <= 0 then return end
-    pcall(function()
+    -- perks con efecto propio (no Boost): se manejan en on_frame_update
+    if p.effect == "WearRegen" then return end
+    local ok, res = pcall(function()
         local cond = db.actor:cast_Actor():conditions()
-        local fn = cond["Boost" .. p.effect]
-        if fn then
-            fn(cond, p.value * level)
-            log("efecto %s x%d aplicado (%s)", p.effect, level, p.id)
-        else
-            log("efecto desconocido: Boost%s", p.effect)
-        end
+        return call_boost(cond, p.effect, p.value * level)
     end)
+    if ok and res then
+        log("efecto %s x%d aplicado (%s)", p.effect, level, p.id)
+    else
+        log("FALLO aplicando %s (%s): %s", p.id, p.effect, tostring(res))
+    end
 end
 
 -- Reaplicar TODO al spawnear el actor (condiciones nuevas = sin stacking)
@@ -222,3 +241,31 @@ end
 
 load_config()
 log("cargado (%d perks)", #PERKS)
+
+-- ---------------------------------------------------------------------------
+-- Update por frame (llamado desde el HUD de roguelike_highlight)
+-- Perk run_maintain: el engine NO permite frenar el desgaste del arma
+-- directamente, asi que regenera condicion lentamente el arma equipada:
+-- en la practica el arma se mantiene mas cerca de 100% (menos desgaste
+-- neto). value = condicion recuperada por segundo por nivel.
+-- ---------------------------------------------------------------------------
+
+local last_wear_tick = 0
+
+function on_frame_update()
+    if not db.actor or not roguelike_core.is_mode_active() then return end
+    local lvl = run_levels["run_maintain"] or 0
+    if lvl <= 0 then return end
+    local now = time_global()
+    if now - last_wear_tick < 1000 then return end
+    last_wear_tick = now
+    pcall(function()
+        local w = db.actor:active_item()
+        if not (w and w:is_weapon()) then return end
+        local cond = w:condition()
+        if cond and cond < 1 then
+            local p = BY_ID["run_maintain"]
+            w:set_condition(math.min(1, cond + p.value * lvl))
+        end
+    end)
+end
