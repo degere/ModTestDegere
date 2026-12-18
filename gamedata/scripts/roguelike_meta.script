@@ -209,25 +209,38 @@ function register_death(class, level)
     do_save()
 end
 
--- Entrega el arma inicial de la clase al actor (solo en run nueva)
+-- Entrega el arma inicial de la clase DENTRO de la mochila del actor
+-- (alife():create con parent_id = actor la crea directamente en su inventario)
 function give_loadout(class)
     load()
     local l = CLASS_LOADOUT[class or "pistol"]
-    if not l then return end
-    pcall(function()
+    if not l then
+        log("give_loadout: clase desconocida '%s'", tostring(class))
+        return
+    end
+    local ok, err = pcall(function()
         local actor = db.actor
-        if not actor or not alife then return end
+        if not actor then
+            error("db.actor no disponible")
+        end
+        if not alife then
+            error("alife no disponible")
+        end
         local pos = actor:position()
         local lvi = actor:level_vertex_id()
         local gvi = actor:game_vertex_id()
         local aid = actor:id()
-        alife():create(l.weapon, pos, lvi, gvi, aid)
+        log("give_loadout: creando %s en inventario del actor (%d)", l.weapon, aid)
+        local w = alife():create(l.weapon, pos, lvi, gvi, aid)
+        log("give_loadout: arma creada id=%s", tostring(w and w.id or "?"))
         for i = 1, l.boxes do
             alife():create(l.ammo, pos, lvi, gvi, aid)
         end
-        log("loadout entregado (%s): %s + %dx %s",
-            class, l.weapon, l.boxes, l.ammo)
+        log("give_loadout: %d cajas de %s creadas", l.boxes, l.ammo)
     end)
+    if not ok then
+        log("give_loadout FALLÓ: %s", tostring(err))
+    end
 end
 
 -- Nivel de metagame del personaje + progreso (xp, necesaria)

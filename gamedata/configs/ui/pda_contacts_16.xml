@@ -6,8 +6,9 @@
 		<texture>ui_inGame2_pda_buttons_background</texture>
 	</frame1>
 
-	<!-- Roguelike mod: nivel/XP del actor (solo visible en modo roguelike) -->
-	<roguelike_panel x="380" y="76" width="400" height="22" stretch="1">
+	<!-- Roguelike mod: nivel/XP del actor (solo visible en modo roguelike).
+	     Colocado en la franja inferior de la pantalla de contactos. -->
+	<roguelike_panel x="380" y="712" width="400" height="22" stretch="1">
 		<text font="letterica16" r="255" g="205" b="80" align="l" vert_align="c"/>
 	</roguelike_panel>
 	

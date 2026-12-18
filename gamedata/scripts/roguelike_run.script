@@ -176,8 +176,10 @@ function actor_on_first_update()
     -- Arma inicial de la clase: solo una vez por run (persiste en m_data)
     if loadout_pending and roguelike_core.is_mode_active() then
         loadout_pending = false
+        local cls = roguelike_core.get_raw_state().class
+        log("entregando loadout de clase: %s", tostring(cls))
         pcall(function()
-            roguelike_meta.give_loadout(roguelike_core.get_raw_state().class)
+            roguelike_meta.give_loadout(cls)
         end)
     end
 end
