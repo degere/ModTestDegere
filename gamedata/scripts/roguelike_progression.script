@@ -18,7 +18,7 @@ local MAX_LEVEL = 50
 -- Valores provisionales de F1; balance en fases posteriores.
 local XP_BY_COMMUNITY = {
     bandit   = 10,
-    zombied  = 8,
+    zombied  = 12,
     monolith = 18,
     stalker  = 10,
     csky     = 10,
@@ -31,15 +31,37 @@ local XP_BY_COMMUNITY = {
     isg      = 14,
 }
 
+-- Los zombis en Anomaly pueden llegar con comunidades variadas
+-- (cualquier facción zombificada); todo lo que contenga "zomb" es zombi.
+local ZOMBIE_XP = 12
+
+local function is_zombie(comm)
+    return comm and string.find(comm, "zomb", 1, true) ~= nil
+end
+
 local function xp_for_npc(victim)
     local comm
     pcall(function() comm = victim:character_community() end)
+    if is_zombie(comm) then return ZOMBIE_XP end
     return XP_BY_COMMUNITY[comm] or 10
 end
 
--- XP necesaria para pasar de `level` a `level+1`
+-- XP necesaria para pasar de `level` a `level+1`.
+-- Curva rápida de F1 (ajuste pedido por el jugador): los primeros niveles
+-- suben en pocas muertes. Nivel 1->2: 30 XP (~3 bandidos).
 local function xp_to_next(level)
-    return math.floor(100 * (level ^ 1.5))
+    return math.floor(30 * (level ^ 1.3))
+end
+
+-- Aviso tipo noticia (aparece arriba a la derecha, en el feed de noticias)
+local NEWS_ICON = "ui_inGame2_PD_Otmecheniy_zonoy"
+
+local function news(header, text, show_secs)
+    pcall(function()
+        if db.actor then
+            db.actor:give_game_news(header, text, NEWS_ICON, 0, show_secs or 3, 0)
+        end
+    end)
 end
 
 local function announce(fmt_msg)
@@ -59,7 +81,6 @@ local function check_level_up()
         st.level = st.level + 1
         st.points = st.points + 1
         leveled  = true
-        roguelike_core.log("subida a nivel %d (puntos: %d)", st.level, st.points)
     end
     if st.level >= MAX_LEVEL then
         st.xp = 0 -- tope alcanzado: no acumulamos XP residual
@@ -84,10 +105,19 @@ function on_npc_death(victim, who)
     local st = roguelike_core.get_raw_state()
     if not st.active then return end
 
-    st.xp = st.xp + xp_for_npc(victim)
+    local gained = xp_for_npc(victim)
+    st.xp = st.xp + gained
+
+    -- Aviso de XP ganada (noticia arriba a la derecha)
+    news(game.translate_string("roguelike_news_header"),
+        "+" .. tostring(gained) .. " XP", 2)
+
     if check_level_up() then
-        announce(game.translate_string("roguelike_level_up")
-            .. " " .. tostring(st.level))
+        local lvl = tostring(st.level)
+        news(game.translate_string("roguelike_news_header"),
+            game.translate_string("roguelike_level_up") .. " " .. lvl, 5)
+        announce(game.translate_string("roguelike_level_up") .. " " .. lvl)
+        roguelike_core.log("subida a nivel %s (puntos: %d)", lvl, st.points)
     end
 end
 

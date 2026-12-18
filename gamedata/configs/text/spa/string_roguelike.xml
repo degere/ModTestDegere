@@ -16,4 +16,7 @@
   <string id="st_cap_check_roguelike">
     <text>Modo Roguelike</text>
   </string>
+  <string id="roguelike_news_header">
+    <text>Roguelike</text>
+  </string>
 </string_table>
