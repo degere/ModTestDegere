@@ -78,20 +78,12 @@ end
 -- ---------------------------------------------------------------------------
 function log(fmt, ...)
     if not cfg.debug then return end
-    local msg = string.format("[roguelike] " .. tostring(fmt), ...)
-    -- get_console es API del motor; puede no existir fuera del juego
-    local ok, con = pcall(get_console)
-    if ok and con then
-        pcall(con.execute, con, "load_msg " .. msg)
+    -- printf es el logging estándar del motor (definido en _g.script) y
+    -- aparece en el log del motor (appdata/logs/xray_*.log)
+    local ok, msg = pcall(string.format, tostring(fmt), ...)
+    if ok and msg then
+        pcall(printf, "[roguelike] " .. msg)
     end
-    -- Ficha de log en users/ (persiste entre sesiones)
-    pcall(function()
-        local f = getFS and getFS():update_path("$logs$", "roguelike.log")
-        if f then
-            local fh = io.open(f, "a+")
-            if fh then fh:write(msg .. "\n") fh:close() end
-        end
-    end)
 end
 
 -- ---------------------------------------------------------------------------
