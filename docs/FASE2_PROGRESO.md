@@ -1,6 +1,6 @@
 # FASE 2 — Progreso: Metagame (roster + persistencia + panel PDA)
 
-**Fecha:** 2026-02 · **Estado:** implementada, PENDIENTE DE PRUEBA EN JUEGO
+**Fecha:** 2026-02 · **Estado:** cHECKMARK COMPLETADA Y VERIFICADA EN JUEGO
 **Fase anterior:** F1 (modo y progresión) — ✅ verificada en juego
 
 ---
@@ -113,3 +113,22 @@
   acumula totales.
 - Ficheros vanilla nuevos sobrescritos: `pda_contacts_16.xml` y
   `ui_pda_contacts_tab.script` (total vanilla sobrescrito: 8 ficheros).
+
+---
+
+## ✅ Verificación en juego (cierre de fase)
+
+- Desplegable "Clase (Roguelike)" en nueva partida: OK (sustituyo a las 3
+  casillas; patron vanilla list_timer). Commit 6a2b811.
+- Crash 1 (LoadRogueClass nil): cabecera suelta de OnCheckResetList de F1
+  anidaba las funciones roguelike. Restaurado cuerpo vanilla. d47fae5.
+- Crash 2 (SetText nil en PDA): el texto va sobre TextControl() del static
+  (patron vanilla ui_pda_radio_tab). 641271a.
+- Panel del PDA: movido a la franja inferior de contactos (y=712). 36732b6.
+- Loadout por clase VERIFICADO: escopeta entrega wpn_bm16 = "TOZ-66
+  (sawn-off)" + 3 cajas de 12x70 en la mochila (parent_id = actor). El
+  82% de condicion es la condicion natural de spawn del arma. cb7c592/36732b6.
+- Metagame persistente VERIFICADO: appdata/roguelike_meta.ltx acumulo
+  [shotgun] xp=40, runs=3 a lo largo de varias partidas del jugador.
+- Nota operativa: cerrar el juego con Alt+F4 / matando el proceso pierde
+  el log en buffer; para diagnosticar, salir desde el menu del juego.
