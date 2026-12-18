@@ -3,88 +3,154 @@
     Ciclo de vida de la run: inicio (nueva partida), muerte del actor,
     persistencia del estado entre guardados.
 
-    Persistencia: guarda el estado del núcleo en el almacén de la partida
-    usando la API de Anomaly (netpacket del actor). Si la API cambia,
-    falla de forma silenciosa y el estado se regenera.
+    Persistencia: sistema canónico de Anomaly 1.5.x — los callbacks
+    save_state(m_data) / load_state(m_data) escriben y leen una tabla que el
+    motor serializa con Marshal dentro del .scoc del guardado. Guardamos bajo
+    la clave "roguelike" (namespaced) para no colisionar con otros mods.
+
+    Detección de muerte: NO existe un callback "actor_on_death" en Anomaly.
+    Combinamos dos señales vanilla:
+      - npc_on_death_callback(victim, who): filtramos victim == actor
+      - actor_on_net_destroy(binder): el objeto del actor se destruye al morir
+        o al cambiar de nivel; on_before_level_changing desambigua.
+    (actor_on_before_death existe pero requiere los exes moddeados; si algún
+    día lo requerimos, se añade aquí como señal preferente.)
 ]]
 
 local CORE = "roguelike_core"
 
--- ---------------------------------------------------------------------------
--- Callbacks de ciclo de vida
--- ---------------------------------------------------------------------------
+-- Estado de sesión (no persistente)
+local run_fresh            = false  -- load_state no encontró datos: nueva partida
+local pending_announce     = nil    -- "new" | "restore": anunciar cuando haya db.actor
+local level_change_pending = false  -- el actor se destruye por cambio de nivel
+local death_handled        = false  -- evita registrar la muerte dos veces
 
--- Llamar cuando arranca una nueva partida (integración: ver docs/INTEGRACION_ANOMALY.md)
-function on_new_game()
-    roguelike_core.new_run(nil)
-    local s = roguelike_core.get_state()
-    -- Mensaje en pantalla al jugador (API Anomaly: news_manager / send_tip)
+local function log(fmt, ...)
+    pcall(roguelike_core.log, fmt, ...)
+end
+
+local function announce(title, text)
     pcall(function()
-        local game_ui = get_hud() and get_hud() or nil
-    end)
-    pcall(function()
-        db.actor:give_game_news("Roguelike", "Run iniciada. Semilla: " .. s.seed,
-            "ui_iconsTotal", 0, 4000)
+        if db.actor then
+            db.actor:give_game_news(title, text, "ui_iconsTotal", 0, 4000)
+        end
     end)
 end
 
--- Llamar cuando muere el actor. Devuelve true si la run continúa
--- (second wind / reinicio), false si la run terminó definitivamente.
-function on_actor_death()
+-- ---------------------------------------------------------------------------
+-- Ciclo de vida
+-- ---------------------------------------------------------------------------
+
+-- Conservada para pruebas manuales e integración futura
+function on_new_game()
+    roguelike_core.new_run(nil)
+    pending_announce = "new"
+end
+
+-- ---------------------------------------------------------------------------
+-- Persistencia (m_data de Anomaly, serializado por Marshal)
+-- ---------------------------------------------------------------------------
+
+function save_state(m_data)
+    pcall(function()
+        local s = roguelike_core.get_state()
+        m_data.roguelike = {
+            version   = 1,
+            seed      = s.seed or 0,
+            attempt   = s.attempt or 0,
+            active    = s.active and true or false,
+            modifiers = s.modifiers or {},
+        }
+        log("estado guardado: seed=%d attempt=%d active=%s",
+            s.seed or 0, s.attempt or 0, tostring(s.active))
+    end)
+end
+
+function load_state(m_data)
+    pcall(function()
+        local saved = m_data and m_data.roguelike
+        if saved and saved.seed ~= nil then
+            roguelike_core.set_state({
+                seed      = saved.seed or 0,
+                attempt   = saved.attempt or 0,
+                active    = saved.active and true or false,
+                modifiers = saved.modifiers or {},
+            })
+            run_fresh = false
+            pending_announce = "restore"
+            log("estado restaurado: seed=%d attempt=%d active=%s",
+                saved.seed or 0, saved.attempt or 0, tostring(saved.active))
+        else
+            -- Primera carga (nueva partida o partida sin el mod instalado)
+            run_fresh = true
+        end
+    end)
+end
+
+-- Se dispara tras load_state, con los datos ya restaurados y sin db.actor
+function on_game_load()
+    death_handled = false
+    level_change_pending = false
+    if run_fresh then
+        run_fresh = false
+        roguelike_core.new_run(nil)
+        pending_announce = "new"
+    end
+end
+
+-- Primer tick con db.actor disponible: sitio seguro para avisar al jugador
+function actor_on_first_update()
+    death_handled = false
+    if pending_announce == "new" then
+        pending_announce = nil
+        local s = roguelike_core.get_state()
+        announce("Roguelike", "Run iniciada. Semilla: " .. tostring(s.seed))
+    elseif pending_announce == "restore" then
+        pending_announce = nil
+        local s = roguelike_core.get_state()
+        announce("Roguelike", "Run restaurada. Intento " .. tostring(s.attempt)
+            .. ". Semilla: " .. tostring(s.seed))
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Muerte del actor
+-- ---------------------------------------------------------------------------
+
+-- El motor avisa de que el nivel va a cambiar (transición, no muerte)
+function on_before_level_changing()
+    level_change_pending = true
+end
+
+-- Muerte de una entidad; filtramos hasta quedarnos solo con el actor.
+-- Devuelve true si la run continúa (second wind / reinicio de intento),
+-- false si la run terminó definitivamente.
+function on_actor_death(victim, who)
+    if death_handled then return true end
+    if victim and db.actor and victim:id() ~= db.actor:id() then
+        return true -- era un NPC, no el actor
+    end
+    death_handled = true
+
     local ok, cont = pcall(roguelike_core.register_death)
     if not ok then return false end
 
     if not cont then
-        -- Run perdida: marcar para pantalla de fin de run en integración UI
-        pcall(function()
-            db.actor:give_game_news("Roguelike", "Run perdida. Fin del intento.",
-                "ui_iconsTotal", 0, 4000)
-        end)
+        -- Run perdida: marcada para pantalla de fin de run en integración UI
+        announce("Roguelike", "Run perdida. Fin del intento.")
         return false
     end
 
-    pcall(function()
-        db.actor:give_game_news("Roguelike",
-            "Muerte " .. roguelike_core.get_state().attempt .. ". El Zone reclama su tributo.",
-            "ui_iconsTotal", 0, 4000)
-    end)
+    announce("Roguelike", "Muerte " .. tostring(roguelike_core.get_state().attempt)
+        .. ". El Zone reclama su tributo.")
     return true
 end
 
--- ---------------------------------------------------------------------------
--- Persistencia con el guardado de la partida
--- El actor_binder de Anomaly llama a save/load de los binders registrados;
--- en la integración se conectan a estos dos hooks.
--- ---------------------------------------------------------------------------
-function save_packet(reader, writer)
-    pcall(function()
-        local s = roguelike_core.get_state()
-        writer:w_stringZ("rglk")
-        writer:w_u32(s.seed or 0)
-        writer:w_u32(s.attempt or 0)
-        writer:w_bool(s.active and true or false)
-        writer:w_u32(#(s.modifiers or {}))
-        for _, m in ipairs(s.modifiers or {}) do
-            writer:w_stringZ(m)
-        end
-    end)
-end
-
-function load_packet(reader)
-    pcall(function()
-        local magic = reader:r_stringZ()
-        if magic ~= "rglk" then return end
-        local s = {}
-        s.seed      = reader:r_u32()
-        s.attempt   = reader:r_u32()
-        s.active    = reader:r_bool()
-        local n     = reader:r_u32()
-        s.modifiers = {}
-        for i = 1, n do
-            s.modifiers[i] = reader:r_stringZ()
-        end
-        roguelike_core.set_state(s)
-        roguelike_core.log("estado restaurado: seed=%d attempt=%d active=%s",
-            s.seed, s.attempt, tostring(s.active))
-    end)
+-- El objeto del actor se destruye: por muerte o por cambio de nivel
+function actor_on_net_destroy()
+    if level_change_pending then
+        level_change_pending = false
+        return
+    end
+    on_actor_death(nil, nil)
 end

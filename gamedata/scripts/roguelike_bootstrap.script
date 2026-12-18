@@ -1,51 +1,103 @@
 --[[
     roguelike_bootstrap.script
-    Punto de entrada del mod: registra los callbacks del ciclo de juego
-    de forma defensiva (pcall) para no romper la partida del jugador
-    si cambia la API entre versiones de Anomaly.
+    Punto de entrada del mod: registra los callbacks del ciclo de juego.
 
-    Anomaly 1.5.x expone callbacks de script vía RegisterScriptCallback /
-    AddScriptCallback (ver docs/INTEGRACION_ANOMALY.md). Este bootstrap
-    intenta conectarse a los nombres conocidos y deja constancia en el log.
+    Patrón canónico de Anomaly 1.5.x (ver docs/INTEGRACION_ANOMALY.md y la
+    guía de modding de Anomaly, sección Script Lifecycle):
+      - El motor llama on_game_start() UNA VEZ por sesión de juego, en cada
+        script que la define. Es el único punto correcto para registrar.
+      - El motor llama on_game_end() al volver al menú principal o salir.
+      - Los handlers deben ser funciones con NOMBRE (las funciones anónimas
+        no se pueden desregistrar).
+    Todo el registro es defensivo (pcall) para no romper la partida del
+    jugador si la API cambia entre versiones.
 ]]
+
+local function log(fmt, ...)
+    pcall(roguelike_core.log, fmt, ...)
+end
+
+-- ---------------------------------------------------------------------------
+-- Handlers con nombre: referencias estables para registrar Y desregistrar.
+-- Los cuerpos referencian roguelike_run de forma perezosa (solo al invocarse),
+-- respetando la carga perezosa de scripts del motor.
+-- ---------------------------------------------------------------------------
+
+local function save_state(m_data)
+    pcall(roguelike_run.save_state, m_data)
+end
+
+local function load_state(m_data)
+    pcall(roguelike_run.load_state, m_data)
+end
+
+local function on_game_load()
+    pcall(roguelike_run.on_game_load)
+end
+
+local function actor_on_first_update(binder)
+    pcall(roguelike_run.actor_on_first_update, binder)
+end
+
+local function npc_on_death_callback(victim, who)
+    pcall(roguelike_run.on_actor_death, victim, who)
+end
+
+local function actor_on_net_destroy(binder)
+    pcall(roguelike_run.actor_on_net_destroy, binder)
+end
+
+local function on_before_level_changing()
+    pcall(roguelike_run.on_before_level_changing)
+end
+
+-- Callbacks de Anomaly 1.5.x que usa este mod (todos vanilla, sin exes moddeados):
+--   save_state / load_state          -> persistencia vía m_data
+--   on_game_load                     -> save deserializado (antes de db.actor)
+--   actor_on_first_update            -> primer tick con db.actor disponible
+--   npc_on_death_callback            -> muerte de entidades (filtramos el actor)
+--   actor_on_net_destroy             -> actor destruido (muerte O cambio de nivel)
+--   on_before_level_changing         -> desambigua el anterior
+local HOOKS = {
+    { name = "save_state",               fn = save_state },
+    { name = "load_state",               fn = load_state },
+    { name = "on_game_load",             fn = on_game_load },
+    { name = "actor_on_first_update",    fn = actor_on_first_update },
+    { name = "npc_on_death_callback",    fn = npc_on_death_callback },
+    { name = "actor_on_net_destroy",     fn = actor_on_net_destroy },
+    { name = "on_before_level_changing", fn = on_before_level_changing },
+}
 
 local function try_register(name, fn)
     local ok, err = pcall(function()
         RegisterScriptCallback(name, fn)
     end)
     if ok then
-        pcall(roguelike_core.log, "callback conectado: %s", name)
+        log("callback registrado: %s", name)
     else
-        pcall(roguelike_core.log, "callback NO disponible: %s (%s)", name, tostring(err))
+        log("callback NO registrado: %s (%s)", name, tostring(err))
     end
     return ok
 end
 
 local function try_unregister(name, fn)
     pcall(function()
-        UnRegisterScriptCallback(name, fn)
+        UnregisterScriptCallback(name, fn)
     end)
 end
 
--- Callbacks conocidos de Anomaly 1.5.x relacionados con nuestro ciclo:
-local HOOKS = {
-    { name = "on_game_start",  fn = function() pcall(roguelike_run.on_new_game) end },
-    { name = "actor_on_death", fn = function() pcall(roguelike_run.on_actor_death) end },
-    { name = "on_before_save", fn = function(binder) pcall(roguelike_run.save_packet, binder) end },
-    { name = "on_after_load",  fn = function(binder) pcall(roguelike_run.load_packet, binder) end },
-}
-
-function on_register()
+-- Llamado por el motor una vez por sesión de juego
+function on_game_start()
     for _, h in ipairs(HOOKS) do
         try_register(h.name, h.fn)
     end
-    pcall(roguelike_core.log, "bootstrap registrado (v%s)", roguelike_core.version())
+    log("bootstrap registrado (v%s)", roguelike_core.version())
 end
 
-function on_unregister()
+-- Llamado por el motor al terminar la sesión de juego
+function on_game_end()
     for _, h in ipairs(HOOKS) do
         try_unregister(h.name, h.fn)
     end
+    log("bootstrap desregistrado")
 end
-
-on_register()

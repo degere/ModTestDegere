@@ -1,57 +1,58 @@
 # Integración con Anomaly (callbacks)
 
-El esqueleto del mod se carga solo, pero para que reaccione al ciclo de juego
-hay que conectarlo. Este documento describe las opciones, de la menos invasiva
-a la más invasiva. **Estado: pendiente de validar con Anomaly instalado** —
-los nombres exactos de callback se comprueban con el juego delante.
+**Estado: implementado y validado contra la API de Anomaly 1.5.3** (verificado
+contra la guía de modding de Anomaly: sistema de callbacks de `axr_main.script`,
+ciclo de vida de scripts y persistencia `save_state`/`load_state`).
 
-## Opción 1 — Callbacks del sistema de script de Anomaly (preferida)
+## Cómo se carga el mod
 
-Anomaly 1.5.x centraliza callbacks en `RegisterScriptCallback` /
-`AddScriptCallback` (módulo `modules.script` / `ui_events` según versión).
-`roguelike_bootstrap.script` ya intenta registrarse a:
+Anomaly carga los `.script` de `gamedata/scripts/` de forma perezosa y llama a
+la función global `on_game_start()` **en cada script que la define**, una vez
+por sesión de juego (cargar partida o nueva partida). Ahí es donde
+`roguelike_bootstrap.script` registra sus callbacks. Al volver al menú
+principal o salir, el motor llama `on_game_end()` y desregistramos.
 
-| Callback         | Momento                          | Acción del mod            |
-|------------------|----------------------------------|---------------------------|
-| `on_game_start`  | nueva partida                    | `roguelike_run.on_new_game` |
-| `actor_on_death` | muere el actor                   | `roguelike_run.on_actor_death` |
-| `on_before_save` | guardado                         | serializa estado          |
-| `on_after_load`  | carga                            | restaura estado           |
+Orden de arranque de una sesión:
 
-Si el nombre real difiere en tu build (se comprueba en el log:
-`callback NO disponible: ...`), se ajusta la tabla `HOOKS` del bootstrap.
-
-## Opción 2 — Parche mínimo a `bind_stalker.script`
-
-Anomaly incluye `gamedata/scripts/bind_stalker.script`. Sustituirlo entero
-rompe compatibilidad con otros mods; si hace falta, el parche es:
-
-```lua
--- En actor_binder:net_spawn / net_destroy de bind_stalker.script:
--- (añadir al final de la función correspondiente)
-if roguelike_run then
-    pcall(roguelike_run.on_new_game)   -- solo en nueva partida
-end
+```
+on_game_start() (por script) -> load_state -> on_game_load
+-> primer tick -> actor_on_first_update (db.actor disponible)
 ```
 
-Y en el binder `save`/`load`:
+## Callbacks registrados (todos vanilla, sin exes moddeados)
 
-```lua
-if roguelike_run then
-    pcall(roguelike_run.save_packet, packet_data)
-    pcall(roguelike_run.load_packet, packet_data)
-end
-```
+| Callback                  | Momento                                   | Acción del mod                          |
+|---------------------------|-------------------------------------------|-----------------------------------------|
+| `save_state(m_data)`      | el jugador guarda                         | escribe `m_data.roguelike`              |
+| `load_state(m_data)`      | el motor deserializa el guardado          | lee `m_data.roguelike` o marca run nueva |
+| `on_game_load()`          | tras load_state, sin `db.actor` aún       | crea la run si es primera carga          |
+| `actor_on_first_update()` | primer tick, `db.actor` disponible        | anuncia run nueva/restaurada en pantalla |
+| `npc_on_death_callback`   | muere una entidad                         | filtra `victim == actor` y registra      |
+| `actor_on_net_destroy`    | el objeto del actor se destruye           | muerte o cambio de nivel (ver abajo)     |
+| `on_before_level_changing`| transición de nivel                       | desambigua `actor_on_net_destroy`        |
 
-## Opción 3 — MoD manifesto
+## Notas de diseño importantes
 
-Para distribución limpia como mod instalable de Anomaly se añade
-`configs/mods/roguelike_mod.ltx` como manifiesto (ya incluido como
-configuración) y, en su momento, un `.archive` empaquetado en `releases/`
-(excluido del repo por `.gitignore`).
+- **No existe `actor_on_death` en Anomaly 1.5.x.** La única señal directa de
+  muerte del actor es `actor_on_before_death`, que **requiere los exes
+  moddeados**. Por eso combinamos `npc_on_death_callback` (filtrando el actor)
+  con `actor_on_net_destroy` + guardia de cambio de nivel.
+- **La persistencia no usa netpacket.** El sistema canónico de Anomaly es la
+  tabla `m_data` compartida, serializada por Marshal dentro del `.scoc`. El
+  estado se guarda namespaced en `m_data.roguelike = { version, seed, attempt,
+  active, modifiers }`. En `m_data` solo se pueden serializar nil, boolean,
+  number, string y tablas anidadas (nunca funciones ni game_object).
+- **Los handlers son funciones con nombre** en el bootstrap: el sistema de
+  callbacks guarda las funciones como claves de tabla, y una función anónima
+  no puede desregistrarse después.
+- Registro y desregistro defensivos con `pcall`: si la API cambia entre
+  versiones de Anomaly, el mod se degrada sin romper la partida (constancia en
+  el log: `callback NO registrado: ...`).
 
 ## Depuración
 
-- `debug = true` en `roguelike_mod.ltx` activa el log.
-- Consola in-game: `roguelike_core.log("prueba")` desde la consola de Lua
-  (Anomaly trae consola de script con `-dev`).
+- Log del motor: `appdata/logs/xray_<usuario>.log`. Buscar líneas
+  `roguelike` / `callback registrado`.
+- `debug = true` en `configs/mods/roguelike_mod.ltx` activa el log detallado.
+- Si algún día adoptamos los exes moddeados, añadir
+  `actor_on_before_death(who_id, flags)` como señal preferente de muerte.
