@@ -307,26 +307,9 @@ function on_npc_death(victim, who)
     local lvl = 1
     pcall(function() lvl = roguelike_progression.get_level() or 1 end)
 
-    -- ¿Toca drop?
-    local chance = cfg.base_chance + (lvl - 1) * cfg.level_bonus
-    if math.random() > chance then return end
-
-    -- ¿Stalker (a su inventario) o mutante (al suelo)?
     local is_stalker = false
     pcall(function() is_stalker = IsStalker and IsStalker(victim) or false end)
 
-    -- Tabla: partes de mutante primero, si no por comunidad
-    local section = nil
-    local mkey = not is_stalker and mutant_key(victim) or nil
-    if mkey then
-        section = weighted_pick(MUTANT_PARTS[mkey])
-    else
-        local comm
-        pcall(function() comm = victim:character_community() end)
-        section = weighted_pick(table_for_community(comm))
-    end
-
-    local parent = is_stalker and victim:id() or 65535
     local pos, lvi, gvi
     pcall(function()
         pos = victim:position()
@@ -335,56 +318,72 @@ function on_npc_death(victim, who)
     end)
     if not pos then return end
 
-    local created = safe_create(section, pos, lvi, gvi, parent)
+    local comm
+    pcall(function() comm = victim:character_community() end)
 
-    -- 2ª tirada en niveles altos
-    if created and lvl >= cfg.high_level and math.random() < cfg.high_chance then
-        local section2
+    -- =========================================================
+    -- BOTIN NORMAL (tirada condicional; NUNCA hace return:
+    -- los chips son independientes de esta tirada)
+    -- =========================================================
+    local chance = cfg.base_chance + (lvl - 1) * cfg.level_bonus
+    if math.random() <= chance then
+        local section = nil
+        local mkey = not is_stalker and mutant_key(victim) or nil
         if mkey then
-            section2 = weighted_pick(MUTANT_PARTS[mkey])
+            section = weighted_pick(MUTANT_PARTS[mkey])
         else
-            local comm
-            pcall(function() comm = victim:character_community() end)
-            section2 = weighted_pick(table_for_community(comm))
+            section = weighted_pick(table_for_community(comm))
         end
-        safe_create(section2, pos, lvi, gvi, parent)
-        log("drop extra (nivel %d)", lvl)
+
+        local parent = is_stalker and victim:id() or 65535
+        local created = safe_create(section, pos, lvi, gvi, parent)
+
+        -- 2a tirada en niveles altos
+        if created and lvl >= cfg.high_level and math.random() < cfg.high_chance then
+            local section2
+            if mkey then
+                section2 = weighted_pick(MUTANT_PARTS[mkey])
+            else
+                section2 = weighted_pick(table_for_community(comm))
+            end
+            safe_create(section2, pos, lvi, gvi, parent)
+            log("drop extra (nivel %d)", lvl)
+        end
+
+        if created then
+            log("drop: %s -> %s (padre %s)", section,
+                is_stalker and "cadaver" or "suelo", tostring(parent))
+        end
     end
 
-    if created then
-        log("drop: %s -> %s (padre %s)", section,
-            is_stalker and "cadaver" or "suelo", tostring(parent))
-    end
-
-    -- CHIPS: todo enemigo suelta SIEMPRE un chip T1 (stalker al cadáver,
-    -- mutante al suelo). Encima, tirada BONUS de un chip de tier alta:
-    -- la probabilidad crece con el nivel de run del actor.
-    local comm2
-    pcall(function() comm2 = victim:character_community() end)
+    -- =========================================================
+    -- CHIPS: todo enemigo suelta SIEMPRE un chip T1. Encima,
+    -- tirada BONUS de un chip de tier alta segun nivel del actor.
+    -- =========================================================
     local chip_parent = is_stalker and victim:id() or 65535
 
     -- 1) Chip T1 garantizado
     local base_chip = CHIPS[math.random(#CHIPS)]
     if safe_create(base_chip, pos, lvi, gvi, chip_parent) then
-        log("chip T1 garantizado: %s (faccion %s)", base_chip, tostring(comm2))
+        log("chip T1 garantizado: %s (faccion %s)", base_chip, tostring(comm))
     end
 
-    -- 2) Bonus de tier alta: 5% + 1% por nivel (cap 60%); élites +10% (cap 70%)
+    -- 2) Bonus de tier alta: 5% + 1% por nivel (cap 60%); elites +10% (cap 70%)
     local p_high = 0.05 + (lvl - 1) * 0.01
     if p_high > 0.60 then p_high = 0.60 end
-    if ELITE_FACTIONS[comm2] then
+    if ELITE_FACTIONS[comm] then
         p_high = p_high + 0.10
         if p_high > 0.70 then p_high = 0.70 end
     end
     if math.random() < p_high then
-        local bonus = pick_bonus_chip(lvl, comm2)
+        local bonus = pick_bonus_chip(lvl, comm)
         if not bonus then
-            -- F5 aún no añadió los items _t2.._t5: el bonus cae como 2º T1
+            -- F5 aun no anadio los items _t2.._t5: el bonus cae como 2o T1
             bonus = CHIPS[math.random(#CHIPS)]
             log("bonus sin tiers (F5 pendiente): cae T1 extra")
         end
         if safe_create(bonus, pos, lvi, gvi, chip_parent) then
-            log("chip bonus: %s (nivel %d, faccion %s)", bonus, lvl, tostring(comm2))
+            log("chip bonus: %s (nivel %d, faccion %s)", bonus, lvl, tostring(comm))
         end
     end
 end
