@@ -130,17 +130,17 @@ inv_grid_y                                           = 0
 
 ;;-- Upgrade del chip Daño T1 (template vanilla completo)
 [roguelike_up_dmg_t1]
-scheme_index            = 0, 0
+scheme_index            = 0, 1
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_dmg_t1
-property                = prop_damage
-precondition_functor    = inventory_upgrades.precondition_functor_a
+property                = prop_bullet_speed
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_dmg
 description             = roguelike_chip_dmg_description
@@ -154,17 +154,17 @@ bullet_speed = +5
 
 ;;-- Upgrade del chip Daño T2 (template vanilla completo)
 [roguelike_up_dmg_t2]
-scheme_index            = 0, 0
+scheme_index            = 0, 2
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_dmg_t2
-property                = prop_damage
-precondition_functor    = inventory_upgrades.precondition_functor_a
+property                = prop_bullet_speed
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_dmg_t2
 description             = roguelike_chip_dmg_t2_description
@@ -178,17 +178,17 @@ bullet_speed = +10
 
 ;;-- Upgrade del chip Daño T3 (template vanilla completo)
 [roguelike_up_dmg_t3]
-scheme_index            = 0, 0
+scheme_index            = 0, 3
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_dmg_t3
-property                = prop_damage
-precondition_functor    = inventory_upgrades.precondition_functor_a
+property                = prop_bullet_speed
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_dmg_t3
 description             = roguelike_chip_dmg_t3_description
@@ -202,17 +202,17 @@ bullet_speed = +15
 
 ;;-- Upgrade del chip Daño T4 (template vanilla completo)
 [roguelike_up_dmg_t4]
-scheme_index            = 0, 0
+scheme_index            = 0, 4
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_dmg_t4
-property                = prop_damage
-precondition_functor    = inventory_upgrades.precondition_functor_a
+property                = prop_bullet_speed
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_dmg_t4
 description             = roguelike_chip_dmg_t4_description
@@ -226,17 +226,17 @@ bullet_speed = +20
 
 ;;-- Upgrade del chip Daño T5 (template vanilla completo)
 [roguelike_up_dmg_t5]
-scheme_index            = 0, 0
+scheme_index            = 0, 5
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_dmg_t5
-property                = prop_damage
-precondition_functor    = inventory_upgrades.precondition_functor_a
+property                = prop_bullet_speed
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_dmg_t5
 description             = roguelike_chip_dmg_t5_description
@@ -286,17 +286,17 @@ inv_grid_y                                           = 0
 
 ;;-- Upgrade del chip Cadencia T1 (template vanilla completo)
 [roguelike_up_rof_t1]
-scheme_index            = 0, 0
+scheme_index            = 1, 1
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_rof_t1
 property                = prop_rpm
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_rof
 description             = roguelike_chip_rof_description
@@ -309,17 +309,17 @@ rpm = +30
 
 ;;-- Upgrade del chip Cadencia T2 (template vanilla completo)
 [roguelike_up_rof_t2]
-scheme_index            = 0, 0
+scheme_index            = 1, 2
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_rof_t2
 property                = prop_rpm
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_rof_t2
 description             = roguelike_chip_rof_t2_description
@@ -332,17 +332,17 @@ rpm = +60
 
 ;;-- Upgrade del chip Cadencia T3 (template vanilla completo)
 [roguelike_up_rof_t3]
-scheme_index            = 0, 0
+scheme_index            = 1, 3
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_rof_t3
 property                = prop_rpm
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_rof_t3
 description             = roguelike_chip_rof_t3_description
@@ -355,17 +355,17 @@ rpm = +90
 
 ;;-- Upgrade del chip Cadencia T4 (template vanilla completo)
 [roguelike_up_rof_t4]
-scheme_index            = 0, 0
+scheme_index            = 1, 4
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_rof_t4
 property                = prop_rpm
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_rof_t4
 description             = roguelike_chip_rof_t4_description
@@ -378,17 +378,17 @@ rpm = +120
 
 ;;-- Upgrade del chip Cadencia T5 (template vanilla completo)
 [roguelike_up_rof_t5]
-scheme_index            = 0, 0
+scheme_index            = 1, 5
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_rof_t5
 property                = prop_rpm
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_rof_t5
 description             = roguelike_chip_rof_t5_description
@@ -437,17 +437,17 @@ inv_grid_y                                           = 0
 
 ;;-- Upgrade del chip Precisión T1 (template vanilla completo)
 [roguelike_up_acc_t1]
-scheme_index            = 0, 0
+scheme_index            = 2, 1
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_acc_t1
 property                = prop_dispersion
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_acc
 description             = roguelike_chip_acc_description
@@ -461,17 +461,17 @@ cam_dispersion = -0.005
 
 ;;-- Upgrade del chip Precisión T2 (template vanilla completo)
 [roguelike_up_acc_t2]
-scheme_index            = 0, 0
+scheme_index            = 2, 2
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_acc_t2
 property                = prop_dispersion
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_acc_t2
 description             = roguelike_chip_acc_t2_description
@@ -485,17 +485,17 @@ cam_dispersion = -0.010
 
 ;;-- Upgrade del chip Precisión T3 (template vanilla completo)
 [roguelike_up_acc_t3]
-scheme_index            = 0, 0
+scheme_index            = 2, 3
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_acc_t3
 property                = prop_dispersion
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_acc_t3
 description             = roguelike_chip_acc_t3_description
@@ -509,17 +509,17 @@ cam_dispersion = -0.015
 
 ;;-- Upgrade del chip Precisión T4 (template vanilla completo)
 [roguelike_up_acc_t4]
-scheme_index            = 0, 0
+scheme_index            = 2, 4
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_acc_t4
 property                = prop_dispersion
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_acc_t4
 description             = roguelike_chip_acc_t4_description
@@ -533,17 +533,17 @@ cam_dispersion = -0.020
 
 ;;-- Upgrade del chip Precisión T5 (template vanilla completo)
 [roguelike_up_acc_t5]
-scheme_index            = 0, 0
+scheme_index            = 2, 5
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_acc_t5
 property                = prop_dispersion
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_acc_t5
 description             = roguelike_chip_acc_t5_description
@@ -593,17 +593,17 @@ inv_grid_y                                           = 0
 
 ;;-- Upgrade del chip Ergonomía T1 (template vanilla completo)
 [roguelike_up_ctrl_t1]
-scheme_index            = 0, 0
+scheme_index            = 3, 1
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_ctrl_t1
 property                = prop_inertion
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_ctrl
 description             = roguelike_chip_ctrl_description
@@ -617,17 +617,17 @@ PDM_disp_crouch = -0.01
 
 ;;-- Upgrade del chip Ergonomía T2 (template vanilla completo)
 [roguelike_up_ctrl_t2]
-scheme_index            = 0, 0
+scheme_index            = 3, 2
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_ctrl_t2
 property                = prop_inertion
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_ctrl_t2
 description             = roguelike_chip_ctrl_t2_description
@@ -641,17 +641,17 @@ PDM_disp_crouch = -0.02
 
 ;;-- Upgrade del chip Ergonomía T3 (template vanilla completo)
 [roguelike_up_ctrl_t3]
-scheme_index            = 0, 0
+scheme_index            = 3, 3
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_ctrl_t3
 property                = prop_inertion
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_ctrl_t3
 description             = roguelike_chip_ctrl_t3_description
@@ -665,17 +665,17 @@ PDM_disp_crouch = -0.03
 
 ;;-- Upgrade del chip Ergonomía T4 (template vanilla completo)
 [roguelike_up_ctrl_t4]
-scheme_index            = 0, 0
+scheme_index            = 3, 4
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_ctrl_t4
 property                = prop_inertion
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_ctrl_t4
 description             = roguelike_chip_ctrl_t4_description
@@ -689,17 +689,17 @@ PDM_disp_crouch = -0.04
 
 ;;-- Upgrade del chip Ergonomía T5 (template vanilla completo)
 [roguelike_up_ctrl_t5]
-scheme_index            = 0, 0
+scheme_index            = 3, 5
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_ctrl_t5
 property                = prop_inertion
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_ctrl_t5
 description             = roguelike_chip_ctrl_t5_description
@@ -749,17 +749,17 @@ inv_grid_y                                           = 0
 
 ;;-- Upgrade del chip Cargador T1 (template vanilla completo)
 [roguelike_up_mag_t1]
-scheme_index            = 0, 0
+scheme_index            = 4, 1
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_mag_t1
 property                = prop_ammo_size
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_mag
 description             = roguelike_chip_mag_description
@@ -772,17 +772,17 @@ ammo_mag_size = +1
 
 ;;-- Upgrade del chip Cargador T2 (template vanilla completo)
 [roguelike_up_mag_t2]
-scheme_index            = 0, 0
+scheme_index            = 4, 2
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_mag_t2
 property                = prop_ammo_size
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_mag_t2
 description             = roguelike_chip_mag_t2_description
@@ -795,17 +795,17 @@ ammo_mag_size = +2
 
 ;;-- Upgrade del chip Cargador T3 (template vanilla completo)
 [roguelike_up_mag_t3]
-scheme_index            = 0, 0
+scheme_index            = 4, 3
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_mag_t3
 property                = prop_ammo_size
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_mag_t3
 description             = roguelike_chip_mag_t3_description
@@ -818,17 +818,17 @@ ammo_mag_size = +3
 
 ;;-- Upgrade del chip Cargador T4 (template vanilla completo)
 [roguelike_up_mag_t4]
-scheme_index            = 0, 0
+scheme_index            = 4, 4
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_mag_t4
 property                = prop_ammo_size
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_mag_t4
 description             = roguelike_chip_mag_t4_description
@@ -841,17 +841,17 @@ ammo_mag_size = +4
 
 ;;-- Upgrade del chip Cargador T5 (template vanilla completo)
 [roguelike_up_mag_t5]
-scheme_index            = 0, 0
+scheme_index            = 4, 5
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_mag_t5
 property                = prop_ammo_size
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_mag_t5
 description             = roguelike_chip_mag_t5_description
@@ -900,17 +900,17 @@ inv_grid_y                                           = 0
 
 ;;-- Upgrade del chip Fiabilidad T1 (template vanilla completo)
 [roguelike_up_fia_t1]
-scheme_index            = 0, 0
+scheme_index            = 5, 1
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_fia_t1
 property                = prop_reliability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_fia
 description             = roguelike_chip_fia_description
@@ -923,17 +923,17 @@ misfire_probability = -0.02
 
 ;;-- Upgrade del chip Fiabilidad T2 (template vanilla completo)
 [roguelike_up_fia_t2]
-scheme_index            = 0, 0
+scheme_index            = 5, 2
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_fia_t2
 property                = prop_reliability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_fia_t2
 description             = roguelike_chip_fia_t2_description
@@ -946,17 +946,17 @@ misfire_probability = -0.04
 
 ;;-- Upgrade del chip Fiabilidad T3 (template vanilla completo)
 [roguelike_up_fia_t3]
-scheme_index            = 0, 0
+scheme_index            = 5, 3
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_fia_t3
 property                = prop_reliability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_fia_t3
 description             = roguelike_chip_fia_t3_description
@@ -969,17 +969,17 @@ misfire_probability = -0.06
 
 ;;-- Upgrade del chip Fiabilidad T4 (template vanilla completo)
 [roguelike_up_fia_t4]
-scheme_index            = 0, 0
+scheme_index            = 5, 4
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_fia_t4
 property                = prop_reliability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_fia_t4
 description             = roguelike_chip_fia_t4_description
@@ -992,17 +992,17 @@ misfire_probability = -0.08
 
 ;;-- Upgrade del chip Fiabilidad T5 (template vanilla completo)
 [roguelike_up_fia_t5]
-scheme_index            = 0, 0
+scheme_index            = 5, 5
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_fia_t5
 property                = prop_reliability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_fia_t5
 description             = roguelike_chip_fia_t5_description
@@ -1051,17 +1051,17 @@ inv_grid_y                                           = 0
 
 ;;-- Upgrade del chip Durabilidad T1 (template vanilla completo)
 [roguelike_up_dur_t1]
-scheme_index            = 0, 0
+scheme_index            = 6, 1
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_dur_t1
 property                = prop_durability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_dur
 description             = roguelike_chip_dur_description
@@ -1074,17 +1074,17 @@ inv_weight = +0.01
 
 ;;-- Upgrade del chip Durabilidad T2 (template vanilla completo)
 [roguelike_up_dur_t2]
-scheme_index            = 0, 0
+scheme_index            = 6, 2
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_dur_t2
 property                = prop_durability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_dur_t2
 description             = roguelike_chip_dur_t2_description
@@ -1097,17 +1097,17 @@ inv_weight = +0.01
 
 ;;-- Upgrade del chip Durabilidad T3 (template vanilla completo)
 [roguelike_up_dur_t3]
-scheme_index            = 0, 0
+scheme_index            = 6, 3
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_dur_t3
 property                = prop_durability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_dur_t3
 description             = roguelike_chip_dur_t3_description
@@ -1120,17 +1120,17 @@ inv_weight = +0.01
 
 ;;-- Upgrade del chip Durabilidad T4 (template vanilla completo)
 [roguelike_up_dur_t4]
-scheme_index            = 0, 0
+scheme_index            = 6, 4
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_dur_t4
 property                = prop_durability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_dur_t4
 description             = roguelike_chip_dur_t4_description
@@ -1143,17 +1143,17 @@ inv_weight = +0.01
 
 ;;-- Upgrade del chip Durabilidad T5 (template vanilla completo)
 [roguelike_up_dur_t5]
-scheme_index            = 0, 0
+scheme_index            = 6, 5
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_dur_t5
 property                = prop_durability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_dur_t5
 description             = roguelike_chip_dur_t5_description
@@ -1214,17 +1214,17 @@ inv_grid_x                                           = 7
 inv_grid_y                                           = 0
 
 [roguelike_up_wpnheal_t1]
-scheme_index            = 0, 0
+scheme_index            = 7, 1
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_wpnheal_t1
 property                = prop_durability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_wpnheal
 description             = roguelike_chip_wpnheal_description
@@ -1236,17 +1236,17 @@ value = ""
 inv_weight = +0.01
 
 [roguelike_up_wpnheal_t2]
-scheme_index            = 0, 0
+scheme_index            = 7, 2
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_wpnheal_t2
 property                = prop_durability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_wpnheal_t2
 description             = roguelike_chip_wpnheal_t2_description
@@ -1258,17 +1258,17 @@ value = ""
 inv_weight = +0.01
 
 [roguelike_up_wpnheal_t3]
-scheme_index            = 0, 0
+scheme_index            = 7, 3
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_wpnheal_t3
 property                = prop_durability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_wpnheal_t3
 description             = roguelike_chip_wpnheal_t3_description
@@ -1280,17 +1280,17 @@ value = ""
 inv_weight = +0.01
 
 [roguelike_up_wpnheal_t4]
-scheme_index            = 0, 0
+scheme_index            = 7, 4
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_wpnheal_t4
 property                = prop_durability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_wpnheal_t4
 description             = roguelike_chip_wpnheal_t4_description
@@ -1302,17 +1302,17 @@ value = ""
 inv_weight = +0.01
 
 [roguelike_up_wpnheal_t5]
-scheme_index            = 0, 0
+scheme_index            = 7, 5
 known                   = 1
 effects                 =
 section                 = roguelike_up_sect_wpnheal_t5
 property                = prop_durability
-precondition_functor    = inventory_upgrades.precondition_functor_a
+precondition_functor    = roguelike_chips.up_precondition
 precondition_parameter  = true
-effect_functor          = inventory_upgrades.effect_functor_a
+effect_functor          = roguelike_chips.up_effect
 effect_parameter        = something_here
-prereq_functor          = inventory_upgrades.prereq_functor_a
-prereq_tooltip_functor  = inventory_upgrades.prereq_tooltip_functor_a
+prereq_functor          = roguelike_chips.up_prereq
+prereq_tooltip_functor  = roguelike_chips.up_prereq
 prereq_params           = 
 name                    = roguelike_chip_wpnheal_t5
 description             = roguelike_chip_wpnheal_t5_description
@@ -1323,3 +1323,15 @@ cost = 0
 value = ""
 inv_weight = +0.01
 
+
+
+;;--=========================================================
+;;-- F5 FIX: root fake para registrar las upgrades globalmente
+;;-- Sin esto, add_upgrade falla porque el manager no las carga.
+;;--=========================================================
+[roguelike_chip_root]
+upgrades       = roguelike_chip_group
+upgrade_scheme = 0, 0
+
+[roguelike_chip_group]
+elements = roguelike_up_dmg_t1, roguelike_up_dmg_t2, roguelike_up_dmg_t3, roguelike_up_dmg_t4, roguelike_up_dmg_t5, roguelike_up_rof_t1, roguelike_up_rof_t2, roguelike_up_rof_t3, roguelike_up_rof_t4, roguelike_up_rof_t5, roguelike_up_acc_t1, roguelike_up_acc_t2, roguelike_up_acc_t3, roguelike_up_acc_t4, roguelike_up_acc_t5, roguelike_up_ctrl_t1, roguelike_up_ctrl_t2, roguelike_up_ctrl_t3, roguelike_up_ctrl_t4, roguelike_up_ctrl_t5, roguelike_up_mag_t1, roguelike_up_mag_t2, roguelike_up_mag_t3, roguelike_up_mag_t4, roguelike_up_mag_t5, roguelike_up_fia_t1, roguelike_up_fia_t2, roguelike_up_fia_t3, roguelike_up_fia_t4, roguelike_up_fia_t5, roguelike_up_dur_t1, roguelike_up_dur_t2, roguelike_up_dur_t3, roguelike_up_dur_t4, roguelike_up_dur_t5, roguelike_up_wpnheal_t1, roguelike_up_wpnheal_t2, roguelike_up_wpnheal_t3, roguelike_up_wpnheal_t4, roguelike_up_wpnheal_t5

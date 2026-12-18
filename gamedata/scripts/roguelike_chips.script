@@ -186,3 +186,24 @@ function on_frame_update()
         end, db.actor)
     end)
 end
+
+-- ---------------------------------------------------------------------------
+-- F5 FIX: functores propios para las upgrades de chips.
+-- Los functores vanilla (inventory_upgrades.*_functor_a) fallan porque
+-- requieren un item seleccionado en el UI de upgrades (get_speaker()).
+-- Estos siempre retornan exito: los chips se instalan por drag & drop.
+-- ---------------------------------------------------------------------------
+
+function up_precondition(param, section)
+    return 0  -- result_script_ok: siempre permitido
+end
+
+function up_effect(param, section, loading)
+    -- no hacer nada: los efectos estadisticos se aplican via las lineas
+    -- hit_impulse/bullet_speed/etc de la seccion roguelike_up_sect_*
+    -- los efectos especiales (dmg extra, duracion) se manejan en este script
+end
+
+function up_prereq(param, section)
+    return ""  -- sin prerrequisitos
+end
