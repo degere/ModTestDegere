@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <w>
 	<!-- Roguelike mod: marcador de item en el suelo (punto brillante) -->
 	<marker x="0" y="0" width="16" height="16" stretch="1">

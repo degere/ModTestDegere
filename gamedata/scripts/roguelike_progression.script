@@ -143,9 +143,13 @@ function on_npc_death(victim, who)
     if not victim then return end
 
     -- el actor no da XP (lo gestiona roguelike_run.on_actor_death)
+    -- OJO: el return tiene que estar FUERA del pcall, si no solo sale
+    -- de la funcion anonima y la XP del propio actor se contaminaria
+    local is_actor = false
     pcall(function()
-        if db.actor and victim:id() == db.actor:id() then return end
+        if db.actor and victim:id() == db.actor:id() then is_actor = true end
     end)
+    if is_actor then return end
 
     local st = roguelike_core.get_raw_state()
     if not st.active then return end
