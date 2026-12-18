@@ -1,0 +1,38 @@
+# --- Motor (submódulo compilado en su propio árbol) ---
+extern/xray-16/bin*/
+extern/xray-16/build/
+extern/xray-16/*.user
+extern/xray-16/.vs/
+# (el submódulo tiene su propio .gitignore; esto cubre basura generada por nosotros)
+
+# --- Build del motor fuera del árbol ---
+build/
+out/
+*.pdb
+*.obj
+*.idb
+*.ilk
+*.log
+
+# --- IDEs / editores ---
+.vs/
+.vscode/
+.idea/
+*.sln.docstates
+*.suo
+*.user
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+
+# --- Empaquetado del mod ---
+releases/
+*.archive
+*.db0
+*.thm
+
+# --- Sistema ---
+Thumbs.db
+Desktop.ini
+.DS_Store
