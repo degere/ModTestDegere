@@ -17,12 +17,14 @@ y **perks** de especialización con armas. Todo enemigo puede soltar **loot**
 en el juego base (cadencia, precisión, daño…), reutilizando texturas e iconos
 del juego original.
 
-Tres pilares:
+Cuatro pilares:
 
 1. **Combate con progresión**: XP → nivel → puntos → stats/perks.
-2. **Loot con suerte sembrada**: el PRNG de la run decide qué suelta cada
+2. **Personajes con memoria**: varios personajes, cada uno con su propio árbol
+   de perks único que **persiste entre runs** (progresión metagame).
+3. **Loot con suerte sembrada**: el PRNG de la run decide qué suelta cada
    enemigo (reproducible, sin depender del reloj).
-3. **Armas con más profundidad**: sistema de mejoras ampliado sobre las armas
+4. **Armas con más profundidad**: sistema de mejoras ampliado sobre las armas
    base, sin necesidad de assets nuevos.
 
 ---
@@ -42,14 +44,17 @@ Tres pilares:
 
 ## 3. El mundo y los enemigos
 
-### 3.1 Ámbito
+### 3.1 Ámbito y campaña hacia Chernóbil
 
 - La run empieza en los **Pantanos**, cerca de la base de Clear Sky.
-- Zona inicial de combate: alrededores de la base, con presencia escalonada de
-  bandidos (primeros niveles), zombis (media) y monolito (niveles altos).
-- *(Propuesta, pendiente de confirmar)* El modo se desarrolla **solo en los
-  Pantanos** como arena expandida; la facción dominante y su fuerza escalan con
-  el nivel del jugador. Abrir el resto de la Zona se decide más adelante.
+- El combate es **continuo por el mapa**: más enemigos apareciendo por la
+  Zona, con la mezcla de facciones escalando según el nivel del jugador.
+- El objetivo a largo plazo es **avanzar territorio hasta Chernóbil**, donde
+  espera el final del modo:
+  - una **horda grande de enemigos del monolito**;
+  - un **"super enemigo" (jefe final)**: un personaje con mucha más vida y
+    resistencia que un enemigo normal (usa un NPC vanilla potenciado, sin
+    modelos nuevos).
 
 ### 3.2 Facciones y curva de aparición
 
@@ -115,24 +120,34 @@ Cada punto se gasta en una de estas ramas:
   interceptación del hit sobre el actor; los huecos extra se materializan como
   "artefactos pasivos" que el jugador equipa (mecánica vanilla compatible).
 
-### 5.3 Perks (especialización con armas)
+### 5.3 Sistema mixto: puntos de run y árbol metagame
 
-- Se **desbloquean por umbrales de nivel** (ej. niveles 5/10/15/20/25) o con
-  puntos dedicados — pendiente de decidir (ver §10).
-- Un perk sube la **especialidad** con una clase de arma:
+El sistema de perks tiene **dos capas**:
 
-| Perk (ejemplos)            | Clase        | Efecto                          |
-|----------------------------|--------------|---------------------------------|
-| "Gatillo fácil"            | Pistolas     | + daño y cadencia               |
-| "Escopetero"               | Escopetas    | + daño, menos dispersión        |
-| "Ráfaga controlada"        | Subfusiles   | + precisión y control de retroceso |
-| "Tirador"                  | Rifles       | + daño y precisión              |
-| "Francotirador"            | Sniper       | + daño, menos oscilación        |
-| "Demolidor"                | Lanzagranadas/explosivos | + daño de explosión |
+**Capa 1 — puntos de run (dentro de la partida).** Cada nivel otorga 1 punto
+que se reparte libremente entre resistencias, huecos de artefacto y perks de
+combate. Estos perks se **pierden al morir**: pertenecen a la run.
 
-- Cada perk tiene varios rangos (ej. 3), con efecto acumulativo.
-- *(Propuesta)* Los perks se muestran en el **nombre/descripción** del perk y
-  en un panel de personaje; sin texturas nuevas — se usan iconos base.
+**Capa 2 — árbol metagame del personaje (entre partidas).** Cada **personaje**
+del roster tiene un árbol propio que se alimenta de la **XP total acumulada en
+todas sus runs** (incluidas las muertes). Ese árbol desbloquea **perks únicos
+permanentes** con los que el personaje empieza cada run nueva. Cada personaje
+tiene una especialización distinta, por ejemplo:
+
+| Personaje | Especialización   | Perk único de ejemplo                      |
+|-----------|-------------------|--------------------------------------------|
+| "El Pistolero" | Pistolas     | Empieza con pistola mejorada y +15% daño   |
+| "El Cazador"   | Escopetas    | Empieza con escopeta y dispersión reducida |
+| "El Fusilero"  | Rifles       | Empieza con rifle y +precisión             |
+
+- El roster y sus árboles **viven fuera de los guardados** (persisten aunque
+  se borre la partida): es la progresión incremental del modo.
+- Empezar una run permite elegir personaje del roster; crear personaje nuevo
+  es gratis. *(Propuesta)* v1 lanza con 3 personajes (escopeta, pistola,
+  rifle) y árboles sencillos — "algo no tan complicado", ampliable después.
+- Implementación de la persistencia metagame: fichero de settings en
+  `$app_data_root$` (la misma vía que usa MCM para su configuración); se
+  valida el mecanismo exacto durante F1.
 
 ---
 
@@ -164,14 +179,20 @@ Cada punto se gasta en una de estas ramas:
 
 ## 7. Muerte y final de run
 
-- Al morir el jugador sube su **contador de intentos** (ya implementado).
-- *(Decisión pendiente — la más importante del diseño, ver §10)*:
-  - **Opción A — roguelike puro:** muerte definitiva → se borra el guardado y
-    se empieza de nivel 1 con nueva semilla.
-  - **Opción B — incremental/roguelite:** la muerte mantiene perks y parte del
-    progreso metagame; el nivel actual y el equipo se reinician.
-  - **Opción C — configurable** (elegido por defecto en v1 si no hay
-    preferencia).
+Al morir el jugador:
+
+1. Sube su **contador de intentos** de la run (ya implementado).
+2. El personaje **gana XP metagame** por todo lo conseguido en la run
+   (enemigos, niveles, distancia hacia Chernóbil): nada de lo vivido se
+   pierde del todo.
+3. La run termina: nivel, equipo y puntos de run se reinician.
+4. Con la XP acumulada, el jugador puede **desbloquear perks únicos en el
+   árbol de su personaje** y empezar una run nueva partiendo con ellos
+   (mejor arma inicial, stats base, etc.).
+
+Este bucle "muero → mi personaje mejora → la siguiente run empieza más
+fuerte" es el corazón incremental del mod. La dificultad de los enemigos
+reinicia con la run; el progreso del personaje no.
 
 ---
 
@@ -196,6 +217,21 @@ m_data.roguelike = {
 }
 ```
 
+Además, fuera de los guardados (persistencia metagame entre runs):
+
+```lua
+-- fichero de personaje(s) en $app_data_root$ (mecanismo tipo MCM)
+roguelike_meta = {
+    version     = 1,
+    active_char = "pistolero",
+    characters  = {
+        pistolero = { xp_total = 4500, perks = { pistol_master = 2 }, ... },
+        cazador   = { xp_total = 1200, perks = {}, ... },
+        fusilero  = { xp_total = 0,    perks = {}, ... },
+    },
+}
+```
+
 Reglas: solo tipos serializables (números, strings, booleanas, tablas);
 siempre con valores por defecto al cargar (`or`), para tolerar guardados
 antiguos y actualizaciones del mod.
@@ -210,10 +246,12 @@ antiguos y actualizaciones del mod.
 | `roguelike_bootstrap.script`  | Registro de callbacks (patrón on_game_start)      | ✅ hecho |
 | `roguelike_run.script`        | Ciclo de run, muerte, persistencia m_data         | ✅ hecho |
 | `roguelike_progression.script`| XP, niveles, puntos, resistencias, slots          | planeado |
+| `roguelike_meta.script`       | Roster de personajes, XP metagame, árboles        | planeado |
 | `roguelike_loot.script`       | Tablas de loot y drops al morir enemigos          | planeado |
-| `roguelike_spawner.script`    | Oleadas y mezcla de facciones en los Pantanos     | planeado |
+| `roguelike_spawner.script`    | Población continua y escalado de facciones        | planeado |
 | `roguelike_weapons.script`    | Partes de mejora ampliadas y aplicación de stats  | planeado |
-| `roguelike_perks.script`      | Perks de especialización con armas                | planeado |
+| `roguelike_perks.script`      | Perks de run y perks únicos metagame              | planeado |
+| `roguelike_boss.script`       | Horda final de Chernóbil y jefe                   | planeado |
 | `roguelike_ui.script`         | Panel de personaje / nivel (y MCM si procede)     | planeado |
 
 Configs nuevos: `configs/roguelike/loot.ltx`, `progression.ltx`,
@@ -222,15 +260,25 @@ Configs nuevos: `configs/roguelike/loot.ltx`, `progression.ltx`,
 
 ---
 
-## 10. Decisiones abiertas (para resolver con el jugador)
+## 10. Decisiones ya tomadas
 
-1. **Muerte** (§7): ¿A (puro), B (incremental) o C (configurable)?
-2. **Perks**: ¿desbloqueo automático por nivel o se compran con puntos
-   también? ¿Se puede subir un mismo perk varias veces?
-3. **Pantanos como arena única** o expansión posterior al resto de la Zona.
-4. **Curva de dificultad**: ¿oleadas explícitas (tipo defensa) o aparición
-   continua por el mapa?
-5. **Mejoras de arma**: ¿conviven con los árboles de mejora vanilla de
+1. **Muerte**: roguelite — la run se pierde, pero el personaje gana XP
+   metagame y desbloquea perks únicos permanentes (§5.3, §7).
+2. **Perks**: sistema mixto — puntos de run para stats/resistencias + árbol
+   metagame por personaje alimentado por XP total acumulada (§5.3).
+3. **Combate**: población continua por el mapa; la campaña avanza hacia
+   Chernóbil con horda de monolito y jefe final (§3.1).
+
+## 10.bis Decisiones abiertas (para resolver con el jugador)
+
+1. **Roster inicial**: ¿3 personajes (pistola / escopeta / rifle) para v1, o
+   quieres más clases desde el principio?
+2. **Acceso a Chernóbil**: ¿el mapa completo está disponible desde el inicio
+   (con enemigos acordes a tu nivel en cada zona), o hay que "ganarse" el
+   avance (ej. level gates o distancias crecientes)?
+3. **Jefe final**: ¿un NPC vanilla único potenciado (ej. un monolito experto
+   con ropa de élite) o una figura con nombre propio y mecánica especial?
+4. **Mejoras de arma**: ¿conviven con los árboles de mejora vanilla de
    Anomaly o los sustituyen dentro del modo?
 
 ---
@@ -241,8 +289,11 @@ Configs nuevos: `configs/roguelike/loot.ltx`, `progression.ltx`,
   contra la API de Anomaly 1.5.3, persistencia m_data, instalador.
 - **F1 — Modo y progresión**: casilla "Modo Roguelike" en nueva partida, XP y
   niveles 1–50, puntos, panel básico de personaje.
-- **F2 — Loot**: tablas de loot y drops por muerte de enemigo.
-- **F3 — Perks y resistencias**: efectos reales sobre el combate.
-- **F4 — Armas**: partes de mejora ampliadas.
-- **F5 — Spawner**: oleadas/facciones en los Pantanos.
-- **F6 — Pulido**: balance, UI final, empaquetado como addon instalable.
+- **F2 — Metagame**: roster de personajes, XP total, árbol de perks únicos,
+  persistencia entre runs.
+- **F3 — Loot**: tablas de loot y drops por muerte de enemigo.
+- **F4 — Perks y resistencias**: efectos reales sobre el combate (capa 1).
+- **F5 — Armas**: partes de mejora ampliadas.
+- **F6 — Spawner**: población continua y escalado de facciones.
+- **F7 — Endgame**: campaña a Chernóbil, horda de monolito y jefe.
+- **F8 — Pulido**: balance, UI final, empaquetado como addon instalable.
