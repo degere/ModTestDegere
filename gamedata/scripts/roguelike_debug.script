@@ -1,0 +1,35 @@
+--[[
+    roguelike_debug.script
+    Utilidades de prueba (solo con modo roguelike activo):
+      F8 — spawn de 3 bandidos delante del actor (para testear XP/niveles).
+
+    Se registrará on_key_press desde roguelike_bootstrap. Se elimina o
+    desactiva cuando exista el spawner real de F6.
+]]
+
+local function spawn_squad(section, n)
+    local pos  = db.actor:position()
+    local lvid = db.actor:level_vertex_id()
+    local gvid = db.actor:game_vertex_id()
+    local spawned = 0
+    for i = 1, n do
+        local off = vector():set(i * 2.5, 0, 2 + (i % 2) * 1.5)
+        local ok = pcall(function()
+            alife():create(section, pos:add(off), lvid, gvid)
+        end)
+        if ok then spawned = spawned + 1 end
+    end
+    roguelike_core.log("debug: spawneados %d x %s", spawned, section)
+    pcall(function()
+        db.actor:give_game_news("Roguelike debug",
+            "+" .. tostring(spawned) .. " " .. section, "ui_inGame2_PD_Otmecheniy_zonoy", 0, 3, 0)
+    end)
+end
+
+-- key: código DIK (ver lua_help.script). F8 = DIK_keys.DIK_F8
+function on_key_press(key)
+    if not roguelike_core.is_mode_active() then return end
+    if key ~= DIK_keys.DIK_F8 then return end
+    if not (db.actor and db.actor:alive()) then return end
+    spawn_squad("sim_default_bandit_1", 3)
+end

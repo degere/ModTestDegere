@@ -55,6 +55,11 @@ local function on_before_level_changing()
     pcall(function() roguelike_run.on_before_level_changing() end)
 end
 
+-- Atajo de prueba (F8: spawn de bandidos) — ver roguelike_debug.script
+local function on_key_press(key)
+    pcall(function() roguelike_debug.on_key_press(key) end)
+end
+
 -- Callbacks de Anomaly 1.5.x que usa este mod (todos vanilla, sin exes moddeados):
 --   save_state / load_state          -> persistencia vía m_data
 --   on_game_load                     -> save deserializado (antes de db.actor)
@@ -70,6 +75,7 @@ local HOOKS = {
     { name = "npc_on_death_callback",    fn = npc_on_death_callback },
     { name = "actor_on_net_destroy",     fn = actor_on_net_destroy },
     { name = "on_before_level_changing", fn = on_before_level_changing },
+    { name = "on_key_press",             fn = on_key_press },
 }
 
 local function try_register(name, fn)
