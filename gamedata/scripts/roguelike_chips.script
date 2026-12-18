@@ -1,0 +1,177 @@
+--[[
+    roguelike_chips.script
+    F5: chips funcionales como upgrades reales del engine.
+
+    - Cada chip (7 tipos x 5 tiers) es una upgrade custom
+      "roguelike_up_<tipo>_t<tier>" con known=1 y costo 0.
+    - INSTALAR: arrastrar el chip sobre el arma (o armadura para dur)
+      en el inventario -> add_upgrade + consumir el chip.
+      Max. 10 chips por item; no permite duplicar el mismo upgrade.
+    - DURABILIDAD: el engine no tiene keys de desgaste en upgrades,
+      asi que los items con chip de dur instalan la upgrade (marcador)
+      y este script regenera su condicion lentamente por segundo.
+    - El craft 5:1 se hace en el taller del mecanico (ui_workshop).
+]]
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function() roguelike_core.log("chips: " .. fmt, unpack(args)) end)
+end
+
+local TYPES = {
+    dmg = true, rof = true, acc = true, ctrl = true,
+    mag = true, fia = true, dur = true,
+}
+
+local MAX_CHIPS = 10
+
+-- Parsea "roguelike_chip_dmg" -> dmg,1  |  "roguelike_chip_dmg_t3" -> dmg,3
+local function parse_chip(sec)
+    if not sec then return nil end
+    local typ, tier = sec:match("^roguelike_chip_(%w+)_t(%d)$")
+    if typ and TYPES[typ] and tier then return typ, tonumber(tier) end
+    typ = sec:match("^roguelike_chip_(%w+)$")
+    if typ and TYPES[typ] then return typ, 1 end
+    return nil
+end
+
+local function msg(id)
+    pcall(function()
+        if db.actor then
+            actor_menu.set_msg(1, game.translate_string(id), 3)
+        end
+    end)
+end
+
+local function count_chips(item)
+    local n = 0
+    pcall(function()
+        item:iterate_installed_upgrades(function(up_id)
+            if up_id and up_id:find("roguelike_up_", 1, true) then
+                n = n + 1
+            end
+        end)
+    end)
+    return n
+end
+
+-- ---------------------------------------------------------------------------
+-- Instalacion por arrastrar chip sobre el item
+-- ---------------------------------------------------------------------------
+
+function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
+    if not (obj_1 and obj_2) then return end
+    local typ, tier = parse_chip(obj_1:section())
+    if not typ then return end -- no es un chip: seguir con otros handlers
+
+    local is_dur = (typ == "dur")
+    local target_ok = false
+    pcall(function()
+        target_ok = (IsWeapon and IsWeapon(obj_2)) or
+                    (is_dur and IsOutfit and IsOutfit(obj_2))
+    end)
+    if not target_ok then return end
+
+    local up_id = "roguelike_up_" .. typ .. "_t" .. tostring(tier)
+
+    if count_chips(obj_2) >= MAX_CHIPS then
+        msg("roguelike_chip_max")
+        return
+    end
+    local has = false
+    pcall(function() has = obj_2:has_upgrade(up_id) end)
+    if has then
+        msg("roguelike_chip_duplicate")
+        return
+    end
+
+    local ok = false
+    pcall(function() ok = obj_2:add_upgrade(up_id) end)
+    if ok then
+        pcall(function() alife_release(obj_1) end)
+        msg("roguelike_chip_installed")
+        log("instalado %s en %s", up_id, obj_2:section())
+    else
+        msg("roguelike_chip_fail")
+        log("FALLO add_upgrade %s en %s", up_id, obj_2:section())
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- DANIO: hit_power del engine es setter ABSOLUTO (no aditivo), asi que el
+-- chip de dano no puede modificarse via upgrades de stats. Solucion: callback
+-- bullet_on_hit (se dispara en cada impacto) + change_health sobre el blanco.
+-- Danio extra = DMG_BONUS_PER_TIER * (suma de tiers de dmg instalados).
+-- ---------------------------------------------------------------------------
+
+local DMG_BONUS_PER_TIER = 0.02  -- fraccion de vida extra por tier (ajustable)
+
+function on_bullet_hit(section, obj, pos, dir, mtl, speed, wpn_id)
+    if not (obj and wpn_id) then return end
+    local wpn = nil
+    pcall(function() wpn = level.object_by_id(wpn_id) end)
+    if not wpn then
+        pcall(function()
+            local st = db.storage[wpn_id]
+            wpn = st and st.object or nil
+        end)
+    end
+    if not wpn then return end
+
+    local tiers = 0
+    pcall(function()
+        wpn:iterate_installed_upgrades(function(up_id)
+            local t = up_id and up_id:match("^roguelike_up_dmg_t(%d)$")
+            if t then tiers = tiers + tonumber(t) end
+        end)
+    end)
+    if tiers <= 0 then return end
+
+    pcall(function()
+        if obj:alive() then
+            obj:change_health(-DMG_BONUS_PER_TIER * tiers)
+        end
+    end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Durabilidad: regeneracion lenta de condicion en items con chip dur
+-- ---------------------------------------------------------------------------
+
+local last_dur_tick = 0
+
+function on_frame_update()
+    if not db.actor or not roguelike_core.is_mode_active() then return end
+    local now = time_global()
+    if now - last_dur_tick < 1000 then return end
+    last_dur_tick = now
+
+    pcall(function()
+        db.actor:iterate_inventory(function(obj)
+            if not obj then return false end
+            local is_wpn = false
+            local is_out = false
+            pcall(function()
+                is_wpn = IsWeapon and IsWeapon(obj) or false
+                is_out = IsOutfit and IsOutfit(obj) or false
+            end)
+            if not (is_wpn or is_out) then return false end
+
+            -- sumar tiers de chips dur instalados en este item
+            local tiers = 0
+            pcall(function()
+                obj:iterate_installed_upgrades(function(up_id)
+                    local t = up_id and up_id:match("^roguelike_up_dur_t(%d)$")
+                    if t then tiers = tiers + tonumber(t) end
+                end)
+            end)
+            if tiers > 0 then
+                local cond = obj:condition()
+                if cond and cond < 1 then
+                    obj:set_condition(math.min(1, cond + 0.001 * tiers))
+                end
+            end
+            return false
+        end, db.actor)
+    end)
+end

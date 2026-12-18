@@ -44,46 +44,46 @@
     <text>Class (Roguelike)</text>
   </string>
   <string id="roguelike_chip_dmg">
-    <text>Weapon chip: Damage</text>
+    <text>Damage Chip T1</text>
   </string>
   <string id="roguelike_chip_dmg_description">
-    <text>A Zone-made circuit board etched with weapon firmware. Weapon chips resonate with each other: up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
+    <text>Weapon chip: increases bullet impulse and velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_rof">
-    <text>Weapon chip: Fire rate</text>
+    <text>Fire rate Chip T1</text>
   </string>
   <string id="roguelike_chip_rof_description">
-    <text>A Zone-made circuit board etched with weapon firmware. Weapon chips resonate with each other: up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
+    <text>Weapon chip: increases rate of fire. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_acc">
-    <text>Weapon chip: Accuracy</text>
+    <text>Precision Chip T1</text>
   </string>
   <string id="roguelike_chip_acc_description">
-    <text>A Zone-made circuit board etched with weapon firmware. Weapon chips resonate with each other: up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
+    <text>Weapon chip: reduces dispersion and recoil. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_ctrl">
-    <text>Weapon chip: Handling</text>
+    <text>Handling Chip T1</text>
   </string>
   <string id="roguelike_chip_ctrl_description">
-    <text>A Zone-made circuit board etched with weapon firmware. Weapon chips resonate with each other: up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
+    <text>Weapon chip: improves handling while moving. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_mag">
-    <text>Weapon chip: Magazine</text>
+    <text>Magazine Chip T1</text>
   </string>
   <string id="roguelike_chip_mag_description">
-    <text>A Zone-made circuit board etched with weapon firmware. Weapon chips resonate with each other: up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
+    <text>Weapon chip: increases magazine capacity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_dur">
-    <text>Chip: Durability</text>
+    <text>Durability Chip T1</text>
   </string>
   <string id="roguelike_chip_dur_description">
-    <text>A Zone-made circuit board that slows the decay of whatever it is bonded to. Unlike other chips, it fits both weapons and armor. Up to 10 can be bonded to a single item. Its effect will trigger once installed. (Coming soon)</text>
+    <text>Polyvalent chip (weapon or armor): slowly regenerates condition of the item with an installed chip. Drag it onto the item. (Max 10 chips per item) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_fia">
-    <text>Weapon chip: Reliability</text>
+    <text>Reliability Chip T1</text>
   </string>
   <string id="roguelike_chip_fia_description">
-    <text>A Zone-made circuit board tuned to keep the mechanism clean and smooth. A bonded weapon jams far less often. Up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
+    <text>Weapon chip: reduces misfire probability. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 1)</text>
   </string>
   <string id="roguelike_hl_on">
     <text>Loot markers: ON</text>
@@ -216,5 +216,185 @@
   </string>
   <string id="roguelike_perks_class_cap">
     <text>$CLASE$ — metagame</text>
+  </string>
+  <string id="roguelike_chip_dmg_t2">
+    <text>Damage Chip T2</text>
+  </string>
+  <string id="roguelike_chip_dmg_t2_description">
+    <text>Weapon chip: increases bullet impulse and velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_dmg_t3">
+    <text>Damage Chip T3</text>
+  </string>
+  <string id="roguelike_chip_dmg_t3_description">
+    <text>Weapon chip: increases bullet impulse and velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_dmg_t4">
+    <text>Damage Chip T4</text>
+  </string>
+  <string id="roguelike_chip_dmg_t4_description">
+    <text>Weapon chip: increases bullet impulse and velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_dmg_t5">
+    <text>Damage Chip T5</text>
+  </string>
+  <string id="roguelike_chip_dmg_t5_description">
+    <text>Weapon chip: increases bullet impulse and velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_rof_t2">
+    <text>Fire rate Chip T2</text>
+  </string>
+  <string id="roguelike_chip_rof_t2_description">
+    <text>Weapon chip: increases rate of fire. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_rof_t3">
+    <text>Fire rate Chip T3</text>
+  </string>
+  <string id="roguelike_chip_rof_t3_description">
+    <text>Weapon chip: increases rate of fire. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_rof_t4">
+    <text>Fire rate Chip T4</text>
+  </string>
+  <string id="roguelike_chip_rof_t4_description">
+    <text>Weapon chip: increases rate of fire. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_rof_t5">
+    <text>Fire rate Chip T5</text>
+  </string>
+  <string id="roguelike_chip_rof_t5_description">
+    <text>Weapon chip: increases rate of fire. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_acc_t2">
+    <text>Precision Chip T2</text>
+  </string>
+  <string id="roguelike_chip_acc_t2_description">
+    <text>Weapon chip: reduces dispersion and recoil. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_acc_t3">
+    <text>Precision Chip T3</text>
+  </string>
+  <string id="roguelike_chip_acc_t3_description">
+    <text>Weapon chip: reduces dispersion and recoil. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_acc_t4">
+    <text>Precision Chip T4</text>
+  </string>
+  <string id="roguelike_chip_acc_t4_description">
+    <text>Weapon chip: reduces dispersion and recoil. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_acc_t5">
+    <text>Precision Chip T5</text>
+  </string>
+  <string id="roguelike_chip_acc_t5_description">
+    <text>Weapon chip: reduces dispersion and recoil. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t2">
+    <text>Handling Chip T2</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t2_description">
+    <text>Weapon chip: improves handling while moving. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t3">
+    <text>Handling Chip T3</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t3_description">
+    <text>Weapon chip: improves handling while moving. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t4">
+    <text>Handling Chip T4</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t4_description">
+    <text>Weapon chip: improves handling while moving. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t5">
+    <text>Handling Chip T5</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t5_description">
+    <text>Weapon chip: improves handling while moving. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_mag_t2">
+    <text>Magazine Chip T2</text>
+  </string>
+  <string id="roguelike_chip_mag_t2_description">
+    <text>Weapon chip: increases magazine capacity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_mag_t3">
+    <text>Magazine Chip T3</text>
+  </string>
+  <string id="roguelike_chip_mag_t3_description">
+    <text>Weapon chip: increases magazine capacity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_mag_t4">
+    <text>Magazine Chip T4</text>
+  </string>
+  <string id="roguelike_chip_mag_t4_description">
+    <text>Weapon chip: increases magazine capacity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_mag_t5">
+    <text>Magazine Chip T5</text>
+  </string>
+  <string id="roguelike_chip_mag_t5_description">
+    <text>Weapon chip: increases magazine capacity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_fia_t2">
+    <text>Reliability Chip T2</text>
+  </string>
+  <string id="roguelike_chip_fia_t2_description">
+    <text>Weapon chip: reduces misfire probability. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_fia_t3">
+    <text>Reliability Chip T3</text>
+  </string>
+  <string id="roguelike_chip_fia_t3_description">
+    <text>Weapon chip: reduces misfire probability. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_fia_t4">
+    <text>Reliability Chip T4</text>
+  </string>
+  <string id="roguelike_chip_fia_t4_description">
+    <text>Weapon chip: reduces misfire probability. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_fia_t5">
+    <text>Reliability Chip T5</text>
+  </string>
+  <string id="roguelike_chip_fia_t5_description">
+    <text>Weapon chip: reduces misfire probability. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_dur_t2">
+    <text>Durability Chip T2</text>
+  </string>
+  <string id="roguelike_chip_dur_t2_description">
+    <text>Polyvalent chip (weapon or armor): slowly regenerates condition of the item with an installed chip. Drag it onto the item. (Max 10 chips per item) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_dur_t3">
+    <text>Durability Chip T3</text>
+  </string>
+  <string id="roguelike_chip_dur_t3_description">
+    <text>Polyvalent chip (weapon or armor): slowly regenerates condition of the item with an installed chip. Drag it onto the item. (Max 10 chips per item) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_dur_t4">
+    <text>Durability Chip T4</text>
+  </string>
+  <string id="roguelike_chip_dur_t4_description">
+    <text>Polyvalent chip (weapon or armor): slowly regenerates condition of the item with an installed chip. Drag it onto the item. (Max 10 chips per item) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_dur_t5">
+    <text>Durability Chip T5</text>
+  </string>
+  <string id="roguelike_chip_dur_t5_description">
+    <text>Polyvalent chip (weapon or armor): slowly regenerates condition of the item with an installed chip. Drag it onto the item. (Max 10 chips per item) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_installed">
+    <text>Chip instalado en el arma.</text>
+  </string>
+  <string id="roguelike_chip_max">
+    <text>El arma ya tiene el máximo de 10 chips.</text>
+  </string>
+  <string id="roguelike_chip_duplicate">
+    <text>Ese chip ya está instalado en el arma.</text>
+  </string>
+  <string id="roguelike_chip_fail">
+    <text>No se pudo instalar el chip.</text>
   </string>
 </string_table>

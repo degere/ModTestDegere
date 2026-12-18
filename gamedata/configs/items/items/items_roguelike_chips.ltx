@@ -86,3 +86,872 @@ description                                          = roguelike_chip_dur_descri
 cost                                                 = 3000
 inv_grid_x                                           = 6
 inv_grid_y                                           = 0
+
+;;--=========================================================
+;;-- F5: TIERS DE CHIPS (T2-T5) y UPGRADES ASOCIADOS
+;;-- T1 = secciones base existentes. T2-T5 heredan del base.
+;;-- Cada chip es una upgrade del engine (known=1, costo 0):
+;;-- se instala arrastrando el chip sobre el arma (add_upgrade).
+;;--=========================================================
+;;-- Chip de Daño T2
+[roguelike_chip_dmg_t2]:roguelike_chip_base
+inv_name                                             = roguelike_chip_dmg_t2
+inv_name_short                                       = roguelike_chip_dmg_t2
+description                                          = roguelike_chip_dmg_t2_description
+cost                                                 = 6000
+inv_grid_x                                           = 0
+inv_grid_y                                           = 0
+
+;;-- Chip de Daño T3
+[roguelike_chip_dmg_t3]:roguelike_chip_base
+inv_name                                             = roguelike_chip_dmg_t3
+inv_name_short                                       = roguelike_chip_dmg_t3
+description                                          = roguelike_chip_dmg_t3_description
+cost                                                 = 12000
+inv_grid_x                                           = 0
+inv_grid_y                                           = 0
+
+;;-- Chip de Daño T4
+[roguelike_chip_dmg_t4]:roguelike_chip_base
+inv_name                                             = roguelike_chip_dmg_t4
+inv_name_short                                       = roguelike_chip_dmg_t4
+description                                          = roguelike_chip_dmg_t4_description
+cost                                                 = 24000
+inv_grid_x                                           = 0
+inv_grid_y                                           = 0
+
+;;-- Chip de Daño T5
+[roguelike_chip_dmg_t5]:roguelike_chip_base
+inv_name                                             = roguelike_chip_dmg_t5
+inv_name_short                                       = roguelike_chip_dmg_t5
+description                                          = roguelike_chip_dmg_t5_description
+cost                                                 = 50000
+inv_grid_x                                           = 0
+inv_grid_y                                           = 0
+
+;;-- Upgrade del chip Daño T1
+[roguelike_up_dmg_t1]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_dmg_t1
+property                = prop_damage
+cost                    = 0
+name                    = roguelike_chip_dmg
+description             = roguelike_chip_dmg_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_dmg_t1]
+cost = 0
+hit_impulse = +20
+bullet_speed = +5
+
+;;-- Upgrade del chip Daño T2
+[roguelike_up_dmg_t2]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_dmg_t2
+property                = prop_damage
+cost                    = 0
+name                    = roguelike_chip_dmg_t2
+description             = roguelike_chip_dmg_t2_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_dmg_t2]
+cost = 0
+hit_impulse = +40
+bullet_speed = +10
+
+;;-- Upgrade del chip Daño T3
+[roguelike_up_dmg_t3]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_dmg_t3
+property                = prop_damage
+cost                    = 0
+name                    = roguelike_chip_dmg_t3
+description             = roguelike_chip_dmg_t3_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_dmg_t3]
+cost = 0
+hit_impulse = +60
+bullet_speed = +15
+
+;;-- Upgrade del chip Daño T4
+[roguelike_up_dmg_t4]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_dmg_t4
+property                = prop_damage
+cost                    = 0
+name                    = roguelike_chip_dmg_t4
+description             = roguelike_chip_dmg_t4_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_dmg_t4]
+cost = 0
+hit_impulse = +80
+bullet_speed = +20
+
+;;-- Upgrade del chip Daño T5
+[roguelike_up_dmg_t5]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_dmg_t5
+property                = prop_damage
+cost                    = 0
+name                    = roguelike_chip_dmg_t5
+description             = roguelike_chip_dmg_t5_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_dmg_t5]
+cost = 0
+hit_impulse = +100
+bullet_speed = +25
+
+;;-- Chip de Cadencia T2
+[roguelike_chip_rof_t2]:roguelike_chip_base
+inv_name                                             = roguelike_chip_rof_t2
+inv_name_short                                       = roguelike_chip_rof_t2
+description                                          = roguelike_chip_rof_t2_description
+cost                                                 = 6000
+inv_grid_x                                           = 1
+inv_grid_y                                           = 0
+
+;;-- Chip de Cadencia T3
+[roguelike_chip_rof_t3]:roguelike_chip_base
+inv_name                                             = roguelike_chip_rof_t3
+inv_name_short                                       = roguelike_chip_rof_t3
+description                                          = roguelike_chip_rof_t3_description
+cost                                                 = 12000
+inv_grid_x                                           = 1
+inv_grid_y                                           = 0
+
+;;-- Chip de Cadencia T4
+[roguelike_chip_rof_t4]:roguelike_chip_base
+inv_name                                             = roguelike_chip_rof_t4
+inv_name_short                                       = roguelike_chip_rof_t4
+description                                          = roguelike_chip_rof_t4_description
+cost                                                 = 24000
+inv_grid_x                                           = 1
+inv_grid_y                                           = 0
+
+;;-- Chip de Cadencia T5
+[roguelike_chip_rof_t5]:roguelike_chip_base
+inv_name                                             = roguelike_chip_rof_t5
+inv_name_short                                       = roguelike_chip_rof_t5
+description                                          = roguelike_chip_rof_t5_description
+cost                                                 = 50000
+inv_grid_x                                           = 1
+inv_grid_y                                           = 0
+
+;;-- Upgrade del chip Cadencia T1
+[roguelike_up_rof_t1]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_rof_t1
+property                = prop_rpm
+cost                    = 0
+name                    = roguelike_chip_rof
+description             = roguelike_chip_rof_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_rof_t1]
+cost = 0
+rpm = +30
+
+;;-- Upgrade del chip Cadencia T2
+[roguelike_up_rof_t2]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_rof_t2
+property                = prop_rpm
+cost                    = 0
+name                    = roguelike_chip_rof_t2
+description             = roguelike_chip_rof_t2_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_rof_t2]
+cost = 0
+rpm = +60
+
+;;-- Upgrade del chip Cadencia T3
+[roguelike_up_rof_t3]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_rof_t3
+property                = prop_rpm
+cost                    = 0
+name                    = roguelike_chip_rof_t3
+description             = roguelike_chip_rof_t3_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_rof_t3]
+cost = 0
+rpm = +90
+
+;;-- Upgrade del chip Cadencia T4
+[roguelike_up_rof_t4]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_rof_t4
+property                = prop_rpm
+cost                    = 0
+name                    = roguelike_chip_rof_t4
+description             = roguelike_chip_rof_t4_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_rof_t4]
+cost = 0
+rpm = +120
+
+;;-- Upgrade del chip Cadencia T5
+[roguelike_up_rof_t5]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_rof_t5
+property                = prop_rpm
+cost                    = 0
+name                    = roguelike_chip_rof_t5
+description             = roguelike_chip_rof_t5_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_rof_t5]
+cost = 0
+rpm = +150
+
+;;-- Chip de Precisión T2
+[roguelike_chip_acc_t2]:roguelike_chip_base
+inv_name                                             = roguelike_chip_acc_t2
+inv_name_short                                       = roguelike_chip_acc_t2
+description                                          = roguelike_chip_acc_t2_description
+cost                                                 = 6000
+inv_grid_x                                           = 2
+inv_grid_y                                           = 0
+
+;;-- Chip de Precisión T3
+[roguelike_chip_acc_t3]:roguelike_chip_base
+inv_name                                             = roguelike_chip_acc_t3
+inv_name_short                                       = roguelike_chip_acc_t3
+description                                          = roguelike_chip_acc_t3_description
+cost                                                 = 12000
+inv_grid_x                                           = 2
+inv_grid_y                                           = 0
+
+;;-- Chip de Precisión T4
+[roguelike_chip_acc_t4]:roguelike_chip_base
+inv_name                                             = roguelike_chip_acc_t4
+inv_name_short                                       = roguelike_chip_acc_t4
+description                                          = roguelike_chip_acc_t4_description
+cost                                                 = 24000
+inv_grid_x                                           = 2
+inv_grid_y                                           = 0
+
+;;-- Chip de Precisión T5
+[roguelike_chip_acc_t5]:roguelike_chip_base
+inv_name                                             = roguelike_chip_acc_t5
+inv_name_short                                       = roguelike_chip_acc_t5
+description                                          = roguelike_chip_acc_t5_description
+cost                                                 = 50000
+inv_grid_x                                           = 2
+inv_grid_y                                           = 0
+
+;;-- Upgrade del chip Precisión T1
+[roguelike_up_acc_t1]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_acc_t1
+property                = prop_dispersion
+cost                    = 0
+name                    = roguelike_chip_acc
+description             = roguelike_chip_acc_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_acc_t1]
+cost = 0
+fire_dispersion_base = -0.01
+cam_dispersion = -0.005
+
+;;-- Upgrade del chip Precisión T2
+[roguelike_up_acc_t2]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_acc_t2
+property                = prop_dispersion
+cost                    = 0
+name                    = roguelike_chip_acc_t2
+description             = roguelike_chip_acc_t2_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_acc_t2]
+cost = 0
+fire_dispersion_base = -0.02
+cam_dispersion = -0.010
+
+;;-- Upgrade del chip Precisión T3
+[roguelike_up_acc_t3]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_acc_t3
+property                = prop_dispersion
+cost                    = 0
+name                    = roguelike_chip_acc_t3
+description             = roguelike_chip_acc_t3_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_acc_t3]
+cost = 0
+fire_dispersion_base = -0.03
+cam_dispersion = -0.015
+
+;;-- Upgrade del chip Precisión T4
+[roguelike_up_acc_t4]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_acc_t4
+property                = prop_dispersion
+cost                    = 0
+name                    = roguelike_chip_acc_t4
+description             = roguelike_chip_acc_t4_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_acc_t4]
+cost = 0
+fire_dispersion_base = -0.04
+cam_dispersion = -0.020
+
+;;-- Upgrade del chip Precisión T5
+[roguelike_up_acc_t5]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_acc_t5
+property                = prop_dispersion
+cost                    = 0
+name                    = roguelike_chip_acc_t5
+description             = roguelike_chip_acc_t5_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_acc_t5]
+cost = 0
+fire_dispersion_base = -0.05
+cam_dispersion = -0.025
+
+;;-- Chip de Ergonomía T2
+[roguelike_chip_ctrl_t2]:roguelike_chip_base
+inv_name                                             = roguelike_chip_ctrl_t2
+inv_name_short                                       = roguelike_chip_ctrl_t2
+description                                          = roguelike_chip_ctrl_t2_description
+cost                                                 = 6000
+inv_grid_x                                           = 3
+inv_grid_y                                           = 0
+
+;;-- Chip de Ergonomía T3
+[roguelike_chip_ctrl_t3]:roguelike_chip_base
+inv_name                                             = roguelike_chip_ctrl_t3
+inv_name_short                                       = roguelike_chip_ctrl_t3
+description                                          = roguelike_chip_ctrl_t3_description
+cost                                                 = 12000
+inv_grid_x                                           = 3
+inv_grid_y                                           = 0
+
+;;-- Chip de Ergonomía T4
+[roguelike_chip_ctrl_t4]:roguelike_chip_base
+inv_name                                             = roguelike_chip_ctrl_t4
+inv_name_short                                       = roguelike_chip_ctrl_t4
+description                                          = roguelike_chip_ctrl_t4_description
+cost                                                 = 24000
+inv_grid_x                                           = 3
+inv_grid_y                                           = 0
+
+;;-- Chip de Ergonomía T5
+[roguelike_chip_ctrl_t5]:roguelike_chip_base
+inv_name                                             = roguelike_chip_ctrl_t5
+inv_name_short                                       = roguelike_chip_ctrl_t5
+description                                          = roguelike_chip_ctrl_t5_description
+cost                                                 = 50000
+inv_grid_x                                           = 3
+inv_grid_y                                           = 0
+
+;;-- Upgrade del chip Ergonomía T1
+[roguelike_up_ctrl_t1]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_ctrl_t1
+property                = prop_inertion
+cost                    = 0
+name                    = roguelike_chip_ctrl
+description             = roguelike_chip_ctrl_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_ctrl_t1]
+cost = 0
+PDM_disp_base = -0.02
+PDM_disp_crouch = -0.01
+
+;;-- Upgrade del chip Ergonomía T2
+[roguelike_up_ctrl_t2]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_ctrl_t2
+property                = prop_inertion
+cost                    = 0
+name                    = roguelike_chip_ctrl_t2
+description             = roguelike_chip_ctrl_t2_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_ctrl_t2]
+cost = 0
+PDM_disp_base = -0.04
+PDM_disp_crouch = -0.02
+
+;;-- Upgrade del chip Ergonomía T3
+[roguelike_up_ctrl_t3]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_ctrl_t3
+property                = prop_inertion
+cost                    = 0
+name                    = roguelike_chip_ctrl_t3
+description             = roguelike_chip_ctrl_t3_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_ctrl_t3]
+cost = 0
+PDM_disp_base = -0.06
+PDM_disp_crouch = -0.03
+
+;;-- Upgrade del chip Ergonomía T4
+[roguelike_up_ctrl_t4]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_ctrl_t4
+property                = prop_inertion
+cost                    = 0
+name                    = roguelike_chip_ctrl_t4
+description             = roguelike_chip_ctrl_t4_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_ctrl_t4]
+cost = 0
+PDM_disp_base = -0.08
+PDM_disp_crouch = -0.04
+
+;;-- Upgrade del chip Ergonomía T5
+[roguelike_up_ctrl_t5]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_ctrl_t5
+property                = prop_inertion
+cost                    = 0
+name                    = roguelike_chip_ctrl_t5
+description             = roguelike_chip_ctrl_t5_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_ctrl_t5]
+cost = 0
+PDM_disp_base = -0.10
+PDM_disp_crouch = -0.05
+
+;;-- Chip de Cargador T2
+[roguelike_chip_mag_t2]:roguelike_chip_base
+inv_name                                             = roguelike_chip_mag_t2
+inv_name_short                                       = roguelike_chip_mag_t2
+description                                          = roguelike_chip_mag_t2_description
+cost                                                 = 6000
+inv_grid_x                                           = 4
+inv_grid_y                                           = 0
+
+;;-- Chip de Cargador T3
+[roguelike_chip_mag_t3]:roguelike_chip_base
+inv_name                                             = roguelike_chip_mag_t3
+inv_name_short                                       = roguelike_chip_mag_t3
+description                                          = roguelike_chip_mag_t3_description
+cost                                                 = 12000
+inv_grid_x                                           = 4
+inv_grid_y                                           = 0
+
+;;-- Chip de Cargador T4
+[roguelike_chip_mag_t4]:roguelike_chip_base
+inv_name                                             = roguelike_chip_mag_t4
+inv_name_short                                       = roguelike_chip_mag_t4
+description                                          = roguelike_chip_mag_t4_description
+cost                                                 = 24000
+inv_grid_x                                           = 4
+inv_grid_y                                           = 0
+
+;;-- Chip de Cargador T5
+[roguelike_chip_mag_t5]:roguelike_chip_base
+inv_name                                             = roguelike_chip_mag_t5
+inv_name_short                                       = roguelike_chip_mag_t5
+description                                          = roguelike_chip_mag_t5_description
+cost                                                 = 50000
+inv_grid_x                                           = 4
+inv_grid_y                                           = 0
+
+;;-- Upgrade del chip Cargador T1
+[roguelike_up_mag_t1]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_mag_t1
+property                = prop_ammo_size
+cost                    = 0
+name                    = roguelike_chip_mag
+description             = roguelike_chip_mag_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_mag_t1]
+cost = 0
+ammo_mag_size = +1
+
+;;-- Upgrade del chip Cargador T2
+[roguelike_up_mag_t2]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_mag_t2
+property                = prop_ammo_size
+cost                    = 0
+name                    = roguelike_chip_mag_t2
+description             = roguelike_chip_mag_t2_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_mag_t2]
+cost = 0
+ammo_mag_size = +2
+
+;;-- Upgrade del chip Cargador T3
+[roguelike_up_mag_t3]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_mag_t3
+property                = prop_ammo_size
+cost                    = 0
+name                    = roguelike_chip_mag_t3
+description             = roguelike_chip_mag_t3_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_mag_t3]
+cost = 0
+ammo_mag_size = +3
+
+;;-- Upgrade del chip Cargador T4
+[roguelike_up_mag_t4]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_mag_t4
+property                = prop_ammo_size
+cost                    = 0
+name                    = roguelike_chip_mag_t4
+description             = roguelike_chip_mag_t4_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_mag_t4]
+cost = 0
+ammo_mag_size = +4
+
+;;-- Upgrade del chip Cargador T5
+[roguelike_up_mag_t5]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_mag_t5
+property                = prop_ammo_size
+cost                    = 0
+name                    = roguelike_chip_mag_t5
+description             = roguelike_chip_mag_t5_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_mag_t5]
+cost = 0
+ammo_mag_size = +5
+
+;;-- Chip de Fiabilidad T2
+[roguelike_chip_fia_t2]:roguelike_chip_base
+inv_name                                             = roguelike_chip_fia_t2
+inv_name_short                                       = roguelike_chip_fia_t2
+description                                          = roguelike_chip_fia_t2_description
+cost                                                 = 6000
+inv_grid_x                                           = 5
+inv_grid_y                                           = 0
+
+;;-- Chip de Fiabilidad T3
+[roguelike_chip_fia_t3]:roguelike_chip_base
+inv_name                                             = roguelike_chip_fia_t3
+inv_name_short                                       = roguelike_chip_fia_t3
+description                                          = roguelike_chip_fia_t3_description
+cost                                                 = 12000
+inv_grid_x                                           = 5
+inv_grid_y                                           = 0
+
+;;-- Chip de Fiabilidad T4
+[roguelike_chip_fia_t4]:roguelike_chip_base
+inv_name                                             = roguelike_chip_fia_t4
+inv_name_short                                       = roguelike_chip_fia_t4
+description                                          = roguelike_chip_fia_t4_description
+cost                                                 = 24000
+inv_grid_x                                           = 5
+inv_grid_y                                           = 0
+
+;;-- Chip de Fiabilidad T5
+[roguelike_chip_fia_t5]:roguelike_chip_base
+inv_name                                             = roguelike_chip_fia_t5
+inv_name_short                                       = roguelike_chip_fia_t5
+description                                          = roguelike_chip_fia_t5_description
+cost                                                 = 50000
+inv_grid_x                                           = 5
+inv_grid_y                                           = 0
+
+;;-- Upgrade del chip Fiabilidad T1
+[roguelike_up_fia_t1]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_fia_t1
+property                = prop_reliability
+cost                    = 0
+name                    = roguelike_chip_fia
+description             = roguelike_chip_fia_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_fia_t1]
+cost = 0
+misfire_probability = -0.02
+
+;;-- Upgrade del chip Fiabilidad T2
+[roguelike_up_fia_t2]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_fia_t2
+property                = prop_reliability
+cost                    = 0
+name                    = roguelike_chip_fia_t2
+description             = roguelike_chip_fia_t2_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_fia_t2]
+cost = 0
+misfire_probability = -0.04
+
+;;-- Upgrade del chip Fiabilidad T3
+[roguelike_up_fia_t3]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_fia_t3
+property                = prop_reliability
+cost                    = 0
+name                    = roguelike_chip_fia_t3
+description             = roguelike_chip_fia_t3_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_fia_t3]
+cost = 0
+misfire_probability = -0.06
+
+;;-- Upgrade del chip Fiabilidad T4
+[roguelike_up_fia_t4]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_fia_t4
+property                = prop_reliability
+cost                    = 0
+name                    = roguelike_chip_fia_t4
+description             = roguelike_chip_fia_t4_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_fia_t4]
+cost = 0
+misfire_probability = -0.08
+
+;;-- Upgrade del chip Fiabilidad T5
+[roguelike_up_fia_t5]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_fia_t5
+property                = prop_reliability
+cost                    = 0
+name                    = roguelike_chip_fia_t5
+description             = roguelike_chip_fia_t5_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_fia_t5]
+cost = 0
+misfire_probability = -0.10
+
+;;-- Chip de Durabilidad T2
+[roguelike_chip_dur_t2]:roguelike_chip_base
+inv_name                                             = roguelike_chip_dur_t2
+inv_name_short                                       = roguelike_chip_dur_t2
+description                                          = roguelike_chip_dur_t2_description
+cost                                                 = 6000
+inv_grid_x                                           = 6
+inv_grid_y                                           = 0
+
+;;-- Chip de Durabilidad T3
+[roguelike_chip_dur_t3]:roguelike_chip_base
+inv_name                                             = roguelike_chip_dur_t3
+inv_name_short                                       = roguelike_chip_dur_t3
+description                                          = roguelike_chip_dur_t3_description
+cost                                                 = 12000
+inv_grid_x                                           = 6
+inv_grid_y                                           = 0
+
+;;-- Chip de Durabilidad T4
+[roguelike_chip_dur_t4]:roguelike_chip_base
+inv_name                                             = roguelike_chip_dur_t4
+inv_name_short                                       = roguelike_chip_dur_t4
+description                                          = roguelike_chip_dur_t4_description
+cost                                                 = 24000
+inv_grid_x                                           = 6
+inv_grid_y                                           = 0
+
+;;-- Chip de Durabilidad T5
+[roguelike_chip_dur_t5]:roguelike_chip_base
+inv_name                                             = roguelike_chip_dur_t5
+inv_name_short                                       = roguelike_chip_dur_t5
+description                                          = roguelike_chip_dur_t5_description
+cost                                                 = 50000
+inv_grid_x                                           = 6
+inv_grid_y                                           = 0
+
+;;-- Upgrade del chip Durabilidad T1
+[roguelike_up_dur_t1]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_dur_t1
+property                = prop_durability
+cost                    = 0
+name                    = roguelike_chip_dur
+description             = roguelike_chip_dur_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_dur_t1]
+cost = 0
+inv_weight = +0.01
+
+;;-- Upgrade del chip Durabilidad T2
+[roguelike_up_dur_t2]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_dur_t2
+property                = prop_durability
+cost                    = 0
+name                    = roguelike_chip_dur_t2
+description             = roguelike_chip_dur_t2_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_dur_t2]
+cost = 0
+inv_weight = +0.01
+
+;;-- Upgrade del chip Durabilidad T3
+[roguelike_up_dur_t3]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_dur_t3
+property                = prop_durability
+cost                    = 0
+name                    = roguelike_chip_dur_t3
+description             = roguelike_chip_dur_t3_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_dur_t3]
+cost = 0
+inv_weight = +0.01
+
+;;-- Upgrade del chip Durabilidad T4
+[roguelike_up_dur_t4]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_dur_t4
+property                = prop_durability
+cost                    = 0
+name                    = roguelike_chip_dur_t4
+description             = roguelike_chip_dur_t4_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_dur_t4]
+cost = 0
+inv_weight = +0.01
+
+;;-- Upgrade del chip Durabilidad T5
+[roguelike_up_dur_t5]
+known                   = 1
+effects                 =
+section                 = roguelike_up_sect_dur_t5
+property                = prop_durability
+cost                    = 0
+name                    = roguelike_chip_dur_t5
+description             = roguelike_chip_dur_t5_description
+icon                    = ui_inGame2_upgrade_unavailable
+effect_functor          = inventory_upgrades.effect_functor_a
+effect_parameter        = something_here
+
+[roguelike_up_sect_dur_t5]
+cost = 0
+inv_weight = +0.01
+

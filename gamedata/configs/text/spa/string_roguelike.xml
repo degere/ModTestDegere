@@ -44,46 +44,46 @@
     <text>Clase (Roguelike)</text>
   </string>
   <string id="roguelike_chip_dmg">
-    <text>Chip de arma: Daño</text>
+    <text>Chip de Daño T1</text>
   </string>
   <string id="roguelike_chip_dmg_description">
-    <text>Placa de circuito fabricada en la Zona, grabada con firmware de armas. Los chips resuenan entre sí: hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
+    <text>Chip de arma: aumenta el impulso de bala y la velocidad del proyectil. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_rof">
-    <text>Chip de arma: Cadencia</text>
+    <text>Chip de Cadencia T1</text>
   </string>
   <string id="roguelike_chip_rof_description">
-    <text>Placa de circuito fabricada en la Zona, grabada con firmware de armas. Los chips resuenan entre sí: hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
+    <text>Chip de arma: aumenta el ritmo de tiro. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_acc">
-    <text>Chip de arma: Precisión</text>
+    <text>Chip de Precisión T1</text>
   </string>
   <string id="roguelike_chip_acc_description">
-    <text>Placa de circuito fabricada en la Zona, grabada con firmware de armas. Los chips resuenan entre sí: hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
+    <text>Chip de arma: reduce la dispersión y el retroceso. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_ctrl">
-    <text>Chip de arma: Manejo</text>
+    <text>Chip de Ergonomía T1</text>
   </string>
   <string id="roguelike_chip_ctrl_description">
-    <text>Placa de circuito fabricada en la Zona, grabada con firmware de armas. Los chips resuenan entre sí: hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
+    <text>Chip de arma: mejora el manejo en movimiento. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_mag">
-    <text>Chip de arma: Cargador</text>
+    <text>Chip de Cargador T1</text>
   </string>
   <string id="roguelike_chip_mag_description">
-    <text>Placa de circuito fabricada en la Zona, grabada con firmware de armas. Los chips resuenan entre sí: hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
+    <text>Chip de arma: aumenta la capacidad del cargador. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_dur">
-    <text>Chip: Durabilidad</text>
+    <text>Chip de Durabilidad T1</text>
   </string>
   <string id="roguelike_chip_dur_description">
-    <text>Placa de circuito fabricada en la Zona que ralentiza el desgaste de aquello a lo que se une. A diferencia de los demás chips, sirve tanto para armas como para armaduras. Hasta 10 pueden unirse a un mismo objeto. Su efecto se activará al instalarlo. (Próximamente)</text>
+    <text>Chip polivalente (arma o armadura): regenera lentamente la condición del item con chip instalado. Arrástralo sobre el item. (Máx. 10 chips por item) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_fia">
-    <text>Chip de arma: Fiabilidad</text>
+    <text>Chip de Fiabilidad T1</text>
   </string>
   <string id="roguelike_chip_fia_description">
-    <text>Placa de circuito fabricada en la Zona, afinada para mantener el mecanismo limpio y fluido. El arma unida se atasca mucho menos. Hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
+    <text>Chip de arma: reduce la probabilidad de atasco. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 1)</text>
   </string>
   <string id="roguelike_hl_on">
     <text>Marcadores de botín: ACTIVADOS</text>
@@ -216,5 +216,185 @@
   </string>
   <string id="roguelike_perks_class_cap">
     <text>$CLASE$ — metagame</text>
+  </string>
+  <string id="roguelike_chip_dmg_t2">
+    <text>Chip de Daño T2</text>
+  </string>
+  <string id="roguelike_chip_dmg_t2_description">
+    <text>Chip de arma: aumenta el impulso de bala y la velocidad del proyectil. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_dmg_t3">
+    <text>Chip de Daño T3</text>
+  </string>
+  <string id="roguelike_chip_dmg_t3_description">
+    <text>Chip de arma: aumenta el impulso de bala y la velocidad del proyectil. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_dmg_t4">
+    <text>Chip de Daño T4</text>
+  </string>
+  <string id="roguelike_chip_dmg_t4_description">
+    <text>Chip de arma: aumenta el impulso de bala y la velocidad del proyectil. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_dmg_t5">
+    <text>Chip de Daño T5</text>
+  </string>
+  <string id="roguelike_chip_dmg_t5_description">
+    <text>Chip de arma: aumenta el impulso de bala y la velocidad del proyectil. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_rof_t2">
+    <text>Chip de Cadencia T2</text>
+  </string>
+  <string id="roguelike_chip_rof_t2_description">
+    <text>Chip de arma: aumenta el ritmo de tiro. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_rof_t3">
+    <text>Chip de Cadencia T3</text>
+  </string>
+  <string id="roguelike_chip_rof_t3_description">
+    <text>Chip de arma: aumenta el ritmo de tiro. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_rof_t4">
+    <text>Chip de Cadencia T4</text>
+  </string>
+  <string id="roguelike_chip_rof_t4_description">
+    <text>Chip de arma: aumenta el ritmo de tiro. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_rof_t5">
+    <text>Chip de Cadencia T5</text>
+  </string>
+  <string id="roguelike_chip_rof_t5_description">
+    <text>Chip de arma: aumenta el ritmo de tiro. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_acc_t2">
+    <text>Chip de Precisión T2</text>
+  </string>
+  <string id="roguelike_chip_acc_t2_description">
+    <text>Chip de arma: reduce la dispersión y el retroceso. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_acc_t3">
+    <text>Chip de Precisión T3</text>
+  </string>
+  <string id="roguelike_chip_acc_t3_description">
+    <text>Chip de arma: reduce la dispersión y el retroceso. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_acc_t4">
+    <text>Chip de Precisión T4</text>
+  </string>
+  <string id="roguelike_chip_acc_t4_description">
+    <text>Chip de arma: reduce la dispersión y el retroceso. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_acc_t5">
+    <text>Chip de Precisión T5</text>
+  </string>
+  <string id="roguelike_chip_acc_t5_description">
+    <text>Chip de arma: reduce la dispersión y el retroceso. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t2">
+    <text>Chip de Ergonomía T2</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t2_description">
+    <text>Chip de arma: mejora el manejo en movimiento. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t3">
+    <text>Chip de Ergonomía T3</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t3_description">
+    <text>Chip de arma: mejora el manejo en movimiento. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t4">
+    <text>Chip de Ergonomía T4</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t4_description">
+    <text>Chip de arma: mejora el manejo en movimiento. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t5">
+    <text>Chip de Ergonomía T5</text>
+  </string>
+  <string id="roguelike_chip_ctrl_t5_description">
+    <text>Chip de arma: mejora el manejo en movimiento. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_mag_t2">
+    <text>Chip de Cargador T2</text>
+  </string>
+  <string id="roguelike_chip_mag_t2_description">
+    <text>Chip de arma: aumenta la capacidad del cargador. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_mag_t3">
+    <text>Chip de Cargador T3</text>
+  </string>
+  <string id="roguelike_chip_mag_t3_description">
+    <text>Chip de arma: aumenta la capacidad del cargador. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_mag_t4">
+    <text>Chip de Cargador T4</text>
+  </string>
+  <string id="roguelike_chip_mag_t4_description">
+    <text>Chip de arma: aumenta la capacidad del cargador. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_mag_t5">
+    <text>Chip de Cargador T5</text>
+  </string>
+  <string id="roguelike_chip_mag_t5_description">
+    <text>Chip de arma: aumenta la capacidad del cargador. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_fia_t2">
+    <text>Chip de Fiabilidad T2</text>
+  </string>
+  <string id="roguelike_chip_fia_t2_description">
+    <text>Chip de arma: reduce la probabilidad de atasco. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_fia_t3">
+    <text>Chip de Fiabilidad T3</text>
+  </string>
+  <string id="roguelike_chip_fia_t3_description">
+    <text>Chip de arma: reduce la probabilidad de atasco. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_fia_t4">
+    <text>Chip de Fiabilidad T4</text>
+  </string>
+  <string id="roguelike_chip_fia_t4_description">
+    <text>Chip de arma: reduce la probabilidad de atasco. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_fia_t5">
+    <text>Chip de Fiabilidad T5</text>
+  </string>
+  <string id="roguelike_chip_fia_t5_description">
+    <text>Chip de arma: reduce la probabilidad de atasco. Arrástralo sobre un arma para instalarlo. (Máx. 10 chips por arma) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_dur_t2">
+    <text>Chip de Durabilidad T2</text>
+  </string>
+  <string id="roguelike_chip_dur_t2_description">
+    <text>Chip polivalente (arma o armadura): regenera lentamente la condición del item con chip instalado. Arrástralo sobre el item. (Máx. 10 chips por item) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_dur_t3">
+    <text>Chip de Durabilidad T3</text>
+  </string>
+  <string id="roguelike_chip_dur_t3_description">
+    <text>Chip polivalente (arma o armadura): regenera lentamente la condición del item con chip instalado. Arrástralo sobre el item. (Máx. 10 chips por item) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_dur_t4">
+    <text>Chip de Durabilidad T4</text>
+  </string>
+  <string id="roguelike_chip_dur_t4_description">
+    <text>Chip polivalente (arma o armadura): regenera lentamente la condición del item con chip instalado. Arrástralo sobre el item. (Máx. 10 chips por item) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_dur_t5">
+    <text>Chip de Durabilidad T5</text>
+  </string>
+  <string id="roguelike_chip_dur_t5_description">
+    <text>Chip polivalente (arma o armadura): regenera lentamente la condición del item con chip instalado. Arrástralo sobre el item. (Máx. 10 chips por item) (Tier 5)</text>
+  </string>
+  <string id="roguelike_chip_installed">
+    <text>Chip instalado en el arma.</text>
+  </string>
+  <string id="roguelike_chip_max">
+    <text>El arma ya tiene el máximo de 10 chips.</text>
+  </string>
+  <string id="roguelike_chip_duplicate">
+    <text>Ese chip ya está instalado en el arma.</text>
+  </string>
+  <string id="roguelike_chip_fail">
+    <text>No se pudo instalar el chip.</text>
   </string>
 </string_table>
