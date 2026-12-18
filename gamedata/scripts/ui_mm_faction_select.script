@@ -1498,6 +1498,13 @@ function UINewGame:OnCheckSetSurvival()
 end
 
 function UINewGame:OnCheckResetList()
+	if (not self.access) then
+		return
+	end
+
+	self:LoadLoadout()
+end
+
 function UINewGame:OnCheckSetRoguelike()
 	if not (self.ck_roguelike) then return end
 	self.ck_warfare:SetCheck(false)
@@ -1525,13 +1532,6 @@ end
 function UINewGame:OnSelectRogueClass()
 	local pick = self.table_roguelike_class[self.list_roguelike_class:CurrentID()]
 	self.selected_roguelike_class = pick or self.table_roguelike_class[1]
-end
-
-	if (not self.access) then
-		return
-	end
-	
-	self:LoadLoadout()
 end
 
 
