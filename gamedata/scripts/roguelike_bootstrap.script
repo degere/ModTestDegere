@@ -75,6 +75,10 @@ local function on_key_press(key)
     pcall(function() roguelike_highlight.on_key_press(key) end)
 end
 
+local function on_npc_spawn(npc, server_obj)
+    pcall(function() roguelike_difficulty.on_npc_spawn(npc, server_obj) end)
+end
+
 local function on_item_drag_drop(obj_1, obj_2, slot_from, slot_to)
     pcall(function() roguelike_chips.on_drag_drop(obj_1, obj_2, slot_from, slot_to) end)
 end
@@ -95,6 +99,7 @@ local HOOKS = {
     { name = "actor_on_net_destroy",     fn = actor_on_net_destroy },
     { name = "on_before_level_changing", fn = on_before_level_changing },
     { name = "on_key_press",             fn = on_key_press },
+    { name = "npc_on_net_spawn",         fn = on_npc_spawn },
     { name = "ActorMenu_on_item_drag_drop", fn = on_item_drag_drop },
 }
 

@@ -1,0 +1,45 @@
+--[[
+    roguelike_difficulty.script
+    Balance del modo roguelike: buff de enemigos.
+
+    Al spawnear un NPC, sus armas reciben un bonus moderado de dano y
+    cadencia, usando las APIs nativas del engine parcheado. Los chips del
+    jugador son considerablemente mas fuertes para compensar.
+
+    Ajustable: ENEMY_DMG_BONUS / ENEMY_ROF_BONUS (fracciones).
+]]
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function() roguelike_core.log("difficulty: " .. fmt, unpack(args)) end)
+end
+
+local ENEMY_DMG_BONUS = 0.20  -- +20% dano de arma de NPC
+local ENEMY_ROF_BONUS = 0.10  -- +10% cadencia de arma de NPC
+
+local function buff_npc_weapon(npc)
+    if not npc then return end
+    local wpn = nil
+    pcall(function() wpn = npc:item_in_slot(1) end) -- arma primaria
+    if not wpn then
+        pcall(function() wpn = npc:active_item() end)
+    end
+    if not wpn then return end
+    local is_wpn = false
+    pcall(function() is_wpn = IsWeapon and IsWeapon(wpn) or false end)
+    if not is_wpn then return end
+    pcall(function()
+        local hp = wpn:get_hit_power()
+        if hp and hp > 0 then
+            wpn:add_hit_power(hp * ENEMY_DMG_BONUS)
+        end
+        local rpm = wpn:get_weapon_rpm()
+        if rpm and rpm > 0 then
+            wpn:set_weapon_rpm(rpm * (1 + ENEMY_ROF_BONUS))
+        end
+    end)
+end
+
+function on_npc_spawn(npc, server_obj)
+    buff_npc_weapon(npc)
+end

@@ -31,14 +31,15 @@ local TYPES = {
 
 local MAX_CHIPS = 10
 
--- Balance (ajustable)
-local DMG_PER_TIER   = 0.03   -- hit_power aditivo por tier
-local ROF_PER_TIER   = 0.04   -- fraccion de rpm extra por tier
-local ACC_PER_TIER   = 0.04   -- fraccion de dispersion base menos por tier
-local CTRL_PER_TIER  = 0.015  -- recoil menos por tier (aditivo)
-local FIA_PER_TIER   = 0.08   -- fraccion de misfire menos por tier
-local DUR_REGEN      = 0.001  -- condicion por segundo por tier dur
-local HEAL_REGEN     = 0.003  -- condicion por segundo por tier wpnheal
+-- Balance (ajustable) — valores ALTOS: los chips deben permitir sobrevivir
+-- a hordas de enemigos OP. Max. 10 chips por item.
+local DMG_PER_TIER   = 0.08   -- hit_power aditivo por tier (~+8% vida de arma base c/u)
+local ROF_PER_TIER   = 0.10   -- fraccion de rpm extra por tier (+10% c/u)
+local ACC_PER_TIER   = 0.08   -- fraccion de dispersion base menos por tier (min 10% base)
+local CTRL_PER_TIER  = 0.04   -- recoil menos por tier (aditivo)
+local FIA_PER_TIER   = 0.15   -- fraccion de misfire menos por tier (min 5% base)
+local DUR_REGEN      = 0.003  -- condicion por segundo por tier dur
+local HEAL_REGEN     = 0.008  -- condicion por segundo por tier wpnheal
 
 -- ---------------------------------------------------------------------------
 -- Estado persistido: installed_chips[object_id] = { "sec_chip_1", ... }
@@ -133,7 +134,7 @@ local function apply_acc(obj, total_tiers)
         base.disp = disp
         chip_bases[id] = base
     end
-    local val = base.disp * math.max(0.3, 1 - ACC_PER_TIER * total_tiers)
+    local val = base.disp * math.max(0.1, 1 - ACC_PER_TIER * total_tiers)
     pcall(function() obj:set_weapon_dispersion(val) end)
 end
 
@@ -163,7 +164,7 @@ local function apply_fia(obj, total_tiers)
         base.mis_end = me
         chip_bases[id] = base
     end
-    local factor = math.max(0.2, 1 - FIA_PER_TIER * total_tiers)
+    local factor = math.max(0.05, 1 - FIA_PER_TIER * total_tiers)
     pcall(function() obj:set_weapon_misfire(base.mis_start * factor, base.mis_end * factor) end)
 end
 
