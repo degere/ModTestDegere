@@ -1,0 +1,51 @@
+--[[
+    roguelike_bootstrap.script
+    Punto de entrada del mod: registra los callbacks del ciclo de juego
+    de forma defensiva (pcall) para no romper la partida del jugador
+    si cambia la API entre versiones de Anomaly.
+
+    Anomaly 1.5.x expone callbacks de script vía RegisterScriptCallback /
+    AddScriptCallback (ver docs/INTEGRACION_ANOMALY.md). Este bootstrap
+    intenta conectarse a los nombres conocidos y deja constancia en el log.
+]]
+
+local function try_register(name, fn)
+    local ok, err = pcall(function()
+        RegisterScriptCallback(name, fn)
+    end)
+    if ok then
+        pcall(roguelike_core.log, "callback conectado: %s", name)
+    else
+        pcall(roguelike_core.log, "callback NO disponible: %s (%s)", name, tostring(err))
+    end
+    return ok
+end
+
+local function try_unregister(name, fn)
+    pcall(function()
+        UnRegisterScriptCallback(name, fn)
+    end)
+end
+
+-- Callbacks conocidos de Anomaly 1.5.x relacionados con nuestro ciclo:
+local HOOKS = {
+    { name = "on_game_start",  fn = function() pcall(roguelike_run.on_new_game) end },
+    { name = "actor_on_death", fn = function() pcall(roguelike_run.on_actor_death) end },
+    { name = "on_before_save", fn = function(binder) pcall(roguelike_run.save_packet, binder) end },
+    { name = "on_after_load",  fn = function(binder) pcall(roguelike_run.load_packet, binder) end },
+}
+
+function on_register()
+    for _, h in ipairs(HOOKS) do
+        try_register(h.name, h.fn)
+    end
+    pcall(roguelike_core.log, "bootstrap registrado (v%s)", roguelike_core.version())
+end
+
+function on_unregister()
+    for _, h in ipairs(HOOKS) do
+        try_unregister(h.name, h.fn)
+    end
+end
+
+on_register()

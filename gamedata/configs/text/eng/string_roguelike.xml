@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Localización EN del mod Roguelike -->
+<string_table>
+  <string id="roguelike_run_started">
+    <text>Run iniciada. Seed: %s</text>
+  </string>
+  <string id="roguelike_death">
+    <text>Death %s. The Zone claims its toll.</text>
+  </string>
+  <string id="roguelike_run_lost">
+    <text>Run lost. The Zone keeps what it takes.</text>
+  </string>
+</string_table>

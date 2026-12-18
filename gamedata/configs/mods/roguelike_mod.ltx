@@ -1,0 +1,20 @@
+; roguelike_mod.ltx
+; Configuración del mod Roguelike.
+; Ubicación instalada: <Anomaly>/appdata/mods/roguelike_mod.ltx
+; (Anomaly busca configs/mods/*.ltx en gamedata y copia en appdata/mods)
+
+[core]
+; Mostrar mensajes de debug en consola y users/roguelike.log
+debug = false
+
+; Modo de semilla: random | date | fixed
+seed_mode = random
+
+; Semilla fija (solo con seed_mode = fixed) — útil para reproducir bugs
+fixed_seed = 1337
+
+; Máximo de intentos por run (0 = ilimitado)
+max_attempts = 0
+
+; Permitir una "segunda oportunidad" por run antes de perder
+allow_second_wind = false
