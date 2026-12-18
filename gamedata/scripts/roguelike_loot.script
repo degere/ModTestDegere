@@ -1,0 +1,282 @@
+--[[
+    roguelike_loot.script
+    F3: botín adicional al eliminar enemigos en modo roguelike.
+
+    - Al morir un NPC (callback npc_on_death_callback), tirada de drop:
+      probabilidad base + bonus por nivel de run del actor.
+    - Tablas ponderadas por facción (bandidos: munición barata y vicio;
+      military/monolito: munición buena y granadas...) y por mutante
+      (partes de mutante).
+    - El item se crea DENTRO del cadáver (parent = victim) para stalkers:
+      aparece al registrar el cuerpo, como el resto de su botín. Los
+      mutantes no tienen inventario: caen al suelo.
+    - Defensa anti-crash: toda sección se valida con ini_sys:section_exist
+      antes de crearla; cualquier fallo queda en pcall y loggeado.
+
+    Cifras provisionales de F3; externalizar a LTX completo en F4/F6.
+]]
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function() roguelike_core.log("loot: " .. fmt, unpack(args)) end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Config ([loot] en roguelike_mod.ltx, con defaults si falta)
+-- ---------------------------------------------------------------------------
+
+local cfg = {
+    enabled     = true,   -- loot activado
+    base_chance = 0.55,   -- probabilidad base de 1 drop por kill
+    level_bonus = 0.005,  -- +probabilidad por nivel de run del actor
+    high_level  = 10,     -- a partir de este nivel: 2ª tirada posible
+    high_chance = 0.15,   -- probabilidad de la 2ª tirada
+}
+
+local function load_config()
+    pcall(function()
+        local ini = ini_file("mods\\roguelike_mod.ltx")
+        if not ini then return end
+        local function rb(k, d)
+            local v = ini:r_bool("loot", k)
+            return v == nil and d or v
+        end
+        local function rf(k, d)
+            local v = ini:r_float("loot", k)
+            return v == nil and d or v
+        end
+        cfg.enabled     = rb("enabled", cfg.enabled)
+        cfg.base_chance = rf("base_chance", cfg.base_chance)
+        cfg.level_bonus = rf("level_bonus", cfg.level_bonus)
+        cfg.high_level  = rf("high_level", cfg.high_level)
+        cfg.high_chance = rf("high_chance", cfg.high_chance)
+    end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Tablas de botín (sección, peso). Secciones validadas al crear.
+-- ---------------------------------------------------------------------------
+
+-- Munición barata + vicio (bandidos, renegados, zombis)
+local LOOT_RAT = {
+    { s = "ammo_9x18_fmj",      w = 25 },
+    { s = "ammo_12x70_buck",    w = 20 },
+    { s = "vodka",              w = 15 },
+    { s = "cigarettes_lucky",   w = 10 },
+    { s = "bandage",            w = 15 },
+    { s = "energy_drink",       w = 10 },
+    { s = "grenade_rgd5",       w = 5  },
+}
+
+-- Estándar stalker (csky, stalker, freedom)
+local LOOT_MID = {
+    { s = "ammo_9x19_fmj",      w = 15 },
+    { s = "ammo_5.45x39_fmj",   w = 20 },
+    { s = "ammo_5.56x45_ap",    w = 15 },
+    { s = "ammo_12x76_zhekan",  w = 10 },
+    { s = "medkit",             w = 15 },
+    { s = "stimpack",           w = 10 },
+    { s = "drug_coagulant",     w = 5  },
+    { s = "antirad",            w = 5  },
+    { s = "grenade_f1",         w = 5  },
+}
+
+-- Pesado (dolg, military, killer, isg, greh)
+local LOOT_HEAVY = {
+    { s = "ammo_5.56x45_ap",    w = 18 },
+    { s = "ammo_7.62x39_fmj",   w = 15 },
+    { s = "ammo_7.62x51_fmj",   w = 12 },
+    { s = "ammo_9x39_pab9",     w = 12 },
+    { s = "medkit_army",        w = 15 },
+    { s = "stimpack_army",      w = 10 },
+    { s = "grenade_f1",         w = 10 },
+    { s = "drug_psy_blockade",  w = 3  },
+}
+
+-- Élite (monolito) + bonus por nivel alto
+local LOOT_ELITE = {
+    { s = "ammo_7.62x54_7h1",   w = 15 },
+    { s = "ammo_9x39_pab9",     w = 15 },
+    { s = "ammo_11.43x23_fmj",  w = 10 },
+    { s = "medkit_scientic",    w = 12 },
+    { s = "stimpack_scientic",  w = 12 },
+    { s = "antirad",            w = 10 },
+    { s = "grenade_f1",         w = 8  },
+    { s = "drug_psy_blockade",  w = 8  },
+}
+
+-- Comunidades -> tabla
+local FACTION_LOOT = {
+    bandit   = LOOT_RAT,
+    renegade = LOOT_RAT,
+    zombied  = LOOT_RAT,
+    stalker  = LOOT_MID,
+    csky     = LOOT_MID,
+    freedom  = LOOT_MID,
+    dolg     = LOOT_HEAVY,
+    army     = LOOT_HEAVY,
+    killer   = LOOT_HEAVY,
+    isg      = LOOT_HEAVY,
+    greh     = LOOT_ELITE,
+    monolith = LOOT_ELITE,
+}
+
+-- Partes de mutante por clave de clsid (mismas claves que MUTANT_XP).
+-- Secciones verificadas contra el vanilla 1.5.3 (prefijo mutant_part_).
+local MUTANT_PARTS = {
+    dog          = { { s = "mutant_part_dog_tail",        w = 50 },
+                     { s = "mutant_part_dog_heart",       w = 15 },
+                     { s = "mutant_part_dog_liver",       w = 15 } },
+    flesh        = { { s = "mutant_part_flesh_eye",       w = 60 } },
+    boar         = { { s = "mutant_part_boar_leg",        w = 45 },
+                     { s = "mutant_part_tusk_boar",       w = 15 } },
+    pseudodog    = { { s = "mutant_part_psevdodog_tail",  w = 50 },
+                     { s = "mutant_part_fang_psevdodog",  w = 15 } },
+    snork        = { { s = "mutant_part_snork_leg",       w = 50 },
+                     { s = "mutant_part_snork_mask",      w = 15 } },
+    burer        = { { s = "mutant_part_burer_hand",      w = 50 },
+                     { s = "mutant_part_brain_burer",     w = 15 } },
+    controller   = { { s = "mutant_part_controller_hand", w = 50 },
+                     { s = "mutant_part_controller_glass", w = 15 } },
+    bloodsucker  = { { s = "mutant_part_krovosos_jaw",    w = 50 },
+                     { s = "mutant_part_heart_bloodsucker", w = 15 } },
+    fracture     = { { s = "mutant_part_fracture_hand",   w = 60 } },
+    chimera      = { { s = "mutant_part_chimera_claw",    w = 50 },
+                     { s = "mutant_part_heart_chimera",   w = 15 } },
+    pseudogigant = { { s = "mutant_part_pseudogigant_eye", w = 50 },
+                     { s = "mutant_part_pseudogigant_hand", w = 15 } },
+}
+
+-- Fallback si la facción es desconocida
+local LOOT_DEFAULT = LOOT_MID
+
+-- ---------------------------------------------------------------------------
+-- Utilidades
+-- ---------------------------------------------------------------------------
+
+-- ini_sys es la global del motor con el system.ltx (así la usan los
+-- scripts vanilla de Anomaly, ej. ui_pda_contacts_tab)
+local sys_ini = nil
+local function sys_ini_()
+    if sys_ini == nil then
+        pcall(function() sys_ini = ini_sys end)
+        if sys_ini == nil then sys_ini = false end
+    end
+    return sys_ini or nil
+end
+
+-- Creación segura: la sección DEBE existir en system.ltx
+local function safe_create(section, pos, lvi, gvi, parent_id)
+    local ini = sys_ini_()
+    if not (ini and section and ini:section_exist(section)) then
+        log("seccion inexistente, descartada: %s", tostring(section))
+        return nil
+    end
+    local ok, obj = pcall(function()
+        return alife():create(section, pos, lvi, gvi, parent_id)
+    end)
+    if not ok or not obj then
+        log("fallo al crear %s: %s", tostring(section), tostring(obj))
+        return nil
+    end
+    return obj
+end
+
+-- Elección ponderada
+local function weighted_pick(table)
+    local total = 0
+    for _, e in ipairs(table) do total = total + e.w end
+    local roll = math.random() * total
+    for _, e in ipairs(table) do
+        roll = roll - e.w
+        if roll <= 0 then return e.s end
+    end
+    return table[#table].s
+end
+
+local function table_for_community(comm)
+    if comm and string.find(comm, "zomb", 1, true) then
+        return LOOT_RAT
+    end
+    return FACTION_LOOT[comm] or LOOT_DEFAULT
+end
+
+-- Detecta la clave de mutante por clsid (misma técnica que progression)
+local function mutant_key(victim)
+    local c
+    pcall(function() c = victim:clsid() end)
+    if not c then return nil end
+    for key in pairs(MUTANT_PARTS) do
+        local ok, cls = pcall(function() return clsid[key] end)
+        if ok and cls and c == cls then return key end
+    end
+    return nil
+end
+
+-- ---------------------------------------------------------------------------
+-- Callback principal (conectado por roguelike_bootstrap)
+-- ---------------------------------------------------------------------------
+
+function on_npc_death(victim, who)
+    if not cfg.enabled then return end
+    if not roguelike_core.is_mode_active() then return end
+    if not victim or not db.actor then return end
+    pcall(function()
+        if victim:id() == db.actor:id() then return end
+    end)
+
+    local lvl = 1
+    pcall(function() lvl = roguelike_progression.get_level() or 1 end)
+
+    -- ¿Toca drop?
+    local chance = cfg.base_chance + (lvl - 1) * cfg.level_bonus
+    if math.random() > chance then return end
+
+    -- ¿Stalker (a su inventario) o mutante (al suelo)?
+    local is_stalker = false
+    pcall(function() is_stalker = IsStalker and IsStalker(victim) or false end)
+
+    -- Tabla: partes de mutante primero, si no por comunidad
+    local section = nil
+    local mkey = not is_stalker and mutant_key(victim) or nil
+    if mkey then
+        section = weighted_pick(MUTANT_PARTS[mkey])
+    else
+        local comm
+        pcall(function() comm = victim:character_community() end)
+        section = weighted_pick(table_for_community(comm))
+    end
+
+    local parent = is_stalker and victim:id() or 65535
+    local pos, lvi, gvi
+    pcall(function()
+        pos = victim:position()
+        lvi = victim:level_vertex_id()
+        gvi = victim:game_vertex_id()
+    end)
+    if not pos then return end
+
+    local created = safe_create(section, pos, lvi, gvi, parent)
+
+    -- 2ª tirada en niveles altos
+    if created and lvl >= cfg.high_level and math.random() < cfg.high_chance then
+        local section2
+        if mkey then
+            section2 = weighted_pick(MUTANT_PARTS[mkey])
+        else
+            local comm
+            pcall(function() comm = victim:character_community() end)
+            section2 = weighted_pick(table_for_community(comm))
+        end
+        safe_create(section2, pos, lvi, gvi, parent)
+        log("drop extra (nivel %d)", lvl)
+    end
+
+    if created then
+        log("drop: %s -> %s (padre %s)", section,
+            is_stalker and "cadaver" or "suelo", tostring(parent))
+    end
+end
+
+load_config()
+log("cargado (enabled=%s, base=%.2f)", tostring(cfg.enabled), cfg.base_chance)

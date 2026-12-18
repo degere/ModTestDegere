@@ -18,3 +18,15 @@ max_attempts = 0
 
 ; Permitir una "segunda oportunidad" por run antes de perder
 allow_second_wind = false
+
+[loot]
+; Botín adicional al eliminar enemigos (F3)
+enabled = true
+; Probabilidad base de 1 drop por kill (0..1)
+base_chance = 0.55
+; Probabilidad extra por nivel de run del actor
+level_bonus = 0.005
+; Nivel de run a partir del cual puede tocar 2º drop
+high_level = 10
+; Probabilidad de la 2ª tirada en niveles altos
+high_chance = 0.15

@@ -47,6 +47,7 @@ end
 
 local function npc_on_death_callback(victim, who)
     pcall(function() roguelike_progression.on_npc_death(victim, who) end)
+    pcall(function() roguelike_loot.on_npc_death(victim, who) end)
     pcall(function() roguelike_run.on_actor_death(victim, who) end)
 end
 
