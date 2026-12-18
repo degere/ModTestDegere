@@ -204,24 +204,29 @@ local function roll_tier(ceiling)
     return math.random(1, ceiling - 1)
 end
 
--- Devuelve la sección de chip a crear, o nil si ninguna existe
-local function pick_chip_section(actor_level, comm)
+-- Sección de chip en un tier concreto (suffix _tN), o nil si no existe
+local function chip_section_at(base, tier)
+    local section = base
+    if tier > 1 then section = section .. "_t" .. tostring(tier) end
+    local ini = sys_ini_()
+    if ini and ini:section_exist(section) then return section end
+    return nil
+end
+
+-- Bonus de tier alto: busca desde el tier elegido hacia abajo (min T2)
+local function pick_bonus_chip(actor_level, comm)
     local ceiling = faction_tier_ceiling(actor_level, comm)
     local tier = roll_tier(ceiling)
-    local ini = sys_ini_()
-    -- tipo de chip al azar; intento del tier elegido, con fallback hacia T1
+    if tier < 2 then tier = 2 end
     local base = CHIPS[math.random(#CHIPS)]
     local t = tier
-    while t >= 1 do
-        local section = base
-        if t > 1 then section = section .. "_t" .. tostring(t) end
-        if ini and ini:section_exist(section) then
-            return section
-        end
-        log("seccion de chip inexistente: %s", section)
+    while t >= 2 do
+        local s = chip_section_at(base, t)
+        if s then return s end
+        log("seccion de chip inexistente: %s", base .. (t > 1 and ("_t" .. t) or ""))
         t = t - 1
     end
-    return nil
+    return nil -- F5 aún no definió tiers: el bonus caerá como T1 extra
 end
 
 -- ---------------------------------------------------------------------------
@@ -351,18 +356,35 @@ function on_npc_death(victim, who)
             is_stalker and "cadaver" or "suelo", tostring(parent))
     end
 
-    -- CHIP GARANTIZADO: todo enemigo suelta al menos un chip.
-    -- Stalkers: al cadáver. Mutantes: al suelo. Tier según nivel del actor
-    -- y facción (hasta que F5 añada los items _t2.._t5, cae T1).
+    -- CHIPS: todo enemigo suelta SIEMPRE un chip T1 (stalker al cadáver,
+    -- mutante al suelo). Encima, tirada BONUS de un chip de tier alta:
+    -- la probabilidad crece con el nivel de run del actor.
     local comm2
     pcall(function() comm2 = victim:character_community() end)
-    local chip_section = pick_chip_section(lvl, comm2)
-    if chip_section then
-        local chip_parent = is_stalker and victim:id() or 65535
-        local ok2 = safe_create(chip_section, pos, lvi, gvi, chip_parent)
-        if ok2 then
-            log("chip garantizado: %s (nivel %d, faccion %s)", chip_section,
-                lvl, tostring(comm2))
+    local chip_parent = is_stalker and victim:id() or 65535
+
+    -- 1) Chip T1 garantizado
+    local base_chip = CHIPS[math.random(#CHIPS)]
+    if safe_create(base_chip, pos, lvi, gvi, chip_parent) then
+        log("chip T1 garantizado: %s (faccion %s)", base_chip, tostring(comm2))
+    end
+
+    -- 2) Bonus de tier alta: 5% + 1% por nivel (cap 60%); élites +10% (cap 70%)
+    local p_high = 0.05 + (lvl - 1) * 0.01
+    if p_high > 0.60 then p_high = 0.60 end
+    if ELITE_FACTIONS[comm2] then
+        p_high = p_high + 0.10
+        if p_high > 0.70 then p_high = 0.70 end
+    end
+    if math.random() < p_high then
+        local bonus = pick_bonus_chip(lvl, comm2)
+        if not bonus then
+            -- F5 aún no añadió los items _t2.._t5: el bonus cae como 2º T1
+            bonus = CHIPS[math.random(#CHIPS)]
+            log("bonus sin tiers (F5 pendiente): cae T1 extra")
+        end
+        if safe_create(bonus, pos, lvi, gvi, chip_parent) then
+            log("chip bonus: %s (nivel %d, faccion %s)", bonus, lvl, tostring(comm2))
         end
     end
 end

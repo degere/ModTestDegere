@@ -202,11 +202,13 @@ de Anomaly. Sin assets nuevos: los chips reutilizan iconos y texturas base.
     killers, monolito…) sueltan T2 ocasionalmente; minijefes (§3.1) y cofres
     de zona desbloqueada (F7) pueden soltar T3-T4. El comercio (§6.bis) vende
     T2-T3 y, muy caro, T4. T5: solo crafting + evento endgame (F8).
-  - **Regla del jugador (cerrada en F3):** TODO enemigo suelta como mínimo
-    un chip T1 (garantizado, sin tirada); y el TECHO de tier escala con el
-    nivel de run del actor — nivel 1-9: T1, 10-19: T2, 20-29: T3, 30-39: T4,
-    40+: T5 — con +1 de techo para facciones élite. Así, matar de todo a
-    nivel alto rinde chips mejores de forma natural.
+  - **Regla del jugador (cerrada en F3):** TODO enemigo suelta SIEMPRE un
+    chip T1 (garantizado). Encima, tirada BONUS de chip de tier alta:
+    **5% + 1% por nivel de run** (cap 60%), élites +10% (cap 70%); el tier
+    del bonus usa el techo por nivel — nivel 1-9: T1, 10-19: T2, 20-29: T3,
+    30-39: T4, 40+: T5 — con +1 de techo para élites. Ejemplo: a nivel 50
+    todo enemigo da un T1 fijo y puede soltar hasta un T5 (más aún si es
+    élite).
   - Implementación F5: secciones por tier (`roguelike_chip_dmg_t1..t5`), los
     drops actuales de F3 pasan a ser T1, y el crafting usa el sistema de
     recetas del inventario o un mini-UI en el PDA.
