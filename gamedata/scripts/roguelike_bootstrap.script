@@ -13,8 +13,11 @@
     jugador si la API cambia entre versiones.
 ]]
 
+-- NOTA: se usa pcall(function() ... end) en lugar de pcall(fn, args) porque
+-- si un módulo falla al cargar, indexar roguelike_core.log lanzaría el error
+-- ANTES de que pcall entre en acción y mataría la partida.
 local function log(fmt, ...)
-    pcall(roguelike_core.log, fmt, ...)
+    pcall(function() roguelike_core.log(fmt, ...) end)
 end
 
 -- ---------------------------------------------------------------------------
@@ -24,32 +27,32 @@ end
 -- ---------------------------------------------------------------------------
 
 local function save_state(m_data)
-    pcall(roguelike_run.save_state, m_data)
+    pcall(function() roguelike_run.save_state(m_data) end)
 end
 
 local function load_state(m_data)
-    pcall(roguelike_run.load_state, m_data)
+    pcall(function() roguelike_run.load_state(m_data) end)
 end
 
 local function on_game_load()
-    pcall(roguelike_run.on_game_load)
+    pcall(function() roguelike_run.on_game_load() end)
 end
 
 local function actor_on_first_update(binder)
-    pcall(roguelike_run.actor_on_first_update, binder)
+    pcall(function() roguelike_run.actor_on_first_update(binder) end)
 end
 
 local function npc_on_death_callback(victim, who)
-    pcall(roguelike_progression.on_npc_death, victim, who)
-    pcall(roguelike_run.on_actor_death, victim, who)
+    pcall(function() roguelike_progression.on_npc_death(victim, who) end)
+    pcall(function() roguelike_run.on_actor_death(victim, who) end)
 end
 
 local function actor_on_net_destroy(binder)
-    pcall(roguelike_run.actor_on_net_destroy, binder)
+    pcall(function() roguelike_run.actor_on_net_destroy(binder) end)
 end
 
 local function on_before_level_changing()
-    pcall(roguelike_run.on_before_level_changing)
+    pcall(function() roguelike_run.on_before_level_changing() end)
 end
 
 -- Callbacks de Anomaly 1.5.x que usa este mod (todos vanilla, sin exes moddeados):
@@ -92,7 +95,9 @@ function on_game_start()
     for _, h in ipairs(HOOKS) do
         try_register(h.name, h.fn)
     end
-    log("bootstrap registrado (v%s)", roguelike_core.version())
+    local v = "?"
+    pcall(function() v = roguelike_core.version() end)
+    log("bootstrap registrado (v%s)", v)
 end
 
 -- Llamado por el motor al terminar la sesión de juego

@@ -110,17 +110,9 @@ local function generate_seed()
     return (t * 31 + r) % 2147483647
 end
 
--- PRNG xorshift32: reproducible dada la semilla, sin depender de math.randomseed
+-- PRNG aritmético puro (compatible con el Lua 5.1 del motor, sin bitops):
+-- LCG clásico; reproducible dada la semilla.
 local rng_state = 1
-local function rng_next()
-    local x = rng_state
-    x = x ~ (x * 2)        -- shifts manuales: Lua 5.1 no tiene operadores bit
-    x = (x % 4294967296)
-    rng_state = x
-    return x
-end
-
--- Versión aritmética pura (compatible Lua 5.1 del motor, sin bitops):
 local function rng_next_pure()
     rng_state = (rng_state * 1103515245 + 12345) % 2147483648
     return rng_state
