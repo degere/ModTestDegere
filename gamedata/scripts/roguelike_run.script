@@ -59,10 +59,14 @@ function save_state(m_data)
             seed      = s.seed or 0,
             attempt   = s.attempt or 0,
             active    = s.active and true or false,
+            mode      = s.mode,
+            level     = s.level or 1,
+            xp        = s.xp or 0,
+            points    = s.points or 0,
             modifiers = s.modifiers or {},
         }
-        log("estado guardado: seed=%d attempt=%d active=%s",
-            s.seed or 0, s.attempt or 0, tostring(s.active))
+        log("estado guardado: seed=%d attempt=%d level=%d active=%s",
+            s.seed or 0, s.attempt or 0, s.level or 1, tostring(s.active))
     end)
 end
 
@@ -74,12 +78,17 @@ function load_state(m_data)
                 seed      = saved.seed or 0,
                 attempt   = saved.attempt or 0,
                 active    = saved.active and true or false,
+                mode      = saved.mode,
+                level     = saved.level or 1,
+                xp        = saved.xp or 0,
+                points    = saved.points or 0,
                 modifiers = saved.modifiers or {},
             })
             run_fresh = false
             pending_announce = "restore"
-            log("estado restaurado: seed=%d attempt=%d active=%s",
-                saved.seed or 0, saved.attempt or 0, tostring(saved.active))
+            log("estado restaurado: seed=%d attempt=%d level=%d active=%s",
+                saved.seed or 0, saved.attempt or 0, saved.level or 1,
+                tostring(saved.active))
         else
             -- Primera carga (nueva partida o partida sin el mod instalado)
             run_fresh = true
@@ -94,6 +103,15 @@ function on_game_load()
     if run_fresh then
         run_fresh = false
         roguelike_core.new_run(nil)
+        -- El modo se decidió en la pantalla de nueva partida (casilla
+        -- "Modo Roguelike" escrita en character_creation por ui_mm_faction_select)
+        pcall(function()
+            local cfg = axr_main and axr_main.config
+            local active = cfg and cfg:r_value("character_creation",
+                "new_game_roguelike_mode", 1) == true
+            roguelike_core.get_raw_state().mode = active and "roguelike" or nil
+            roguelike_core.log("modo roguelike activo: %s", tostring(active))
+        end)
         pending_announce = "new"
     end
 end

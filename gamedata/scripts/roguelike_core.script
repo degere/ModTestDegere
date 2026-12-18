@@ -22,6 +22,10 @@ local state = {
     seed        = 0,      -- semilla de la run actual
     attempt     = 0,      -- intento (muertes) dentro de la run
     active      = false,  -- hay una run en curso
+    mode        = nil,    -- "roguelike" si el modo está activo en esta partida
+    level       = 1,      -- nivel del personaje (1..50)
+    xp          = 0,      -- XP acumulada del nivel actual
+    points      = 0,      -- puntos de mejora sin gastar
     modifiers   = {},     -- pila de modifiers aplicados (nombres)
 }
 
@@ -139,6 +143,9 @@ function new_run(seed)
     state.seed      = seed or generate_seed()
     state.attempt   = 0
     state.active    = true
+    state.level     = 1
+    state.xp        = 0
+    state.points    = 0
     state.modifiers = {}
     rng_state       = state.seed % 2147483647 + 1
     log("nueva run iniciada, semilla=%d", state.seed)
@@ -172,6 +179,10 @@ function get_state()
         seed      = state.seed,
         attempt   = state.attempt,
         active    = state.active,
+        mode      = state.mode,
+        level     = state.level,
+        xp        = state.xp,
+        points    = state.points,
         modifiers = state.modifiers,
         version   = MOD_VERSION,
     }
@@ -182,8 +193,23 @@ function set_state(s)
     state.seed      = s.seed or 0
     state.attempt   = s.attempt or 0
     state.active    = s.active or false
+    state.mode      = s.mode
+    state.level     = s.level or 1
+    state.xp        = s.xp or 0
+    state.points    = s.points or 0
     state.modifiers = s.modifiers or {}
     rng_state       = state.seed % 2147483647 + 1
+end
+
+-- Acceso directo al estado (solo para módulos internos del mod; evita
+-- copiar la tabla entera en cada kill)
+function get_raw_state()
+    return state
+end
+
+-- Indica si el modo roguelike está activo en esta partida
+function is_mode_active()
+    return state.mode == "roguelike"
 end
 
 function get_config()

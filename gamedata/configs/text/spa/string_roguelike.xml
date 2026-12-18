@@ -10,4 +10,10 @@
   <string id="roguelike_run_lost">
     <text>Run perdida. La Zona se queda lo que toma.</text>
   </string>
+  <string id="roguelike_level_up">
+    <text>¡Subida de nivel!</text>
+  </string>
+  <string id="st_cap_check_roguelike">
+    <text>Modo Roguelike</text>
+  </string>
 </string_table>

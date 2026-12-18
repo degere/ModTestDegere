@@ -1,0 +1,109 @@
+--[[
+    roguelike_progression.script
+    Progresión del personaje en el modo roguelike: XP por eliminaciones,
+    niveles 1..50 y puntos de mejora.
+
+    - La XP se otorga al morir un NPC (callback npc_on_death_callback).
+    - El nivel 50 es el tope; cada nivel otorga 1 punto de mejora.
+    - El nivel/XP/puntos viven en el estado de la run (roguelike_core) y se
+      persisten con el guardado vía roguelike_run.save_state/load_state.
+    - Todo es inerte si el modo roguelike no está activo en la partida.
+
+    Las cifras de XP se ajustan en xp_for_npc(); en F4 se moverán a LTX.
+]]
+
+local MAX_LEVEL = 50
+
+-- XP base por eliminar un NPC, según su comunidad (facción).
+-- Valores provisionales de F1; balance en fases posteriores.
+local XP_BY_COMMUNITY = {
+    bandit   = 10,
+    zombied  = 8,
+    monolith = 18,
+    stalker  = 10,
+    csky     = 10,
+    freedom  = 12,
+    dolg     = 12,
+    army     = 12,
+    killer   = 12,
+    renegade = 9,
+    greh     = 14,
+    isg      = 14,
+}
+
+local function xp_for_npc(victim)
+    local comm
+    pcall(function() comm = victim:character_community() end)
+    return XP_BY_COMMUNITY[comm] or 10
+end
+
+-- XP necesaria para pasar de `level` a `level+1`
+local function xp_to_next(level)
+    return math.floor(100 * (level ^ 1.5))
+end
+
+local function announce(fmt_msg)
+    pcall(function()
+        if db.actor then
+            actor_menu.set_msg(1, fmt_msg, 8)
+        end
+    end)
+end
+
+-- Devuelve true si se subió de nivel
+local function check_level_up()
+    local st = roguelike_core.get_raw_state()
+    local leveled = false
+    while st.level < MAX_LEVEL and st.xp >= xp_to_next(st.level) do
+        st.xp    = st.xp - xp_to_next(st.level)
+        st.level = st.level + 1
+        st.points = st.points + 1
+        leveled  = true
+        roguelike_core.log("subida a nivel %d (puntos: %d)", st.level, st.points)
+    end
+    if st.level >= MAX_LEVEL then
+        st.xp = 0 -- tope alcanzado: no acumulamos XP residual
+    end
+    return leveled
+end
+
+-- ---------------------------------------------------------------------------
+-- API pública (conectada por roguelike_bootstrap)
+-- ---------------------------------------------------------------------------
+
+-- Muerte de un NPC: otorga XP (si el modo está activo y no es el actor)
+function on_npc_death(victim, who)
+    if not roguelike_core.is_mode_active() then return end
+    if not victim then return end
+
+    -- el actor no da XP (lo gestiona roguelike_run.on_actor_death)
+    pcall(function()
+        if db.actor and victim:id() == db.actor:id() then return end
+    end)
+
+    local st = roguelike_core.get_raw_state()
+    if not st.active then return end
+
+    st.xp = st.xp + xp_for_npc(victim)
+    if check_level_up() then
+        announce(game.translate_string("roguelike_level_up")
+            .. " " .. tostring(st.level))
+    end
+end
+
+-- Consultas para UI/otros módulos
+function get_level()
+    return roguelike_core.get_raw_state().level or 1
+end
+
+function get_points()
+    return roguelike_core.get_raw_state().points or 0
+end
+
+function xp_progress()
+    local st = roguelike_core.get_raw_state()
+    local need = xp_to_next(st.level or 1)
+    return (st.xp or 0), need, (st.level or 1), MAX_LEVEL
+end
+
+roguelike_core.log("roguelike_progression cargado (nivel max %d)", MAX_LEVEL)

@@ -10,4 +10,10 @@
   <string id="roguelike_run_lost">
     <text>Run lost. The Zone keeps what it takes.</text>
   </string>
+  <string id="roguelike_level_up">
+    <text>Level up!</text>
+  </string>
+  <string id="st_cap_check_roguelike">
+    <text>Roguelike mode</text>
+  </string>
 </string_table>
