@@ -160,6 +160,7 @@ local CHIPS = {
     "roguelike_chip_acc",
     "roguelike_chip_ctrl",
     "roguelike_chip_mag",
+    "roguelike_chip_dur",
 }
 
 -- Probabilidad de chip por kill de stalker (normal vs facciones de élite)

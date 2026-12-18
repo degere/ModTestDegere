@@ -186,6 +186,8 @@ de Anomaly. Sin assets nuevos: los chips reutilizan iconos y texturas base.
 | Daño        | + daño por disparo                       |
 | Fiabilidad  | − desgaste por uso, menos atascos        |
 | Ergonomía   | − peso, + velocidad de puntería          |
+| Cargador    | + capacidad del cargador                 |
+| **Durabilidad** | − desgaste del objeto; **ÚNICO chip polivalente: se instala en armas Y en armaduras** (petición del jugador, F5) |
 
 - **TIERS DE CHIP (decisión cerrada, petición del jugador — F5):**
   - Cada categoría de chip tiene **5 tiers** (Tier 1 → Tier 5).

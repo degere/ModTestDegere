@@ -73,6 +73,12 @@
   <string id="roguelike_chip_mag_description">
     <text>Placa de circuito fabricada en la Zona, grabada con firmware de armas. Los chips resuenan entre sí: hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
   </string>
+  <string id="roguelike_chip_dur">
+    <text>Chip: Durabilidad</text>
+  </string>
+  <string id="roguelike_chip_dur_description">
+    <text>Placa de circuito fabricada en la Zona que ralentiza el desgaste de aquello a lo que se une. A diferencia de los demás chips, sirve tanto para armas como para armaduras. Hasta 10 pueden unirse a un mismo objeto. Su efecto se activará al instalarlo. (Próximamente)</text>
+  </string>
   <string id="roguelike_pda_panel_fmt">
     <text>Roguelike: $CLASE$ - Nivel $NIVEL$ ($XP$/$NECESARIA$ XP) - Meta $META$ - Intento $INTENTO$</text>
   </string>

@@ -73,6 +73,12 @@
   <string id="roguelike_chip_mag_description">
     <text>A Zone-made circuit board etched with weapon firmware. Weapon chips resonate with each other: up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
   </string>
+  <string id="roguelike_chip_dur">
+    <text>Chip: Durability</text>
+  </string>
+  <string id="roguelike_chip_dur_description">
+    <text>A Zone-made circuit board that slows the decay of whatever it is bonded to. Unlike other chips, it fits both weapons and armor. Up to 10 can be bonded to a single item. Its effect will trigger once installed. (Coming soon)</text>
+  </string>
   <string id="roguelike_pda_panel_fmt">
     <text>Roguelike: $CLASE$ - Level $NIVEL$ ($XP$/$NECESARIA$ XP) - Meta $META$ - Attempt $INTENTO$</text>
   </string>
