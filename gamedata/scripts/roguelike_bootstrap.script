@@ -122,6 +122,7 @@ end
 
 -- Llamado por el motor una vez por sesión de juego
 function on_game_start()
+    pcall(function() get_console():execute("inv_upgrades_log 1") end)
     for _, h in ipairs(HOOKS) do
         try_register(h.name, h.fn)
     end
