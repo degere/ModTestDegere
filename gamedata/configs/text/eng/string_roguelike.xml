@@ -40,6 +40,9 @@
   <string id="roguelike_class_rifle">
     <text>Rifle</text>
   </string>
+  <string id="st_cap_list_roguelike_class">
+    <text>Class (Roguelike)</text>
+  </string>
   <string id="roguelike_pda_panel_fmt">
     <text>Roguelike: $CLASE$ - Level $NIVEL$ ($XP$/$NECESARIA$ XP) - Meta $META$ - Attempt $INTENTO$</text>
   </string>
