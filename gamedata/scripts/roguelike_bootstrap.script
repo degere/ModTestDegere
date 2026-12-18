@@ -13,11 +13,14 @@
     jugador si la API cambia entre versiones.
 ]]
 
--- NOTA: se usa pcall(function() ... end) en lugar de pcall(fn, args) porque
+-- NOTA 1: se usa pcall(function() ... end) en lugar de pcall(fn, args) porque
 -- si un módulo falla al cargar, indexar roguelike_core.log lanzaría el error
 -- ANTES de que pcall entre en acción y mataría la partida.
+-- NOTA 2: en Lua 5.1 no se puede usar '...' dentro de una función anidada;
+-- hay que capturarlo primero con {...} y pasarlo con unpack().
 local function log(fmt, ...)
-    pcall(function() roguelike_core.log(fmt, ...) end)
+    local args = {...}
+    pcall(function() roguelike_core.log(fmt, unpack(args)) end)
 end
 
 -- ---------------------------------------------------------------------------
