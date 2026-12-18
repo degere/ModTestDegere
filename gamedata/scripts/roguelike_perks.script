@@ -173,16 +173,26 @@ local function call_boost(cond, effect, value)
     return true
 end
 
+local function log_weights(tag)
+    pcall(function()
+        log("%s | max_weight(inv)=%s max_walk=%s", tag,
+            tostring(db.actor:get_actor_max_weight()),
+            tostring(db.actor:get_actor_max_walk_weight()))
+    end)
+end
+
 local function apply_effect(p, level)
     if level <= 0 then return end
     -- perks con efecto propio (no Boost): se manejan en on_frame_update
     if p.effect == "WearRegen" then return end
+    log_weights("antes de " .. p.id)
     local ok, res = pcall(function()
         local cond = db.actor:cast_Actor():conditions()
         return call_boost(cond, p.effect, p.value * level)
     end)
     if ok and res then
         log("efecto %s x%d aplicado (%s)", p.effect, level, p.id)
+        log_weights("despues de " .. p.id)
     else
         log("FALLO aplicando %s (%s): %s", p.id, p.effect, tostring(res))
     end
@@ -261,12 +271,19 @@ log("cargado (%d perks)", #PERKS)
 -- ---------------------------------------------------------------------------
 
 local last_wear_tick = 0
+local last_weight_log = 0
 
 function on_frame_update()
     if not db.actor or not roguelike_core.is_mode_active() then return end
+    local now = time_global()
+    -- diagnostico: si el perk de carga esta comprado, mostrar cada 5s
+    -- si el boost se mantiene o alguien lo resetea
+    if (run_levels["run_carry"] or 0) > 0 and now - last_weight_log >= 5000 then
+        last_weight_log = now
+        log_weights("tick")
+    end
     local lvl = run_levels["run_maintain"] or 0
     if lvl <= 0 then return end
-    local now = time_global()
     if now - last_wear_tick < 1000 then return end
     last_wear_tick = now
     pcall(function()
