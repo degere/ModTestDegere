@@ -6,7 +6,7 @@ Mod roguelike para S.T.A.L.K.E.R. basado en el motor open source
 El repo combina **dos capas**:
 
 ```
-Mod-Roguelike-stalker/
+ModTestDegere/
 ├── gamedata/            ← el mod: scripts Lua + configs (lo que se distribuye)
 │   ├── configs/
 │   │   ├── mods/roguelike_mod.ltx      configuración del mod
