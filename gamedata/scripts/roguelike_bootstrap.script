@@ -47,6 +47,8 @@ local function actor_on_first_update(binder)
     -- F4: reaplicar boosts de perks (las condiciones del actor son nuevas
     -- en cada spawn; los boosts no se serializan en los guardados)
     pcall(function() roguelike_perks.apply_all() end)
+    -- F5: reaplicar chips guardados (las armas se recrean con stats base)
+    pcall(function() roguelike_chips.reapply_all_chips() end)
 end
 
 local function npc_on_death_callback(victim, who)
@@ -77,11 +79,6 @@ local function on_item_drag_drop(obj_1, obj_2, slot_from, slot_to)
     pcall(function() roguelike_chips.on_drag_drop(obj_1, obj_2, slot_from, slot_to) end)
 end
 
--- Danio extra de chips de dano (F5) — ver roguelike_chips.script
-local function on_bullet_hit(section, obj, pos, dir, mtl, speed, wpn_id)
-    pcall(function() roguelike_chips.on_bullet_hit(section, obj, pos, dir, mtl, speed, wpn_id) end)
-end
-
 -- Callbacks de Anomaly 1.5.x que usa este mod (todos vanilla, sin exes moddeados):
 --   save_state / load_state          -> persistencia vía m_data
 --   on_game_load                     -> save deserializado (antes de db.actor)
@@ -99,7 +96,6 @@ local HOOKS = {
     { name = "on_before_level_changing", fn = on_before_level_changing },
     { name = "on_key_press",             fn = on_key_press },
     { name = "ActorMenu_on_item_drag_drop", fn = on_item_drag_drop },
-    { name = "bullet_on_hit",            fn = on_bullet_hit },
 }
 
 local function try_register(name, fn)

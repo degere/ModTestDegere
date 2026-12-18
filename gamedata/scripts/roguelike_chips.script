@@ -1,15 +1,21 @@
 --[[
     roguelike_chips.script
-    F5: chips funcionales como upgrades reales del engine.
+    F5: chips funcionales con API nativa del engine (xrGame parcheado).
 
-    - Cada chip (7 tipos x 5 tiers) es una upgrade custom
-      "roguelike_up_<tipo>_t<tier>" con known=1 y costo 0.
-    - INSTALAR: arrastrar el chip sobre el arma (o armadura para dur)
-      en el inventario -> add_upgrade + consumir el chip.
-      Max. 10 chips por item; no permite duplicar el mismo upgrade.
-    - DURABILIDAD: el engine no tiene keys de desgaste en upgrades,
-      asi que los items con chip de dur instalan la upgrade (marcador)
-      y este script regenera su condicion lentamente por segundo.
+    REQUIERE el engine OpenXRay compilado con el parche "script API de stats
+    de arma" (metodos add_hit_power, set_weapon_rpm, add_weapon_dispersion,
+    add_weapon_recoil, set_weapon_misfire, get_weapon_misfire,
+    add_weapon_mag_size, add_weapon_bullet_speed en game_object).
+
+    - INSTALAR: arrastrar el chip sobre el arma (o armadura para dur) en el
+      inventario -> registrar el chip en el estado del mod + aplicar el efecto
+      nativo + consumir el chip. Max. 10 chips por item; no permite repetir
+      el mismo chip (mismo tipo y tier).
+    - PERSISTENCIA: los chips instalados se guardan en m_data.roguelike.chips
+      (lista de secciones por object_id de item) y se REAPLICAN al cargar
+      partida, porque las armas se recrean con los stats base de config.
+    - DURABILIDAD (dur) y REPARACION (wpnheal): regeneracion lenta de la
+      condicion por segundo, leida del registro de chips del mod.
     - El craft 5:1 se hace en el taller del mecanico (ui_workshop).
 ]]
 
@@ -24,6 +30,27 @@ local TYPES = {
 }
 
 local MAX_CHIPS = 10
+
+-- Balance (ajustable)
+local DMG_PER_TIER   = 0.03   -- hit_power aditivo por tier
+local ROF_PER_TIER   = 0.04   -- fraccion de rpm extra por tier
+local ACC_PER_TIER   = 0.3    -- grados de dispersion menos por tier
+local CTRL_PER_TIER  = 0.015  -- recoil menos por tier
+local FIA_PER_TIER   = 0.08   -- fraccion de misfire menos por tier
+local DUR_REGEN      = 0.001  -- condicion por segundo por tier dur
+local HEAL_REGEN     = 0.003  -- condicion por segundo por tier wpnheal
+
+-- ---------------------------------------------------------------------------
+-- Estado persistido: installed_chips[object_id] = { "sec_chip_1", ... }
+--                     chip_bases[object_id]     = { rpm=..., misfire=... }
+-- ---------------------------------------------------------------------------
+local installed_chips = {}
+local chip_bases      = {}
+
+function get_chips_state()  return installed_chips end
+function set_chips_state(t) installed_chips = t or {} end
+function get_bases_state()  return chip_bases end
+function set_bases_state(t) chip_bases = t or {} end
 
 -- Parsea "roguelike_chip_dmg" -> dmg,1  |  "roguelike_chip_dmg_t3" -> dmg,3
 local function parse_chip(sec)
@@ -43,16 +70,116 @@ local function msg(id)
     end)
 end
 
-local function count_chips(item)
+local function is_weapon(obj)
+    local r = false
+    pcall(function() r = IsWeapon and IsWeapon(obj) or false end)
+    return r
+end
+
+local function is_outfit(obj)
+    local r = false
+    pcall(function() r = IsOutfit and IsOutfit(obj) or false end)
+    return r
+end
+
+-- Suma de tiers de un tipo en la lista de chips instalados de un item
+local function sum_tiers(list, kind)
     local n = 0
-    pcall(function()
-        item:iterate_installed_upgrades(function(up_id)
-            if up_id and up_id:find("roguelike_up_", 1, true) then
-                n = n + 1
-            end
-        end)
-    end)
+    for _, sec in ipairs(list or {}) do
+        local typ, tier = parse_chip(sec)
+        if typ == kind then n = n + tier end
+    end
     return n
+end
+
+local function list_has(list, sec)
+    for _, s in ipairs(list or {}) do
+        if s == sec then return true end
+    end
+    return false
+end
+
+-- ---------------------------------------------------------------------------
+-- Aplicacion de efectos nativos
+-- ---------------------------------------------------------------------------
+
+-- Chip de dano: hit_power aditivo nativo
+local function apply_dmg(obj, tier)
+    pcall(function() obj:add_hit_power(DMG_PER_TIER * tier) end)
+end
+
+-- Chip de cadencia: rpm relativo a la base guardada
+local function apply_rof(obj, total_tiers)
+    local id = obj:id()
+    local base = chip_bases[id]
+    if not base then
+        local rpm = 600
+        pcall(function() rpm = obj:get_weapon_rpm() end)
+        base = { rpm = rpm }
+        chip_bases[id] = base
+    end
+    pcall(function() obj:set_weapon_rpm(base.rpm * (1 + ROF_PER_TIER * total_tiers)) end)
+end
+
+-- Chip de precision: dispersion base menos (grados negativos)
+local function apply_acc(obj, tier)
+    pcall(function() obj:add_weapon_dispersion(-ACC_PER_TIER * tier) end)
+end
+
+-- Chip de control: recoil menos
+local function apply_ctrl(obj, tier)
+    pcall(function() obj:add_weapon_recoil(-CTRL_PER_TIER * tier) end)
+end
+
+-- Chip de cargador: balas extra al cargador
+local function apply_mag(obj, tier)
+    pcall(function() obj:add_weapon_mag_size(tier) end)
+end
+
+-- Chip de fiabilidad: misfire relativo a la base guardada
+local function apply_fia(obj, total_tiers)
+    local id = obj:id()
+    local base = chip_bases[id]
+    if not base then
+        local mis = 0.1
+        pcall(function() mis = obj:get_weapon_misfire() end)
+        base = base or {}
+        base.misfire = mis
+        chip_bases[id] = base
+    end
+    local factor = math.max(0.2, 1 - FIA_PER_TIER * total_tiers)
+    pcall(function() obj:set_weapon_misfire(base.misfire * factor) end)
+end
+
+-- Reaplicar TODOS los chips guardados de un item (al cargar partida)
+local function reapply_item_chips(obj)
+    local list = installed_chips[obj:id()]
+    if not list or #list == 0 then return end
+    local rof_total = sum_tiers(list, "rof")
+    local fia_total = sum_tiers(list, "fia")
+    local rof_done, fia_done = false, false
+    for _, sec in ipairs(list) do
+        local typ, tier = parse_chip(sec)
+        if typ == "dmg" then apply_dmg(obj, tier)
+        elseif typ == "acc" then apply_acc(obj, tier)
+        elseif typ == "ctrl" then apply_ctrl(obj, tier)
+        elseif typ == "mag" then apply_mag(obj, tier)
+        elseif typ == "rof" and not rof_done then apply_rof(obj, rof_total); rof_done = true
+        elseif typ == "fia" and not fia_done then apply_fia(obj, fia_total); fia_done = true
+        end
+    end
+end
+
+-- Reaplicar chips de todo el inventory del actor (primer tick tras cargar)
+function reapply_all_chips()
+    if not db.actor then return end
+    pcall(function()
+        db.actor:iterate_inventory(function(obj)
+            if obj then reapply_item_chips(obj) end
+            return false
+        end, db.actor)
+    end)
+    log("chips reaplicados al cargar")
 end
 
 -- ---------------------------------------------------------------------------
@@ -61,104 +188,50 @@ end
 
 function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
     if not (obj_1 and obj_2) then return end
-    local typ, tier = parse_chip(obj_1:section())
+    local sec = obj_1:section()
+    local typ, tier = parse_chip(sec)
     if not typ then return end -- no es un chip: seguir con otros handlers
 
-    local is_dur = (typ == "dur")
-    local is_heal = (typ == "wpnheal")
-    local target_ok = false
-    pcall(function()
-        target_ok = (IsWeapon and IsWeapon(obj_2)) or
-                    (is_dur and IsOutfit and IsOutfit(obj_2))
-    end)
+    local target_ok = is_weapon(obj_2) or (typ == "dur" and is_outfit(obj_2))
     if not target_ok then return end
 
-    local up_id = "roguelike_up_" .. typ .. "_t" .. tostring(tier)
+    local id = obj_2:id()
+    local list = installed_chips[id]
+    if not list then list = {} installed_chips[id] = list end
 
-    if count_chips(obj_2) >= MAX_CHIPS then
+    if #list >= MAX_CHIPS then
         msg("roguelike_chip_max")
         return
     end
-    local has = false
-    pcall(function() has = obj_2:has_upgrade(up_id) end)
-    if has then
+    if list_has(list, sec) then
         msg("roguelike_chip_duplicate")
         return
     end
 
-    local can = false
-    pcall(function() can = obj_2:can_add_upgrade(up_id) end)
-    log("drag: %s -> %s | can_add_upgrade=%s", up_id, obj_2:section(), tostring(can))
-    local ok = false
-    pcall(function() ok = obj_2:add_upgrade(up_id) end)
-    if ok then
-        -- CHIP_WPNHEAL: reparacion instantanea al instalar
-        if is_heal then
-            pcall(function() obj_2:set_condition(1) end)
-        end
-        pcall(function() alife_release(obj_1) end)
-        msg("roguelike_chip_installed")
-        log("instalado %s en %s", up_id, obj_2:section())
-    else
-        msg("roguelike_chip_fail")
-        log("FALLO add_upgrade %s en %s", up_id, obj_2:section())
+    -- Registrar y aplicar efecto
+    list[#list + 1] = sec
+
+    if typ == "dmg" then apply_dmg(obj_2, tier)
+    elseif typ == "rof" then apply_rof(obj_2, sum_tiers(list, "rof"))
+    elseif typ == "acc" then apply_acc(obj_2, tier)
+    elseif typ == "ctrl" then apply_ctrl(obj_2, tier)
+    elseif typ == "mag" then apply_mag(obj_2, tier)
+    elseif typ == "fia" then apply_fia(obj_2, sum_tiers(list, "fia"))
+    elseif typ == "wpnheal" then
+        pcall(function() obj_2:set_condition(1) end) -- reparacion instantanea
     end
+    -- dur: solo registro; la regeneracion la hace on_frame_update
+
+    pcall(function() alife_release(obj_1) end)
+    msg("roguelike_chip_installed")
+    log("instalado %s en %s (total %d chips)", sec, obj_2:section(), #list)
 end
 
 -- ---------------------------------------------------------------------------
--- DANIO: hit_power del engine es setter ABSOLUTO (no aditivo), asi que el
--- chip de dano no puede modificarse via upgrades de stats. Solucion: callback
--- bullet_on_hit (se dispara en cada impacto) + change_health sobre el blanco.
--- Danio extra = DMG_BONUS_PER_TIER * (suma de tiers de dmg instalados).
--- ---------------------------------------------------------------------------
-
-local DMG_BONUS_PER_TIER = 0.02  -- fraccion de vida extra por tier (ajustable)
-
-function on_bullet_hit(section, obj, pos, dir, mtl, speed, wpn_id)
-    if not (obj and wpn_id) then return end
-    local wpn = nil
-    pcall(function() wpn = level.object_by_id(wpn_id) end)
-    if not wpn then
-        pcall(function()
-            local st = db.storage[wpn_id]
-            wpn = st and st.object or nil
-        end)
-    end
-    if not wpn then return end
-
-    local tiers = 0
-    pcall(function()
-        wpn:iterate_installed_upgrades(function(up_id)
-            local t = up_id and up_id:match("^roguelike_up_dmg_t(%d)$")
-            if t then tiers = tiers + tonumber(t) end
-        end)
-    end)
-    if tiers <= 0 then return end
-
-    pcall(function()
-        if obj:alive() then
-            obj:change_health(-DMG_BONUS_PER_TIER * tiers)
-        end
-    end)
-end
-
--- ---------------------------------------------------------------------------
--- Durabilidad: regeneracion lenta de condicion en items con chip dur
+-- Durabilidad y reparacion: regeneracion lenta de condicion
 -- ---------------------------------------------------------------------------
 
 local last_dur_tick = 0
-
--- Suma de tiers de chips de un tipo instalado en un item
-local function count_tiers(obj, kind)
-    local n = 0
-    pcall(function()
-        obj:iterate_installed_upgrades(function(up_id)
-            local t = up_id and up_id:match("^roguelike_up_" .. kind .. "_t(%d)$")
-            if t then n = n + tonumber(t) end
-        end)
-    end)
-    return n
-end
 
 function on_frame_update()
     if not db.actor or not roguelike_core.is_mode_active() then return end
@@ -169,44 +242,18 @@ function on_frame_update()
     pcall(function()
         db.actor:iterate_inventory(function(obj)
             if not obj then return false end
-            local is_wpn = false
-            local is_out = false
-            pcall(function()
-                is_wpn = IsWeapon and IsWeapon(obj) or false
-                is_out = IsOutfit and IsOutfit(obj) or false
-            end)
-            if not (is_wpn or is_out) then return false end
-
-            local rate = 0.001 * count_tiers(obj, "dur")
-                       + 0.003 * count_tiers(obj, "wpnheal")
-            if rate > 0 then
-                local cond = obj:condition()
-                if cond and cond < 1 then
-                    obj:set_condition(math.min(1, cond + rate))
+            local list = installed_chips[obj:id()]
+            if list and #list > 0 then
+                local rate = DUR_REGEN * sum_tiers(list, "dur")
+                           + HEAL_REGEN * sum_tiers(list, "wpnheal")
+                if rate > 0 then
+                    local cond = obj:condition()
+                    if cond and cond < 1 then
+                        obj:set_condition(math.min(1, cond + rate))
+                    end
                 end
             end
             return false
         end, db.actor)
     end)
-end
-
--- ---------------------------------------------------------------------------
--- F5 FIX: functores propios para las upgrades de chips.
--- Los functores vanilla (inventory_upgrades.*_functor_a) fallan porque
--- requieren un item seleccionado en el UI de upgrades (get_speaker()).
--- Estos siempre retornan exito: los chips se instalan por drag & drop.
--- ---------------------------------------------------------------------------
-
-function up_precondition(param, section)
-    return 0  -- result_script_ok: siempre permitido
-end
-
-function up_effect(param, section, loading)
-    -- no hacer nada: los efectos estadisticos se aplican via las lineas
-    -- hit_impulse/bullet_speed/etc de la seccion roguelike_up_sect_*
-    -- los efectos especiales (dmg extra, duracion) se manejan en este script
-end
-
-function up_prereq(param, section)
-    return ""  -- sin prerrequisitos
 end

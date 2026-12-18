@@ -36,3 +36,7 @@ releases/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# --- Herramientas de build (binarios descargados) ---
+tools/nuget/
+tools/vs/
