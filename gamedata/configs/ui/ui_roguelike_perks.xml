@@ -39,9 +39,17 @@
 	</border>
 
 	<!-- Izquierda: descripcion -->
-	<perks_msg x="52" y="172" width="330" height="500" stretch="1">
+	<perks_msg x="52" y="172" width="330" height="450" stretch="1">
 		<text font="letterica16" color="ui_6" complex_mode="1" align="l" vert_align="t" x="5" y="6"/>
 	</perks_msg>
+
+	<!-- Boton: abrir el taller de crafteo (F5) -->
+	<btn_craft x="52" y="630" width="330" height="30" stretch="1">
+		<texture_t>ui_inGame2_pda_button</texture_t>
+		<texture_e>ui_inGame2_pda_button</texture_e>
+		<texture_h>ui_inGame2_pda_button</texture_h>
+		<text align="c" vert_align="c" font="letterica16">roguelike_open_workshop</text>
+	</btn_craft>
 
 	<!-- Derecha: captions y listas separadas -->
 	<cap_run x="404" y="172" width="360" height="20" stretch="1">

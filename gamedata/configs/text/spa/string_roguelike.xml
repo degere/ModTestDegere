@@ -397,4 +397,7 @@
   <string id="roguelike_chip_fail">
     <text>No se pudo instalar el chip.</text>
   </string>
+  <string id="roguelike_open_workshop">
+    <text>Taller / Crafteo</text>
+  </string>
 </string_table>

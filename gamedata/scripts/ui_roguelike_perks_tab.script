@@ -35,10 +35,23 @@ function ui_roguelike_perks_tab:__init() super()
     self.cap_class = xml:InitTextWnd("cap_class", self)
     self.list_run  = xml:InitListBox("list_run", self)
     self.list_class = xml:InitListBox("list_class", self)
+    self.btn_craft = xml:Init3tButton("btn_craft", self)
     self:Register(self.list_run, "list_run")
     self:Register(self.list_class, "list_class")
+    self:Register(self.btn_craft, "btn_craft")
     self:AddCallback("list_run", ui_events.LIST_ITEM_SELECT, self.OnSelectRun, self)
     self:AddCallback("list_class", ui_events.LIST_ITEM_SELECT, self.OnSelectClass, self)
+    self:AddCallback("btn_craft", ui_events.BUTTON_CLICKED, self.OnOpenWorkshop, self)
+end
+
+-- Abrir el taller de crafteo desde el PDA (F5).
+-- El taller vanilla se abre con mechanic=nil (patron del debug launcher);
+-- los flags de toolkits en false usan los kits que tenga el actor.
+function ui_roguelike_perks_tab:OnOpenWorkshop()
+    pcall(function() hide_hud_pda() end)
+    pcall(function()
+        ui_workshop.get_workshop_ui(nil, nil, {false, false, false, false, false}, false)
+    end)
 end
 
 local function tr(id)
