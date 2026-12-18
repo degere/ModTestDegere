@@ -166,7 +166,14 @@ local function call_boost(cond, effect, value)
     elseif effect == "ExplImmunity" then cond:BoostExplImmunity(value)
     elseif effect == "WoundImmunity" then cond:BoostWoundImmunity(value)
     elseif effect == "ShockImmunity" then cond:BoostShockImmunity(value)
-    elseif effect == "MaxWeight" then cond:BoostMaxWeight(value)
+    elseif effect == "MaxWeight" then
+        -- BoostMaxWeight del engine no surte efecto visible (verificado en
+        -- juego): usar los setters directos de los campos, que son
+        -- acceso absoluto a inventory.m_fMaxWeight y conditions.m_MaxWalkWeight
+        local inv = db.actor:get_actor_max_weight()
+        local walk = db.actor:get_actor_max_walk_weight()
+        db.actor:set_actor_max_weight(inv + value)
+        db.actor:set_actor_max_walk_weight(walk + value)
     elseif effect == "HpRestore" then cond:BoostHpRestore(value)
     elseif effect == "PowerRestore" then cond:BoostPowerRestore(value)
     else return false end
