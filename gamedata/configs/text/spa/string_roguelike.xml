@@ -392,7 +392,7 @@
     <text>El arma ya tiene el máximo de 10 chips.</text>
   </string>
   <string id="roguelike_chip_duplicate">
-    <text>Ese chip ya está instalado en el arma.</text>
+    <text>Ese tier ya está instalado. Podés instalar otro tier del mismo tipo de chip.</text>
   </string>
   <string id="roguelike_chip_fail">
     <text>No se pudo instalar el chip.</text>
