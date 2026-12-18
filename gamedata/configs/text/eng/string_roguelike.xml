@@ -211,4 +211,10 @@
   <string id="pda_perks_title">
     <text>Perks</text>
   </string>
+  <string id="roguelike_perks_run_cap">
+    <text>Run — level points</text>
+  </string>
+  <string id="roguelike_perks_class_cap">
+    <text>$CLASE$ — metagame</text>
+  </string>
 </string_table>

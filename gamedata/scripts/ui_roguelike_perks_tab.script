@@ -2,10 +2,12 @@
     ui_roguelike_perks_tab.script
     F4: pestana PDA "Perks".
 
-    Lista de perks (arbol comun de run + arbol de la clase actual).
-    Interaccion: primer clic selecciona y muestra la descripcion;
-    clic de nuevo sobre el MISMO perk lo compra (evita compras
-    accidentales). Todo defensivo con pcall.
+    Layout: descripcion a la IZQUIEDA; a la DERECHA dos listas
+    separadas: perks de run (arriba) y perks de clase (abajo).
+
+    Interaccion: primer clic selecciona y muestra la descripcion en
+    la izquierda; clic de nuevo sobre el MISMO perk lo compra.
+    Todo defensivo con pcall.
 ]]
 
 local SINGLETON = nil
@@ -20,40 +22,66 @@ class "ui_roguelike_perks_tab" (CUIScriptWnd)
 
 function ui_roguelike_perks_tab:__init() super()
     self:SetWndRect(Frect():set(0, 0, 1024, 768))
-    self.entries = {}
-    self.last_selected = -1
+    self.entries_run = {}
+    self.entries_class = {}
+    self.last_sel_run = -1
+    self.last_sel_class = -1
 
     local xml = CScriptXmlInit()
     xml:ParseFile("ui_roguelike_perks.xml")
 
-    self.info_wnd = xml:InitTextWnd("perks_info", self)
-    self.msg_wnd  = xml:InitTextWnd("perks_msg", self)
-    self.listbox  = xml:InitListBox("listbox", self)
-    self:Register(self.listbox, "listbox")
-    self:AddCallback("listbox", ui_events.LIST_ITEM_SELECT, self.OnSelect, self)
+    self.info_wnd  = xml:InitTextWnd("perks_info", self)
+    self.msg_wnd   = xml:InitTextWnd("perks_msg", self)
+    self.cap_class = xml:InitTextWnd("cap_class", self)
+    self.list_run  = xml:InitListBox("list_run", self)
+    self.list_class = xml:InitListBox("list_class", self)
+    self:Register(self.list_run, "list_run")
+    self:Register(self.list_class, "list_class")
+    self:AddCallback("list_run", ui_events.LIST_ITEM_SELECT, self.OnSelectRun, self)
+    self:AddCallback("list_class", ui_events.LIST_ITEM_SELECT, self.OnSelectClass, self)
 end
 
 local function tr(id)
     return game.translate_string(id)
 end
 
+local function fill_list(list, entries)
+    list:RemoveAll()
+    for _, e in ipairs(entries) do
+        local label = tr(e.name_id) .. "  [" .. tostring(e.level) .. "/" .. tostring(e.max_level) .. "]"
+        list:AddTextItem(label)
+    end
+end
+
 function ui_roguelike_perks_tab:Reset()
-    if not self.listbox then return end
-    self.entries = {}
-    self.last_selected = -1
-    self.listbox:RemoveAll()
+    if not self.list_run then return end
+    self.last_sel_run = -1
+    self.last_sel_class = -1
 
     local st = roguelike_core.get_raw_state()
     local class = st.class
 
-    -- entradas: run (si el modo esta activo) + clase actual
-    self.entries = roguelike_perks.get_entries(class)
-    for _, e in ipairs(self.entries) do
-        local label = tr(e.name_id) .. "  [" .. tostring(e.level) .. "/" .. tostring(e.max_level) .. "]"
-        self.listbox:AddTextItem(label)
+    -- separar por kind: run arriba, clase abajo
+    self.entries_run = {}
+    self.entries_class = {}
+    for _, e in ipairs(roguelike_perks.get_entries(class)) do
+        if e.kind == "run" then
+            self.entries_run[#self.entries_run + 1] = e
+        else
+            self.entries_class[#self.entries_class + 1] = e
+        end
     end
+    fill_list(self.list_run, self.entries_run)
+    fill_list(self.list_class, self.entries_class)
 
-    -- linea de puntos
+    -- caption de la lista de clase
+    local cap = "-"
+    if class then
+        cap = tr("roguelike_perks_class_cap"):gsub("%$CLASE%$", tr("roguelike_class_" .. class))
+    end
+    pcall(function() self.cap_class:SetText(cap) end)
+
+    -- linea de puntos (arriba)
     local run_pts = roguelike_perks.run_points_available()
     local cls_pts = class and roguelike_perks.class_points_available(class) or 0
     local cls_name = class and tr("roguelike_class_" .. class) or "-"
@@ -65,25 +93,35 @@ function ui_roguelike_perks_tab:Reset()
     pcall(function() self.msg_wnd:SetText(tr("roguelike_perks_hint")) end)
 end
 
-function ui_roguelike_perks_tab:OnSelect()
-    local idx = self.listbox:GetSelectedIndex()
+-- kind: "run" | "class"; list y entries correspondientes
+function ui_roguelike_perks_tab:OnSelect(kind)
+    local list = kind == "run" and self.list_run or self.list_class
+    local entries = kind == "run" and self.entries_run or self.entries_class
+    local idx = list:GetSelectedIndex()
     if not idx or idx < 0 then return end
-    local e = self.entries[idx + 1]
+    local e = entries[idx + 1]
     if not e then return end
 
-    -- primer clic: solo seleccionar/mostrar descripcion
-    if idx ~= self.last_selected then
-        self.last_selected = idx
+    local last = kind == "run" and self.last_sel_run or self.last_sel_class
+    if idx ~= last then
+        -- primer clic: solo mostrar descripcion a la izquierda
+        if kind == "run" then self.last_sel_run = idx else self.last_sel_class = idx end
         pcall(function() self.msg_wnd:SetText(tr(e.name_id .. "_desc")) end)
         return
     end
 
-    -- segundo clic sobre el mismo: comprar
-    self.last_selected = -1
+    -- segundo clic sobre el mismo perk: comprar
+    if kind == "run" then self.last_sel_run = -1 else self.last_sel_class = -1 end
     local msg_id = roguelike_perks.buy(e.kind, e.class, e.id)
-    local name = tr(e.name_id)
-    local msg = tr(msg_id):gsub("%$NAME%$", name)
-    pcall(function() self.msg_wnd:SetText(msg) end)
+    local msg = tr(msg_id):gsub("%$NAME%$", tr(e.name_id))
     self:Reset()
     pcall(function() self.msg_wnd:SetText(msg) end) -- Reset pisa el msg
+end
+
+function ui_roguelike_perks_tab:OnSelectRun()
+    self:OnSelect("run")
+end
+
+function ui_roguelike_perks_tab:OnSelectClass()
+    self:OnSelect("class")
 end

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <w>
 	<!-- Roguelike mod (F4): pestana PDA Perks.
-	     Diseno replicado de pda_encyclopedia_16.xml: frame1 con caption,
-	     frame2, bordes con framelines y lista con item_height/fuente. -->
+	     Diseno: frames vanilla + divisor vertical.
+	     IZQUIEDA: descripcion del perk seleccionado.
+	     DERECHA: lista de perks de run (arriba) y de clase (abajo). -->
 	<frame1 x="28" y="41" width="764" height="90" stretch="1">
 		<texture>ui_inGame2_pda_buttons_background</texture>
 		<caption x="28" y="100" width="764" height="30">
@@ -19,33 +20,41 @@
 	</frame2>
 
 	<border x="42" y="162" width="738" height="520" stretch="1">
-		<!-- Top -->
 		<auto_frameline x="0" y="0" width="738" height="1" vertical="0">
 			<texture>ui_inGame2_pda_line_horizontal</texture>
 		</auto_frameline>
-		<!-- Bottom -->
 		<auto_frameline x="0" y="520" width="738" height="1" vertical="0">
 			<texture>ui_inGame2_pda_line_horizontal</texture>
 		</auto_frameline>
-		<!-- Left -->
 		<auto_frameline x="0" y="1" width="1" height="519" vertical="1">
 			<texture>ui_inGame2_pda_line_vertical</texture>
 		</auto_frameline>
-		<!-- Right -->
 		<auto_frameline x="739" y="1" width="1" height="519" vertical="1">
 			<texture>ui_inGame2_pda_line_vertical</texture>
 		</auto_frameline>
-		<!-- Separador lista / descripcion -->
-		<auto_frameline x="0" y="300" width="738" height="1" vertical="0">
-			<texture>ui_inGame2_pda_line_horizontal</texture>
+		<!-- Divisor vertical: descripcion (izq) | perks (der) -->
+		<auto_frameline x="350" y="1" width="1" height="519" vertical="1">
+			<texture>ui_inGame2_pda_line_vertical</texture>
 		</auto_frameline>
 	</border>
 
-	<listbox x="52" y="172" width="718" height="280" item_height="22" can_select="1" always_show_scroll="1">
-		<font font="letterica16" r="210" g="210" b="210"/>
-	</listbox>
-
-	<perks_msg x="52" y="472" width="718" height="200" stretch="1">
+	<!-- Izquierda: descripcion -->
+	<perks_msg x="52" y="172" width="330" height="500" stretch="1">
 		<text font="letterica16" color="ui_6" complex_mode="1" align="l" vert_align="t" x="5" y="6"/>
 	</perks_msg>
+
+	<!-- Derecha: captions y listas separadas -->
+	<cap_run x="404" y="172" width="360" height="20" stretch="1">
+		<text font="letterica16" r="255" g="205" b="80" align="l" vert_align="c">roguelike_perks_run_cap</text>
+	</cap_run>
+	<list_run x="404" y="196" width="360" height="200" item_height="22" can_select="1" always_show_scroll="1">
+		<font font="letterica16" r="210" g="210" b="210"/>
+	</list_run>
+
+	<cap_class x="404" y="410" width="360" height="20" stretch="1">
+		<text font="letterica16" r="255" g="205" b="80" align="l" vert_align="c"/>
+	</cap_class>
+	<list_class x="404" y="434" width="360" height="240" item_height="22" can_select="1" always_show_scroll="1">
+		<font font="letterica16" r="210" g="210" b="210"/>
+	</list_class>
 </w>
