@@ -103,3 +103,16 @@ Todo enemigo (stalker o mutante) muerto en modo roguelike suelta SIEMPRE:
    o genérico (11 tipos: 9x18, 9x19, 5.45, 5.56, 12x70, 12x76, 7.62x39,
    7.62x51, 9x39, 7.62x54, 11.43). 25% de un segundo paquete de otro tipo.
    Mutantes usan el pool genérico.
+
+---
+
+## Anexo 3: identidad visual de los chips + 7.o chip
+
+- Los 7 chips usan un atlas propio `textures/ui/ui_roguelike_chips.dds`
+  (disenos SD del jugador, celdas de 50px, colores fijos por tipo:
+  dmg rojo, rof naranjo, acc azul, ctrl cafe, mag blanco, fia verde,
+  dur negro) via `icons_texture` + `inv_grid` propio.
+- Nuevo chip `roguelike_chip_fia` (fiabilidad, verde): anti-atasco,
+  efectivo en F5; ya dropea.
+- El atlas se regenera desde los PNG originales del jugador con un
+  script corto (Pillow -> DDS RGBA sin comprimir).
