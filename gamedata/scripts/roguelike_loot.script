@@ -151,6 +151,26 @@ local MUTANT_PARTS = {
 local LOOT_DEFAULT = LOOT_MID
 
 -- ---------------------------------------------------------------------------
+-- CHIPS DE ARMA (F5 definirá su efecto; ahora solo botín coleccionable)
+-- ---------------------------------------------------------------------------
+
+local CHIPS = {
+    "roguelike_chip_dmg",
+    "roguelike_chip_rof",
+    "roguelike_chip_acc",
+    "roguelike_chip_ctrl",
+    "roguelike_chip_mag",
+}
+
+-- Probabilidad de chip por kill de stalker (normal vs facciones de élite)
+local CHIP_CHANCE        = 0.06
+local CHIP_CHANCE_ELITE  = 0.15
+local ELITE_FACTIONS = {
+    monolith = true, greh = true, army = true,
+    killer   = true, isg  = true, dolg = true,
+}
+
+-- ---------------------------------------------------------------------------
 -- Utilidades
 -- ---------------------------------------------------------------------------
 
@@ -275,6 +295,20 @@ function on_npc_death(victim, who)
     if created then
         log("drop: %s -> %s (padre %s)", section,
             is_stalker and "cadaver" or "suelo", tostring(parent))
+    end
+
+    -- Tirada independiente de CHIP (solo stalkers; élite suelta más)
+    if is_stalker then
+        local comm2
+        pcall(function() comm2 = victim:character_community() end)
+        local chip_chance = ELITE_FACTIONS[comm2] and CHIP_CHANCE_ELITE or CHIP_CHANCE
+        if math.random() < chip_chance then
+            local chip = CHIPS[math.random(#CHIPS)]
+            local ok2 = safe_create(chip, pos, lvi, gvi, victim:id())
+            if ok2 then
+                log("chip dropeado: %s (cadaver %s)", chip, tostring(comm2))
+            end
+        end
     end
 end
 

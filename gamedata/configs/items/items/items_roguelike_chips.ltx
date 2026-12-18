@@ -1,0 +1,64 @@
+;;--=========================================================
+;;-- Roguelike mod: CHIPS DE ARMA
+;;-- F3: existen como items dropeables/coleccionables.
+;;-- F5: aqui definiran sus efectos al instalarse en un arma
+;;--     (max. 10 chips por arma, sustituyen los arboles vanilla).
+;;-- Auto-incluido por items/base.ltx (patron items_*.ltx de Anomaly).
+;;--=========================================================
+
+[roguelike_chip_base]:tch_junk
+visual                                               = dynamics\devices\dev_detector_1\dev_detector_1.ogf
+cform                                                = skeleton
+radius                                               = 1
+inv_weight                                           = 0.05
+can_trade                                            = true
+use_condition                                        = false
+inv_grid_width                                       = 1
+inv_grid_height                                      = 1
+cost                                                 = 2500
+tier                                                 = 2
+
+;;-- Chip de dano
+[roguelike_chip_dmg]:roguelike_chip_base
+inv_name                                             = roguelike_chip_dmg
+inv_name_short                                       = roguelike_chip_dmg
+description                                          = roguelike_chip_dmg_description
+cost                                                 = 2500
+inv_grid_x                                           = 3
+inv_grid_y                                           = 44
+
+;;-- Chip de cadencia
+[roguelike_chip_rof]:roguelike_chip_base
+inv_name                                             = roguelike_chip_rof
+inv_name_short                                       = roguelike_chip_rof
+description                                          = roguelike_chip_rof_description
+cost                                                 = 2500
+inv_grid_x                                           = 15
+inv_grid_y                                           = 44
+
+;;-- Chip de precision
+[roguelike_chip_acc]:roguelike_chip_base
+inv_name                                             = roguelike_chip_acc
+inv_name_short                                       = roguelike_chip_acc
+description                                          = roguelike_chip_acc_description
+cost                                                 = 2500
+inv_grid_x                                           = 4
+inv_grid_y                                           = 42
+
+;;-- Chip de manejo
+[roguelike_chip_ctrl]:roguelike_chip_base
+inv_name                                             = roguelike_chip_ctrl
+inv_name_short                                       = roguelike_chip_ctrl
+description                                          = roguelike_chip_ctrl_description
+cost                                                 = 2500
+inv_grid_x                                           = 4
+inv_grid_y                                           = 43
+
+;;-- Chip de cargador
+[roguelike_chip_mag]:roguelike_chip_base
+inv_name                                             = roguelike_chip_mag
+inv_name_short                                       = roguelike_chip_mag
+description                                          = roguelike_chip_mag_description
+cost                                                 = 3000
+inv_grid_x                                           = 2
+inv_grid_y                                           = 5

@@ -43,6 +43,36 @@
   <string id="st_cap_list_roguelike_class">
     <text>Class (Roguelike)</text>
   </string>
+  <string id="roguelike_chip_dmg">
+    <text>Weapon chip: Damage</text>
+  </string>
+  <string id="roguelike_chip_dmg_description">
+    <text>A Zone-made circuit board etched with weapon firmware. Weapon chips resonate with each other: up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
+  </string>
+  <string id="roguelike_chip_rof">
+    <text>Weapon chip: Fire rate</text>
+  </string>
+  <string id="roguelike_chip_rof_description">
+    <text>A Zone-made circuit board etched with weapon firmware. Weapon chips resonate with each other: up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
+  </string>
+  <string id="roguelike_chip_acc">
+    <text>Weapon chip: Accuracy</text>
+  </string>
+  <string id="roguelike_chip_acc_description">
+    <text>A Zone-made circuit board etched with weapon firmware. Weapon chips resonate with each other: up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
+  </string>
+  <string id="roguelike_chip_ctrl">
+    <text>Weapon chip: Handling</text>
+  </string>
+  <string id="roguelike_chip_ctrl_description">
+    <text>A Zone-made circuit board etched with weapon firmware. Weapon chips resonate with each other: up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
+  </string>
+  <string id="roguelike_chip_mag">
+    <text>Weapon chip: Magazine</text>
+  </string>
+  <string id="roguelike_chip_mag_description">
+    <text>A Zone-made circuit board etched with weapon firmware. Weapon chips resonate with each other: up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
+  </string>
   <string id="roguelike_pda_panel_fmt">
     <text>Roguelike: $CLASE$ - Level $NIVEL$ ($XP$/$NECESARIA$ XP) - Meta $META$ - Attempt $INTENTO$</text>
   </string>

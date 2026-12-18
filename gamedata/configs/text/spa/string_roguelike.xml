@@ -43,6 +43,36 @@
   <string id="st_cap_list_roguelike_class">
     <text>Clase (Roguelike)</text>
   </string>
+  <string id="roguelike_chip_dmg">
+    <text>Chip de arma: Daño</text>
+  </string>
+  <string id="roguelike_chip_dmg_description">
+    <text>Placa de circuito fabricada en la Zona, grabada con firmware de armas. Los chips resuenan entre sí: hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
+  </string>
+  <string id="roguelike_chip_rof">
+    <text>Chip de arma: Cadencia</text>
+  </string>
+  <string id="roguelike_chip_rof_description">
+    <text>Placa de circuito fabricada en la Zona, grabada con firmware de armas. Los chips resuenan entre sí: hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
+  </string>
+  <string id="roguelike_chip_acc">
+    <text>Chip de arma: Precisión</text>
+  </string>
+  <string id="roguelike_chip_acc_description">
+    <text>Placa de circuito fabricada en la Zona, grabada con firmware de armas. Los chips resuenan entre sí: hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
+  </string>
+  <string id="roguelike_chip_ctrl">
+    <text>Chip de arma: Manejo</text>
+  </string>
+  <string id="roguelike_chip_ctrl_description">
+    <text>Placa de circuito fabricada en la Zona, grabada con firmware de armas. Los chips resuenan entre sí: hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
+  </string>
+  <string id="roguelike_chip_mag">
+    <text>Chip de arma: Cargador</text>
+  </string>
+  <string id="roguelike_chip_mag_description">
+    <text>Placa de circuito fabricada en la Zona, grabada con firmware de armas. Los chips resuenan entre sí: hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
+  </string>
   <string id="roguelike_pda_panel_fmt">
     <text>Roguelike: $CLASE$ - Nivel $NIVEL$ ($XP$/$NECESARIA$ XP) - Meta $META$ - Intento $INTENTO$</text>
   </string>
