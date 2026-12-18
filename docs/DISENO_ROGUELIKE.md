@@ -73,6 +73,19 @@ Cuatro pilares:
 - Los enemigos usan configs vanilla (sin NPCs nuevos): el mod cambia *quién
   aparece, con qué y con qué loot*, no sus modelos.
 
+### 3.3 Mutantes en la progresión
+
+- **Los mutantes dan XP** como cualquier enemigo (perros y carniciosos pocos
+  puntos, pseudogigantes y quimeras muchos) y cuentan para el progreso de
+  dificultad.
+- La presencia de mutantes **aumenta con el nivel del jugador** (spawner de
+  F6): más mutantes en pantalla conforme avanzas.
+- Contrapeso: la **letalidad de los mutantes pequeños baja** (perros,
+  carniciosos, jabalíes — dañan menos que vanilla); los grandes (pseudogigante,
+  quimera, chupasangre) mantienen o suben su peligrosidad.
+- Implementación del balance: overrides de configs de monstruos (LTX),
+  cifras editables; se hace junto al spawner en F6.
+
 ---
 
 ## 4. Sistema de loot

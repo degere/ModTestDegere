@@ -39,11 +39,56 @@ local function is_zombie(comm)
     return comm and string.find(comm, "zomb", 1, true) ~= nil
 end
 
+-- XP por MUTANTE (los monstruos no tienen comunidad de facción: se detectan
+-- por clsid). Cifras provisionales de F1.
+local MUTANT_XP = {
+    rat          = 3,   -- pequeño
+    dog          = 6,   -- pequeño
+    cat          = 6,   -- pequeño
+    flesh        = 8,   -- pequeño
+    zombie       = 10,  -- zombi-monstruo (clsid, distinto del NPC zombificado)
+    boar         = 10,  -- pequeño
+    pseudodog    = 14,
+    snork        = 14,
+    fracture     = 16,
+    bloodsucker  = 25,
+    controller   = 25,
+    burer        = 28,
+    pseudogigant = 40,  -- grande
+    chimera      = 45,  -- grande
+}
+
+local function mutant_xp(victim)
+    local c
+    pcall(function() c = victim:clsid() end)
+    if not c then return nil end
+    for key, xp in pairs(MUTANT_XP) do
+        local ok, cls = pcall(function() return clsid[key] end)
+        if ok and cls and c == cls then return xp end
+    end
+    return nil
+end
+
 local function xp_for_npc(victim)
     local comm
     pcall(function() comm = victim:character_community() end)
-    if is_zombie(comm) then return ZOMBIE_XP end
-    return XP_BY_COMMUNITY[comm] or 10
+
+    -- 1) NPC con facción conocida (incluidos zombificados "zomb*")
+    if comm then
+        if is_zombie(comm) then return ZOMBIE_XP end
+        local xp = XP_BY_COMMUNITY[comm]
+        if xp then return xp end
+    end
+
+    -- 2) Mutante por clsid
+    local mx = mutant_xp(victim)
+    if mx then return mx end
+
+    -- 3) Sin comunidad y sin clsid conocido: mutante genérico
+    if not comm then return 8 end
+
+    -- 4) Comunidad desconocida: valor base
+    return 10
 end
 
 -- XP necesaria para pasar de `level` a `level+1`.
