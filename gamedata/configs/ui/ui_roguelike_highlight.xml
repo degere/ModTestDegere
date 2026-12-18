@@ -1,6 +1,6 @@
 <w>
 	<!-- Roguelike mod: marcador de item en el suelo (punto brillante) -->
 	<marker x="0" y="0" width="16" height="16" stretch="1">
-		<texture>ui_roguelike_dot</texture>
+		<texture>ui\ui_roguelike_dot</texture>
 	</marker>
 </w>
