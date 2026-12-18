@@ -116,3 +116,27 @@ Todo enemigo (stalker o mutante) muerto en modo roguelike suelta SIEMPRE:
   efectivo en F5; ya dropea.
 - El atlas se regenera desde los PNG originales del jugador con un
   script corto (Pillow -> DDS RGBA sin comprimir).
+
+---
+
+## Anexo 4: marcadores de botín en el suelo (desactivables)
+
+QoL pedido por el jugador: ver de lejos lo que hay en el piso.
+
+- **Qué marca**: todo item de equipamiento en el suelo (armas, munición,
+  botín, chips) dentro de un radio, y **cadáveres** de stalkers y
+  mutantes (los vivos quedan excluidos).
+- **Cómo**: `roguelike_highlight.script` — HUD propio (CUIScriptWnd) que
+  cada 150 ms busca con `level.iterate_nearest` (búsqueda espacial del
+  engine, barata) y proyecta un punto brillante con `game.world2ui`.
+  Misma técnica que addons tipo Enhanced Ground Items, sin dependencias.
+- **Toggle**: tecla **K** en juego (aviso via send_tip, strings eng/spa)
+  y sección `[highlight]` en `roguelike_mod.ltx`
+  (enabled / radius / max_markers / throttle_ms).
+- **Textura**: `ui_roguelike_dot.dds` en **DXT5** — las DDS sin comprimir
+  no cargan en el HUD (se ve un cuadrado). Compresor BC1/BC3 propio en
+  Python, round-trip verificado. Lección: para texturas de UI nueva,
+  siempre DXT.
+- Commits: 4e865e3 (feature), 589bad3 (DXT5), 1c298c4 (cadáveres).
+- Verificado en juego por el jugador: marcadores visibles y toggle OK.
+  (La textura del punto: pendiente confirmación visual final tras DXT5.)
