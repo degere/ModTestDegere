@@ -208,4 +208,7 @@
   <string id="roguelike_perk_run_maintain_desc">
     <text>Restaura lentamente la condicion del arma equipada: menos desgaste neto por nivel (run)</text>
   </string>
+  <string id="pda_perks_title">
+    <text>Perks</text>
+  </string>
 </string_table>
