@@ -1,0 +1,144 @@
+; roguelike_perks.ltx
+; Definicion de perks del modo Roguelike (F4).
+; Los ids de seccion los conoce roguelike_perks.script; aqui van las cifras
+; (efecto por nivel y nivel maximo) para tunear sin tocar el script.
+;
+;   type   = run  -> se compra con puntos de nivel dentro de la partida
+;          = class-> arbol unico de la clase, se compra con puntos de
+;                    metagame (1 punto por nivel de metagame, persiste
+;                    entre runs en appdata/roguelike_meta.ltx)
+;   effect = nombre del Boost de CActorCondition (ver lua_help.script:
+;            BoostRadiationImmunity, BoostTelepaticImmunity, BoostMaxWeight,
+;            BoostHpRestore, BoostPowerRestore, ...)
+;   value  = cantidad aplicada por nivel comprado
+;   max    = nivel maximo del perk
+
+; ---------------------------------------------------------------------------
+; Arbol COMUN de run (puntos de nivel: 1 por nivel ganado)
+; ---------------------------------------------------------------------------
+
+[run_rad]
+type   = run
+name   = roguelike_perk_run_rad
+value  = 0.08
+max    = 5
+effect = RadiationImmunity
+
+[run_psi]
+type   = run
+name   = roguelike_perk_run_psi
+value  = 0.08
+max    = 5
+effect = TelepaticImmunity
+
+[run_burn]
+type   = run
+name   = roguelike_perk_run_burn
+value  = 0.08
+max    = 3
+effect = BurnImmunity
+
+[run_expl]
+type   = run
+name   = roguelike_perk_run_expl
+value  = 0.08
+max    = 3
+effect = ExplImmunity
+
+[run_carry]
+type   = run
+name   = roguelike_perk_run_carry
+value  = 10
+max    = 5
+effect = MaxWeight
+
+[run_wound]
+type   = run
+name   = roguelike_perk_run_wound
+value  = 0.08
+max    = 3
+effect = WoundImmunity
+
+; ---------------------------------------------------------------------------
+; Arbol de PISTOLA (metagame): agilidad y carga
+; ---------------------------------------------------------------------------
+
+[cls_p_stamina]
+type   = class
+class  = pistol
+name   = roguelike_perk_cls_p_stamina
+value  = 0.15
+max    = 3
+effect = PowerRestore
+
+[cls_p_carry]
+type   = class
+class  = pistol
+name   = roguelike_perk_cls_p_carry
+value  = 10
+max    = 3
+effect = MaxWeight
+
+[cls_p_rad]
+type   = class
+class  = pistol
+name   = roguelike_perk_cls_p_rad
+value  = 0.08
+max    = 3
+effect = RadiationImmunity
+
+; ---------------------------------------------------------------------------
+; Arbol de ESCOPETA (metagame): resistencia y regeneracion
+; ---------------------------------------------------------------------------
+
+[cls_s_wound]
+type   = class
+class  = shotgun
+name   = roguelike_perk_cls_s_wound
+value  = 0.10
+max    = 3
+effect = WoundImmunity
+
+[cls_s_hp]
+type   = class
+class  = shotgun
+name   = roguelike_perk_cls_s_hp
+value  = 0.15
+max    = 3
+effect = HpRestore
+
+[cls_s_burn]
+type   = class
+class  = shotgun
+name   = roguelike_perk_cls_s_burn
+value  = 0.10
+max    = 3
+effect = BurnImmunity
+
+; ---------------------------------------------------------------------------
+; Arbol de RIFLE (metagame): proteccion elite
+; ---------------------------------------------------------------------------
+
+[cls_r_psi]
+type   = class
+class  = rifle
+name   = roguelike_perk_cls_r_psi
+value  = 0.10
+max    = 3
+effect = TelepaticImmunity
+
+[cls_r_expl]
+type   = class
+class  = rifle
+name   = roguelike_perk_cls_r_expl
+value  = 0.10
+max    = 3
+effect = ExplImmunity
+
+[cls_r_shock]
+type   = class
+class  = rifle
+name   = roguelike_perk_cls_r_shock
+value  = 0.10
+max    = 3
+effect = ShockImmunity

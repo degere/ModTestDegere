@@ -44,6 +44,9 @@ end
 local function actor_on_first_update(binder)
     pcall(function() roguelike_run.actor_on_first_update(binder) end)
     pcall(function() roguelike_highlight.hud_active() end)
+    -- F4: reaplicar boosts de perks (las condiciones del actor son nuevas
+    -- en cada spawn; los boosts no se serializan en los guardados)
+    pcall(function() roguelike_perks.apply_all() end)
 end
 
 local function npc_on_death_callback(victim, who)

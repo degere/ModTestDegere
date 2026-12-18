@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<w>
+	<!-- Roguelike mod (F4): pestana PDA Perks -->
+	<frame1 x="28" y="41" width="764" height="90" stretch="1">
+		<texture>ui_inGame2_pda_buttons_background</texture>
+	</frame1>
+
+	<perks_info x="40" y="55" width="740" height="60" stretch="1">
+		<text font="letterica16" r="255" g="205" b="80" align="l" vert_align="c"/>
+	</perks_info>
+
+	<listbox x="28" y="150" width="764" height="470" can_select="1" always_show_scroll="1" stretch="1"/>
+
+	<perks_msg x="28" y="630" width="764" height="60" stretch="1">
+		<text font="letterica16" r="200" g="200" b="200" align="l" vert_align="t"/>
+	</perks_msg>
+</w>

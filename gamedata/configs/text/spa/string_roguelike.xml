@@ -94,4 +94,112 @@
   <string id="roguelike_pda_panel_fmt">
     <text>Roguelike: $CLASE$ - Nivel $NIVEL$ ($XP$/$NECESARIA$ XP) - Meta $META$ - Intento $INTENTO$</text>
   </string>
+  <string id="pda_btn_perks">
+    <text>Perks</text>
+  </string>
+  <string id="roguelike_perks_info">
+    <text>Puntos run: $RUN$ | Puntos clase ($CLASE$): $CLS$</text>
+  </string>
+  <string id="roguelike_perks_hint">
+    <text>Clic en un perk para verlo; clic de nuevo en el mismo para comprarlo.</text>
+  </string>
+  <string id="roguelike_perk_bought">
+    <text>Perk comprado: $NAME$</text>
+  </string>
+  <string id="roguelike_perk_no_points">
+    <text>No hay puntos disponibles.</text>
+  </string>
+  <string id="roguelike_perk_max">
+    <text>Nivel maximo alcanzado.</text>
+  </string>
+  <string id="roguelike_perk_run_rad">
+    <text>Resistencia a radiaciones</text>
+  </string>
+  <string id="roguelike_perk_run_rad_desc">
+    <text>+8% inmunidad a radiaciones por nivel (run)</text>
+  </string>
+  <string id="roguelike_perk_run_psi">
+    <text>Resistencia psiquica</text>
+  </string>
+  <string id="roguelike_perk_run_psi_desc">
+    <text>+8% inmunidad telepatica por nivel (run)</text>
+  </string>
+  <string id="roguelike_perk_run_burn">
+    <text>Resistencia a quemaduras</text>
+  </string>
+  <string id="roguelike_perk_run_burn_desc">
+    <text>+8% inmunidad a quemaduras por nivel (run)</text>
+  </string>
+  <string id="roguelike_perk_run_expl">
+    <text>Resistencia a explosiones</text>
+  </string>
+  <string id="roguelike_perk_run_expl_desc">
+    <text>+8% inmunidad a explosiones por nivel (run)</text>
+  </string>
+  <string id="roguelike_perk_run_carry">
+    <text>Mula de carga</text>
+  </string>
+  <string id="roguelike_perk_run_carry_desc">
+    <text>+10 kg de capacidad de carga por nivel (run)</text>
+  </string>
+  <string id="roguelike_perk_run_wound">
+    <text>Piel gruesa</text>
+  </string>
+  <string id="roguelike_perk_run_wound_desc">
+    <text>+8% inmunidad a heridas por nivel (run)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_stamina">
+    <text>Recuperacion rapida (Pistola)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_stamina_desc">
+    <text>+15% recuperacion de energia por nivel (arbol metagame de pistola)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_carry">
+    <text>Carga ligera (Pistola)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_carry_desc">
+    <text>+10 kg de capacidad de carga por nivel (arbol metagame de pistola)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_rad">
+    <text>Nacido en la Zona (Pistola)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_rad_desc">
+    <text>+8% inmunidad a radiaciones por nivel (arbol metagame de pistola)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_wound">
+    <text>Endurecido en batalla (Escopeta)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_wound_desc">
+    <text>+10% inmunidad a heridas por nivel (arbol metagame de escopeta)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_hp">
+    <text>Botiquin de campo (Escopeta)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_hp_desc">
+    <text>+15% recuperacion de vida por nivel (arbol metagame de escopeta)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_burn">
+    <text>A prueba de fuego (Escopeta)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_burn_desc">
+    <text>+10% inmunidad a quemaduras por nivel (arbol metagame de escopeta)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_psi">
+    <text>Escudo psi (Rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_psi_desc">
+    <text>+10% inmunidad telepatica por nivel (arbol metagame de rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_expl">
+    <text>Placa anti-blast (Rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_expl_desc">
+    <text>+10% inmunidad a explosiones por nivel (arbol metagame de rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_shock">
+    <text>Puesta a tierra (Rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_shock_desc">
+    <text>+10% inmunidad a descargas electricas por nivel (arbol metagame de rifle)</text>
+  </string>
 </string_table>

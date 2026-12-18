@@ -56,7 +56,7 @@ local dirty  = false
 local last_save_t = 0
 
 local function new_class_state()
-    return { xp = 0, runs = 0, best_level = 1 }
+    return { xp = 0, runs = 0, best_level = 1, perks = {} }
 end
 
 local roster = {}
@@ -104,13 +104,23 @@ local function load()
         if sec and roster[sec] then
             current = roster[sec]
         elseif current then
-            local k, v = line:match("^%s*(%w+)%s*=%s*([%-%d%.]+)%s*$")
-            if k and v then
-                local num = parse_value(v)
-                if k == "xp" and num then current.xp = num end
-                if k == "runs" and num then current.runs = math.floor(num) end
-                if k == "best_level" and num then
-                    current.best_level = math.floor(num)
+            local k, v = line:match("^%s*(%w+)%s*=%s*(.-)%s*$")
+            if k == "perks" and v and v ~= "" then
+                -- formato: id:nivel,id:nivel,...
+                current.perks = {}
+                for pair in string.gmatch(v, "([%w_]+:%d+)") do
+                    local id, lvl = pair:match("([%w_]+):(%d+)")
+                    if id and lvl then current.perks[id] = tonumber(lvl) end
+                end
+            else
+                local k2, v2 = line:match("^%s*(%w+)%s*=%s*([%-%d%.]+)%s*$")
+                if k2 and v2 then
+                    local num = parse_value(v2)
+                    if k2 == "xp" and num then current.xp = num end
+                    if k2 == "runs" and num then current.runs = math.floor(num) end
+                    if k2 == "best_level" and num then
+                        current.best_level = math.floor(num)
+                    end
                 end
             end
         end
@@ -137,6 +147,12 @@ local function do_save()
         f:write("xp = " .. tostring(cs.xp) .. "\n")
         f:write("runs = " .. tostring(cs.runs) .. "\n")
         f:write("best_level = " .. tostring(cs.best_level) .. "\n")
+        local parts = {}
+        for id, lvl in pairs(cs.perks) do
+            parts[#parts + 1] = id .. ":" .. tostring(lvl)
+        end
+        table.sort(parts)
+        f:write("perks = " .. table.concat(parts, ",") .. "\n")
     end
     f:close()
     dirty = false
@@ -176,6 +192,25 @@ function get_class(class)
     local cs = roster[class]
     if not cs then return nil end
     return { xp = cs.xp, runs = cs.runs, best_level = cs.best_level }
+end
+
+-- Perks de clase comprados (metagame): copia defensiva { [id] = nivel }
+function get_class_perk_levels(class)
+    load()
+    local cs = roster[class]
+    if not cs then return {} end
+    local copy = {}
+    for k, v in pairs(cs.perks) do copy[k] = v end
+    return copy
+end
+
+function add_class_perk_level(class, id)
+    load()
+    local cs = roster[class]
+    if not cs then return end
+    cs.perks[id] = (cs.perks[id] or 0) + 1
+    log("perk de clase %s/%s -> nivel %d", class, id, cs.perks[id])
+    do_save()
 end
 
 -- XP TOTAL del personaje: se suma TODO lo ganado en cualquier run

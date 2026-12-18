@@ -70,6 +70,7 @@ function save_state(m_data)
             points    = s.points or 0,
             class     = s.class,
             modifiers = s.modifiers or {},
+            run_perks = roguelike_perks.get_run_levels(),
             loadout_given = not loadout_pending,
         }
         log("estado guardado: seed=%d attempt=%d level=%d active=%s",
@@ -94,6 +95,7 @@ function load_state(m_data)
                 class     = saved.class,
                 modifiers = saved.modifiers or {},
             })
+            pcall(function() roguelike_perks.set_run_levels(saved.run_perks) end)
             -- Si el arma de clase no se entregó nunca (guardado muy temprano
             -- o antes de que existiera el sistema), entregarla ahora
             loadout_pending = not saved.loadout_given
@@ -147,6 +149,7 @@ function on_game_load()
     if run_fresh then
         run_fresh = false
         roguelike_core.new_run(nil)
+        pcall(function() roguelike_perks.set_run_levels({}) end)
         read_mode() -- DESPUÉS de new_run: fija mode y class sobre el estado nuevo
         pending_announce = "new"
         loadout_pending = roguelike_core.is_mode_active()

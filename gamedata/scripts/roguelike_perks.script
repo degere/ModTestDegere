@@ -1,0 +1,224 @@
+--[[
+    roguelike_perks.script
+    F4: perks y resistencias.
+
+    Dos arboles:
+      - RUN (comun): se compra con los puntos de nivel de la partida
+        (1 punto por nivel, ya existian en roguelike_progression).
+        Persiste en el guardado via roguelike_run (m_data).
+      - CLASE (metagame): arbol unico por clase (pistol/shotgun/rifle),
+        se compra con puntos de metagame: 1 punto por nivel de metagame
+        (XP total acumulada entre runs, roguelike_meta). Persiste en
+        appdata/roguelike_meta.ltx.
+
+    Efectos: Boost* de CActorCondition (db.actor:cast_Actor():conditions()).
+    Esos boosts NO se serializan en los guardados (ver ActorCondition::save
+    del engine), asi que se reaplicanTODOS en cada spawn del actor
+    (actor_on_first_update) y al comprar un perk se aplica solo el delta.
+    Sin stacking: un spawn = condiciones nuevas = aplicando una vez.
+
+    Cifras en configs/mods/roguelike_perks.ltx.
+]]
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function() roguelike_core.log("perks: " .. fmt, unpack(args)) end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Definicion de perks (defaults; el LTX puede sobrescribir value/max)
+-- ---------------------------------------------------------------------------
+
+local PERKS = {
+    -- arbol comun de run
+    { id = "run_rad",   kind = "run",  effect = "RadiationImmunity", value = 0.08, max_level = 5 },
+    { id = "run_psi",   kind = "run",  effect = "TelepaticImmunity", value = 0.08, max_level = 5 },
+    { id = "run_burn",  kind = "run",  effect = "BurnImmunity",      value = 0.08, max_level = 3 },
+    { id = "run_expl",  kind = "run",  effect = "ExplImmunity",      value = 0.08, max_level = 3 },
+    { id = "run_carry", kind = "run",  effect = "MaxWeight",         value = 10,   max_level = 5 },
+    { id = "run_wound", kind = "run",  effect = "WoundImmunity",     value = 0.08, max_level = 3 },
+    -- arbol de pistola (metagame)
+    { id = "cls_p_stamina", kind = "class", class = "pistol",  effect = "PowerRestore",     value = 0.15, max_level = 3 },
+    { id = "cls_p_carry",   kind = "class", class = "pistol",  effect = "MaxWeight",        value = 10,   max_level = 3 },
+    { id = "cls_p_rad",     kind = "class", class = "pistol",  effect = "RadiationImmunity", value = 0.08, max_level = 3 },
+    -- arbol de escopeta (metagame)
+    { id = "cls_s_wound", kind = "class", class = "shotgun", effect = "WoundImmunity", value = 0.10, max_level = 3 },
+    { id = "cls_s_hp",    kind = "class", class = "shotgun", effect = "HpRestore",     value = 0.15, max_level = 3 },
+    { id = "cls_s_burn",  kind = "class", class = "shotgun", effect = "BurnImmunity",  value = 0.10, max_level = 3 },
+    -- arbol de rifle (metagame)
+    { id = "cls_r_psi",   kind = "class", class = "rifle", effect = "TelepaticImmunity", value = 0.10, max_level = 3 },
+    { id = "cls_r_expl",  kind = "class", class = "rifle", effect = "ExplImmunity",      value = 0.10, max_level = 3 },
+    { id = "cls_r_shock", kind = "class", class = "rifle", effect = "ShockImmunity",     value = 0.10, max_level = 3 },
+}
+
+local BY_ID = {}
+for _, p in ipairs(PERKS) do BY_ID[p.id] = p end
+
+local function load_config()
+    pcall(function()
+        local ini = ini_file("mods\\roguelike_perks.ltx")
+        if not ini then return end
+        for _, p in ipairs(PERKS) do
+            local v = ini:r_float(p.id, "value")
+            if v ~= nil then p.value = v end
+            local m = ini:r_float(p.id, "max")
+            if m ~= nil then p.max_level = math.floor(m) end
+        end
+    end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Estado
+-- ---------------------------------------------------------------------------
+
+local run_levels = {}   -- { [id] = nivel } perks de run de la partida actual
+
+local function log_prefix() return "perks" end
+
+-- ---------------------------------------------------------------------------
+-- Consultas
+-- ---------------------------------------------------------------------------
+
+local function sum_levels(t)
+    local n = 0
+    for _, v in pairs(t) do n = n + v end
+    return n
+end
+
+function get_run_levels()
+    local copy = {}
+    for k, v in pairs(run_levels) do copy[k] = v end
+    return copy
+end
+
+function set_run_levels(t)
+    run_levels = {}
+    if type(t) == "table" then
+        for k, v in pairs(t) do
+            if BY_ID[k] and type(v) == "number" then run_levels[k] = v end
+        end
+    end
+end
+
+-- Puntos de run disponibles = puntos ganados por nivel - gastados
+function run_points_available()
+    local st = roguelike_core.get_raw_state()
+    return math.max(0, (st.points or 0) - sum_levels(run_levels))
+end
+
+-- Puntos de clase disponibles = (nivel de metagame - 1) - gastados
+function class_points_available(class)
+    if not class then return 0 end
+    local lvl = roguelike_meta.meta_progress(class)
+    local spent = sum_levels(roguelike_meta.get_class_perk_levels(class))
+    return math.max(0, (lvl - 1) - spent)
+end
+
+function get_perk_level(kind, class, id)
+    if kind == "run" then
+        return run_levels[id] or 0
+    end
+    local t = roguelike_meta.get_class_perk_levels(class)
+    return t[id] or 0
+end
+
+-- Entradas para la UI: { kind, id, class, label_id, level, max_level }
+function get_entries(class)
+    local entries = {}
+    if roguelike_core.is_mode_active() then
+        for _, p in ipairs(PERKS) do
+            if p.kind == "run" then
+                entries[#entries + 1] = {
+                    kind = "run", id = p.id,
+                    name_id = "roguelike_perk_" .. p.id,
+                    level = run_levels[p.id] or 0, max_level = p.max_level,
+                }
+            end
+        end
+    end
+    if class then
+        for _, p in ipairs(PERKS) do
+            if p.kind == "class" and p.class == class then
+                local t = roguelike_meta.get_class_perk_levels(class)
+                entries[#entries + 1] = {
+                    kind = "class", id = p.id, class = class,
+                    name_id = "roguelike_perk_" .. p.id,
+                    level = t[p.id] or 0, max_level = p.max_level,
+                }
+            end
+        end
+    end
+    return entries
+end
+
+-- ---------------------------------------------------------------------------
+-- Efectos
+-- ---------------------------------------------------------------------------
+
+local function apply_effect(p, level)
+    if level <= 0 then return end
+    pcall(function()
+        local cond = db.actor:cast_Actor():conditions()
+        local fn = cond["Boost" .. p.effect]
+        if fn then
+            fn(cond, p.value * level)
+            log("efecto %s x%d aplicado (%s)", p.effect, level, p.id)
+        else
+            log("efecto desconocido: Boost%s", p.effect)
+        end
+    end)
+end
+
+-- Reaplicar TODO al spawnear el actor (condiciones nuevas = sin stacking)
+function apply_all()
+    if not db.actor then return end
+    local st = roguelike_core.get_raw_state()
+    if not roguelike_core.is_mode_active() then return end
+    for _, p in ipairs(PERKS) do
+        if p.kind == "run" then
+            apply_effect(p, run_levels[p.id] or 0)
+        elseif p.class == st.class then
+            local t = roguelike_meta.get_class_perk_levels(st.class)
+            apply_effect(p, t[p.id] or 0)
+        end
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Compra
+-- ---------------------------------------------------------------------------
+
+-- Devuelve un string id de mensaje para la UI:
+--   roguelike_perk_bought | roguelike_perk_no_points | roguelike_perk_max
+function buy(kind, class, id)
+    local p = BY_ID[id]
+    if not p or p.kind ~= kind then return "roguelike_perk_max" end
+
+    local level, available
+    if kind == "run" then
+        if not roguelike_core.is_mode_active() then return "roguelike_perk_no_points" end
+        level = run_levels[id] or 0
+        available = run_points_available()
+    else
+        if not class then return "roguelike_perk_no_points" end
+        local t = roguelike_meta.get_class_perk_levels(class)
+        level = t[id] or 0
+        available = class_points_available(class)
+    end
+
+    if level >= p.max_level then return "roguelike_perk_max" end
+    if available < 1 then return "roguelike_perk_no_points" end
+
+    if kind == "run" then
+        run_levels[id] = level + 1
+        apply_effect(p, 1) -- delta: solo el nivel nuevo
+    else
+        roguelike_meta.add_class_perk_level(class, id)
+        apply_effect(p, 1)
+    end
+    log("comprado %s (nivel %d)", id, level + 1)
+    return "roguelike_perk_bought"
+end
+
+load_config()
+log("cargado (%d perks)", #PERKS)

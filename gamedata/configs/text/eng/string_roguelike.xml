@@ -94,4 +94,112 @@
   <string id="roguelike_pda_panel_fmt">
     <text>Roguelike: $CLASE$ - Level $NIVEL$ ($XP$/$NECESARIA$ XP) - Meta $META$ - Attempt $INTENTO$</text>
   </string>
+  <string id="pda_btn_perks">
+    <text>Perks</text>
+  </string>
+  <string id="roguelike_perks_info">
+    <text>Run points: $RUN$ | Class points ($CLASE$): $CLS$</text>
+  </string>
+  <string id="roguelike_perks_hint">
+    <text>Click a perk to see it; click again on the same one to buy.</text>
+  </string>
+  <string id="roguelike_perk_bought">
+    <text>Perk bought: $NAME$</text>
+  </string>
+  <string id="roguelike_perk_no_points">
+    <text>No points available.</text>
+  </string>
+  <string id="roguelike_perk_max">
+    <text>Maximum level reached.</text>
+  </string>
+  <string id="roguelike_perk_run_rad">
+    <text>Radiation Resistance</text>
+  </string>
+  <string id="roguelike_perk_run_rad_desc">
+    <text>+8% radiation immunity per level (run)</text>
+  </string>
+  <string id="roguelike_perk_run_psi">
+    <text>Psionic Resistance</text>
+  </string>
+  <string id="roguelike_perk_run_psi_desc">
+    <text>+8% telepathic immunity per level (run)</text>
+  </string>
+  <string id="roguelike_perk_run_burn">
+    <text>Burn Resistance</text>
+  </string>
+  <string id="roguelike_perk_run_burn_desc">
+    <text>+8% burn immunity per level (run)</text>
+  </string>
+  <string id="roguelike_perk_run_expl">
+    <text>Explosion Resistance</text>
+  </string>
+  <string id="roguelike_perk_run_expl_desc">
+    <text>+8% explosion immunity per level (run)</text>
+  </string>
+  <string id="roguelike_perk_run_carry">
+    <text>Pack Mule</text>
+  </string>
+  <string id="roguelike_perk_run_carry_desc">
+    <text>+10 kg carry capacity per level (run)</text>
+  </string>
+  <string id="roguelike_perk_run_wound">
+    <text>Thick Hide</text>
+  </string>
+  <string id="roguelike_perk_run_wound_desc">
+    <text>+8% wound immunity per level (run)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_stamina">
+    <text>Quick Recovery (Pistol)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_stamina_desc">
+    <text>+15% stamina restore per level (pistol meta tree)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_carry">
+    <text>Light Load (Pistol)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_carry_desc">
+    <text>+10 kg carry capacity per level (pistol meta tree)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_rad">
+    <text>Zone Born (Pistol)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_rad_desc">
+    <text>+8% radiation immunity per level (pistol meta tree)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_wound">
+    <text>Battle Hardened (Shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_wound_desc">
+    <text>+10% wound immunity per level (shotgun meta tree)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_hp">
+    <text>Field Medic (Shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_hp_desc">
+    <text>+15% health restore per level (shotgun meta tree)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_burn">
+    <text>Fireproof (Shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_burn_desc">
+    <text>+10% burn immunity per level (shotgun meta tree)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_psi">
+    <text>Psi Shield (Rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_psi_desc">
+    <text>+10% telepathic immunity per level (rifle meta tree)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_expl">
+    <text>Blast Plating (Rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_expl_desc">
+    <text>+10% explosion immunity per level (rifle meta tree)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_shock">
+    <text>Grounding (Rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_shock_desc">
+    <text>+10% electric shock immunity per level (rifle meta tree)</text>
+  </string>
 </string_table>
