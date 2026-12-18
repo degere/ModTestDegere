@@ -49,12 +49,15 @@ Cuatro pilares:
 - La run empieza en los **Pantanos**, cerca de la base de Clear Sky.
 - El combate es **continuo por el mapa**: más enemigos apareciendo por la
   Zona, con la mezcla de facciones escalando según el nivel del jugador.
-- El objetivo a largo plazo es **avanzar territorio hasta Chernóbil**, donde
-  espera el final del modo:
+- **Mapa abierto con minijefes**: todo el mapa está disponible, pero los
+  accesos a cada zona nueva están custodiados por un **minijefe** (un enemigo
+  más fuerte de lo común). Derribarlo desbloquea la exploración de esa zona.
+  Así el jugador decide su ruta, pero el progreso se gana combatiendo.
+- El objetivo final es **Chernóbil**, donde espera el final del modo:
   - una **horda grande de enemigos del monolito**;
-  - un **"super enemigo" (jefe final)**: un personaje con mucha más vida y
-    resistencia que un enemigo normal (usa un NPC vanilla potenciado, sin
-    modelos nuevos).
+  - un **jefe final**: un NPC vanilla potenciado al extremo (más vida y
+    resistencia; p. ej. ~20 headshots para caer — cifra editable en LTX de
+    balance). Usa modelos vanilla, sin assets nuevos.
 
 ### 3.2 Facciones y curva de aparición
 
@@ -151,29 +154,50 @@ tiene una especialización distinta, por ejemplo:
 
 ---
 
-## 6. Modificaciones de armas ampliadas
+## 6. Sistema de chips de arma
 
-- Las armas del juego base admiten **más partes de mejora que en vanilla**,
-  en categorías nuevas además de las existentes:
+*(Decisión: sustituye a los árboles de mejora vanilla dentro del modo.)*
 
-| Categoría de parte | Efecto típico                            |
-|--------------------|------------------------------------------|
-| Cadencia           | + cadencia de disparo                    |
-| Precisión          | − dispersión, menos retroceso            |
-| Daño               | + daño por disparo                       |
-| Fiabilidad         | − desgaste por uso, menos atascos        |
-| Carga/ergonomía    | − peso, + velocidad de puntería          |
+Las armas del juego base mejoran **chips** en lugar de los árboles de mejora
+de Anomaly. Sin assets nuevos: los chips reutilizan iconos y texturas base.
 
-- **Sin assets nuevos**: las partes reutilizan iconos y texturas base del
-  juego (misma estética que las mejoras vanilla de Anomaly).
-- La parte equipada se indica en el arma: el nombre muestra el modificador
-  (ej. "AKM [Precisión+2]") y la descripción detalla el efecto.
-- Las partes son **objetos del inventario** (se pueden encontrar como loot,
-  §4, e intercambiar); se instalan sobre el arma desde el inventario.
-- Implementación: secciones LTX nuevas derivadas de armas base + lógica de
-  aplicación de stats; se valida el tope real de modificación por arma contra
-  el sistema vanilla de Anomaly (upgrades de árboles) para decidir si el sistema
-  ampliado convive con los árboles vanilla o los sustituye en este modo.
+- **Cada arma admite un máximo de 10 chips.**
+- Los chips son **objetos del inventario** (looteables, §4, comprables, §6.bis,
+  e intercambiables); se instalan sobre el arma desde el inventario.
+- Categorías de chip:
+
+| Chip        | Efecto típico                            |
+|-------------|------------------------------------------|
+| Cadencia    | + cadencia de disparo                    |
+| Precisión   | − dispersión, menos retroceso            |
+| Daño        | + daño por disparo                       |
+| Fiabilidad  | − desgaste por uso, menos atascos        |
+| Ergonomía   | − peso, + velocidad de puntería          |
+
+- Los chips admiten rangos/calidad (ej. Chip de Daño I / II / III); combinar
+  los 10 huecos es la "build" del arma.
+- El arma equipada lo indica en su nombre (ej. "AKM [Daño+2] [Precisión+1]")
+  y la descripción detalla los efectos.
+- Dentro del modo roguelike los árboles de mejora vanilla quedan **fuera de
+  juego** (un solo sistema, fácil de balancear).
+
+## 6.bis Comercio: puntos de compra y venta
+
+- **Puntos de comercio en lugares comunes de stalkers** (campamentos,
+  refugios, asentamientos vanilla del mapa).
+- **Compra**: equipamiento bueno pero **muy caro** (chips de calidad, armas
+  especiales, artefactos) — el oro de la run tiene destino.
+- **Venta**: se vende todo lo que no se quiera (loot sobrante, armas cogidas
+  a los enemigos).
+- Los precios escalan con la economía del modo (tablas LTX de balance
+  editables); vendedores vanilla reutilizados como puntos de comercio.
+
+## 6.ter Capacidad de carga
+
+- La **capacidad de carga base del actor aumenta** respecto a Anomaly
+  (editable en LTX de balance) para acompañar el loot constante y el comercio.
+- *(Propuesta)* Además, un punto de mejora opcional de la rama de stats puede
+  dar carga extra por punto, con máximo definido.
 
 ---
 
@@ -249,9 +273,10 @@ antiguos y actualizaciones del mod.
 | `roguelike_meta.script`       | Roster de personajes, XP metagame, árboles        | planeado |
 | `roguelike_loot.script`       | Tablas de loot y drops al morir enemigos          | planeado |
 | `roguelike_spawner.script`    | Población continua y escalado de facciones        | planeado |
-| `roguelike_weapons.script`    | Partes de mejora ampliadas y aplicación de stats  | planeado |
+| `roguelike_weapons.script`    | Sistema de chips (máx. 10 por arma) y stats       | planeado |
 | `roguelike_perks.script`      | Perks de run y perks únicos metagame              | planeado |
-| `roguelike_boss.script`       | Horda final de Chernóbil y jefe                   | planeado |
+| `roguelike_trade.script`      | Puntos de compra/venta y precios                  | planeado |
+| `roguelike_boss.script`       | Minijefes de zona, horda final y jefe de Chernóbil| planeado |
 | `roguelike_ui.script`         | Panel de personaje / nivel (y MCM si procede)     | planeado |
 
 Configs nuevos: `configs/roguelike/loot.ltx`, `progression.ltx`,
@@ -266,20 +291,28 @@ Configs nuevos: `configs/roguelike/loot.ltx`, `progression.ltx`,
    metagame y desbloquea perks únicos permanentes (§5.3, §7).
 2. **Perks**: sistema mixto — puntos de run para stats/resistencias + árbol
    metagame por personaje alimentado por XP total acumulada (§5.3).
-3. **Combate**: población continua por el mapa; la campaña avanza hacia
-   Chernóbil con horda de monolito y jefe final (§3.1).
+3. **Combate**: población continua por el mapa; campaña hacia Chernóbil con
+   horda de monolito y jefe final (§3.1).
+4. **Roster v1**: 3 personajes (pistola / escopeta / rifle); ampliable en
+   versiones futuras.
+5. **Mapa**: abierto, con minijefes custodiando el acceso a cada zona nueva
+   (derrota minijefe → desbloquea exploración) (§3.1).
+6. **Jefe final**: NPC vanilla potenciado al extremo (~20 headshots; editable
+   en LTX) (§3.1).
+7. **Armas**: sistema de chips (máx. 10 por arma) que **sustituye** a los
+   árboles vanilla dentro del modo (§6).
+8. **Comercio**: puntos de compra/venta en lugares comunes de stalkers;
+   equipamiento bueno muy caro, se vende el sobrante (§6.bis).
+9. **Carga**: capacidad de carga base aumentada (§6.ter).
 
-## 10.bis Decisiones abiertas (para resolver con el jugador)
+## 10.bis Decisiones abiertas (afinables durante el desarrollo)
 
-1. **Roster inicial**: ¿3 personajes (pistola / escopeta / rifle) para v1, o
-   quieres más clases desde el principio?
-2. **Acceso a Chernóbil**: ¿el mapa completo está disponible desde el inicio
-   (con enemigos acordes a tu nivel en cada zona), o hay que "ganarse" el
-   avance (ej. level gates o distancias crecientes)?
-3. **Jefe final**: ¿un NPC vanilla único potenciado (ej. un monolito experto
-   con ropa de élite) o una figura con nombre propio y mecánica especial?
-4. **Mejoras de arma**: ¿conviven con los árboles de mejora vanilla de
-   Anomaly o los sustituyen dentro del modo?
+1. **Cifras del jefe y minijefes**: vida/resistencia exactas — editables en
+   LTX de balance, se ajustan con playtesting.
+2. **Detalle de chips**: rangos de calidad (I/II/III), stacking por categoría,
+   precio de cada uno — se define en las tablas LTX de F5.
+3. **Ubicaciones exactas de los puntos de comercio** y si el inventario rota.
+4. **Minijefes**: ¿cuántos por zona y si reaparecen en nuevas runs.
 
 ---
 
@@ -288,12 +321,13 @@ Configs nuevos: `configs/roguelike/loot.ltx`, `progression.ltx`,
 - **F0 — Esqueleto** *(completado)*: PRNG con semilla, callbacks verificados
   contra la API de Anomaly 1.5.3, persistencia m_data, instalador.
 - **F1 — Modo y progresión**: casilla "Modo Roguelike" en nueva partida, XP y
-  niveles 1–50, puntos, panel básico de personaje.
+  niveles 1–50, puntos, capacidad de carga base aumentada, panel básico.
 - **F2 — Metagame**: roster de personajes, XP total, árbol de perks únicos,
   persistencia entre runs.
 - **F3 — Loot**: tablas de loot y drops por muerte de enemigo.
 - **F4 — Perks y resistencias**: efectos reales sobre el combate (capa 1).
-- **F5 — Armas**: partes de mejora ampliadas.
+- **F5 — Armas**: sistema de chips (máx. 10 por arma).
 - **F6 — Spawner**: población continua y escalado de facciones.
-- **F7 — Endgame**: campaña a Chernóbil, horda de monolito y jefe.
-- **F8 — Pulido**: balance, UI final, empaquetado como addon instalable.
+- **F7 — Mundo**: minijefes que desbloquean zonas y puntos de comercio.
+- **F8 — Endgame**: campaña a Chernóbil, horda de monolito y jefe final.
+- **F9 — Pulido**: balance, UI final, empaquetado como addon instalable.
