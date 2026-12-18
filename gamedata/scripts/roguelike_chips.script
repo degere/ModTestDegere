@@ -34,8 +34,8 @@ local MAX_CHIPS = 10
 -- Balance (ajustable)
 local DMG_PER_TIER   = 0.03   -- hit_power aditivo por tier
 local ROF_PER_TIER   = 0.04   -- fraccion de rpm extra por tier
-local ACC_PER_TIER   = 0.3    -- grados de dispersion menos por tier
-local CTRL_PER_TIER  = 0.015  -- recoil menos por tier
+local ACC_PER_TIER   = 0.04   -- fraccion de dispersion base menos por tier
+local CTRL_PER_TIER  = 0.015  -- recoil menos por tier (aditivo)
 local FIA_PER_TIER   = 0.08   -- fraccion de misfire menos por tier
 local DUR_REGEN      = 0.001  -- condicion por segundo por tier dur
 local HEAL_REGEN     = 0.003  -- condicion por segundo por tier wpnheal
@@ -121,9 +121,20 @@ local function apply_rof(obj, total_tiers)
     pcall(function() obj:set_weapon_rpm(base.rpm * (1 + ROF_PER_TIER * total_tiers)) end)
 end
 
--- Chip de precision: dispersion base menos (grados negativos)
-local function apply_acc(obj, tier)
-    pcall(function() obj:add_weapon_dispersion(-ACC_PER_TIER * tier) end)
+-- Chip de precision: dispersion relativa a la base guardada
+-- (Anomaly expose setter ABSOLUTO, no aditivo)
+local function apply_acc(obj, total_tiers)
+    local id = obj:id()
+    local base = chip_bases[id]
+    if not base then
+        local disp = 0.01
+        pcall(function() disp = obj:get_weapon_dispersion() end)
+        base = base or {}
+        base.disp = disp
+        chip_bases[id] = base
+    end
+    local val = base.disp * math.max(0.3, 1 - ACC_PER_TIER * total_tiers)
+    pcall(function() obj:set_weapon_dispersion(val) end)
 end
 
 -- Chip de control: recoil menos
@@ -137,18 +148,23 @@ local function apply_mag(obj, tier)
 end
 
 -- Chip de fiabilidad: misfire relativo a la base guardada
+-- (Anomaly: modelo start/end probability)
 local function apply_fia(obj, total_tiers)
     local id = obj:id()
     local base = chip_bases[id]
     if not base then
-        local mis = 0.1
-        pcall(function() mis = obj:get_weapon_misfire() end)
+        local ms, me = 0.02, 0.2
+        pcall(function()
+            ms = obj:get_weapon_misfire_start()
+            me = obj:get_weapon_misfire_end()
+        end)
         base = base or {}
-        base.misfire = mis
+        base.mis_start = ms
+        base.mis_end = me
         chip_bases[id] = base
     end
     local factor = math.max(0.2, 1 - FIA_PER_TIER * total_tiers)
-    pcall(function() obj:set_weapon_misfire(base.misfire * factor) end)
+    pcall(function() obj:set_weapon_misfire(base.mis_start * factor, base.mis_end * factor) end)
 end
 
 -- Reaplicar TODOS los chips guardados de un item (al cargar partida)
@@ -156,15 +172,16 @@ local function reapply_item_chips(obj)
     local list = installed_chips[obj:id()]
     if not list or #list == 0 then return end
     local rof_total = sum_tiers(list, "rof")
+    local acc_total = sum_tiers(list, "acc")
     local fia_total = sum_tiers(list, "fia")
-    local rof_done, fia_done = false, false
+    local rof_done, acc_done, fia_done = false, false, false
     for _, sec in ipairs(list) do
         local typ, tier = parse_chip(sec)
         if typ == "dmg" then apply_dmg(obj, tier)
-        elseif typ == "acc" then apply_acc(obj, tier)
         elseif typ == "ctrl" then apply_ctrl(obj, tier)
         elseif typ == "mag" then apply_mag(obj, tier)
         elseif typ == "rof" and not rof_done then apply_rof(obj, rof_total); rof_done = true
+        elseif typ == "acc" and not acc_done then apply_acc(obj, acc_total); acc_done = true
         elseif typ == "fia" and not fia_done then apply_fia(obj, fia_total); fia_done = true
         end
     end
@@ -213,7 +230,7 @@ function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
 
     if typ == "dmg" then apply_dmg(obj_2, tier)
     elseif typ == "rof" then apply_rof(obj_2, sum_tiers(list, "rof"))
-    elseif typ == "acc" then apply_acc(obj_2, tier)
+    elseif typ == "acc" then apply_acc(obj_2, sum_tiers(list, "acc"))
     elseif typ == "ctrl" then apply_ctrl(obj_2, tier)
     elseif typ == "mag" then apply_mag(obj_2, tier)
     elseif typ == "fia" then apply_fia(obj_2, sum_tiers(list, "fia"))
