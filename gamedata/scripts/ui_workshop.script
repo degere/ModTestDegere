@@ -2100,7 +2100,18 @@ function UIWorkshopCraft:Craft()
 	-- Effect
 	actor_effects.play_item_fx("craft_dummy")
 	
-	self:Close()
+	-- Roguelike F5: no cerrar el taller tras craftear; refrescar
+	-- los componentes para pouvoir craftear varios items seguidos.
+	local cell_idx = nil
+	for ci, c in pairs(self.CC["list"].cell) do
+		if c.flags and c.flags.info == self.last_index then
+			cell_idx = ci
+			break
+		end
+	end
+	if cell_idx then
+		self:On_CC_Mouse1("list", cell_idx)
+	end
 end
 
 function UIWorkshopCraft:OnKeyboard(dik, keyboard_action)

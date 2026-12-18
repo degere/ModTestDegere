@@ -400,4 +400,34 @@
   <string id="roguelike_open_workshop">
     <text>Taller / Crafteo</text>
   </string>
+  <string id="roguelike_chip_rep">
+    <text>Chip de Arreglo T1</text>
+  </string>
+  <string id="roguelike_chip_rep_description">
+    <text>Chip de arma: repara por completo el arma al instalarlo y regenera su condicion lentamente. Arrástralo sobre un arma. (Máx. 10 chips por arma) (Tier 1)</text>
+  </string>
+  <string id="roguelike_chip_rep_t2">
+    <text>Chip de Arreglo T2</text>
+  </string>
+  <string id="roguelike_chip_rep_t2_description">
+    <text>Chip de arma: repara por completo el arma al instalarlo y regenera su condicion lentamente. Arrástralo sobre un arma. (Máx. 10 chips por arma) (Tier 2)</text>
+  </string>
+  <string id="roguelike_chip_rep_t3">
+    <text>Chip de Arreglo T3</text>
+  </string>
+  <string id="roguelike_chip_rep_t3_description">
+    <text>Chip de arma: repara por completo el arma al instalarlo y regenera su condicion lentamente. Arrástralo sobre un arma. (Máx. 10 chips por arma) (Tier 3)</text>
+  </string>
+  <string id="roguelike_chip_rep_t4">
+    <text>Chip de Arreglo T4</text>
+  </string>
+  <string id="roguelike_chip_rep_t4_description">
+    <text>Chip de arma: repara por completo el arma al instalarlo y regenera su condicion lentamente. Arrástralo sobre un arma. (Máx. 10 chips por arma) (Tier 4)</text>
+  </string>
+  <string id="roguelike_chip_rep_t5">
+    <text>Chip de Arreglo T5</text>
+  </string>
+  <string id="roguelike_chip_rep_t5_description">
+    <text>Chip de arma: repara por completo el arma al instalarlo y regenera su condicion lentamente. Arrástralo sobre un arma. (Máx. 10 chips por arma) (Tier 5)</text>
+  </string>
 </string_table>

@@ -20,7 +20,7 @@ end
 
 local TYPES = {
     dmg = true, rof = true, acc = true, ctrl = true,
-    mag = true, fia = true, dur = true,
+    mag = true, fia = true, dur = true, rep = true,
 }
 
 local MAX_CHIPS = 10
@@ -65,6 +65,7 @@ function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
     if not typ then return end -- no es un chip: seguir con otros handlers
 
     local is_dur = (typ == "dur")
+    local is_rep = (typ == "rep")
     local target_ok = false
     pcall(function()
         target_ok = (IsWeapon and IsWeapon(obj_2)) or
@@ -88,6 +89,10 @@ function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
     local ok = false
     pcall(function() ok = obj_2:add_upgrade(up_id) end)
     if ok then
+        -- Chip de arreglo: reparacion instantanea al instalar
+        if is_rep then
+            pcall(function() obj_2:set_condition(1) end)
+        end
         pcall(function() alife_release(obj_1) end)
         msg("roguelike_chip_installed")
         log("instalado %s en %s", up_id, obj_2:section())
@@ -140,6 +145,18 @@ end
 
 local last_dur_tick = 0
 
+-- Suma de tiers de chips de un tipo instalado en un item
+local function count_tiers(obj, kind)
+    local n = 0
+    pcall(function()
+        obj:iterate_installed_upgrades(function(up_id)
+            local t = up_id and up_id:match("^roguelike_up_" .. kind .. "_t(%d)$")
+            if t then n = n + tonumber(t) end
+        end)
+    end)
+    return n
+end
+
 function on_frame_update()
     if not db.actor or not roguelike_core.is_mode_active() then return end
     local now = time_global()
@@ -157,18 +174,12 @@ function on_frame_update()
             end)
             if not (is_wpn or is_out) then return false end
 
-            -- sumar tiers de chips dur instalados en este item
-            local tiers = 0
-            pcall(function()
-                obj:iterate_installed_upgrades(function(up_id)
-                    local t = up_id and up_id:match("^roguelike_up_dur_t(%d)$")
-                    if t then tiers = tiers + tonumber(t) end
-                end)
-            end)
-            if tiers > 0 then
+            local rate = 0.001 * count_tiers(obj, "dur")
+                       + 0.003 * count_tiers(obj, "rep")
+            if rate > 0 then
                 local cond = obj:condition()
                 if cond and cond < 1 then
-                    obj:set_condition(math.min(1, cond + 0.001 * tiers))
+                    obj:set_condition(math.min(1, cond + rate))
                 end
             end
             return false
