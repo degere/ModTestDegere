@@ -68,12 +68,17 @@ end
 -- Filtro de items en el suelo
 -- ---------------------------------------------------------------------------
 
--- Un game_object cuenta como item en el suelo si:
---   * su seccion existe en system.ltx Y tiene "inv_name" (equipamiento),
---   * no tiene padre (o padre 65535 = suelto en el mundo).
--- Los NPC/mutantes/cuerpos no tienen inv_name en su seccion -> excluidos.
+-- Un game_object cuenta como marcable si:
+--   * es un cadaver (stalker o mutante muerto), o
+--   * su seccion existe en system.ltx Y tiene "inv_name" (equipamiento)
+--     y no tiene padre (o padre 65535 = suelto en el mundo).
+-- Los NPC/mutantes VIVOS quedan excluidos.
 local function is_ground_item(obj)
     local ok, res = pcall(function()
+        -- cadaveres de stalkers y mutantes
+        if (IsStalker and IsStalker(obj)) or (IsMonster and IsMonster(obj)) then
+            return not obj:alive()
+        end
         local p = obj:parent()
         if p and p:id() ~= 65535 then return false end
         local sec = obj:section()
