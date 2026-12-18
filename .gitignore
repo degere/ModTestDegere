@@ -40,3 +40,6 @@ Desktop.ini
 # --- Herramientas de build (binarios descargados) ---
 tools/nuget/
 tools/vs/
+
+# --- Engine de Anomaly (clone local; parche reaplicable con tools/apply_anomaly_engine_patch.py) ---
+extern/xray-anomaly/
