@@ -6,7 +6,12 @@
 ;;-- Auto-incluido por items/base.ltx (patron items_*.ltx de Anomaly).
 ;;--=========================================================
 
-[roguelike_chip_base]:tch_junk
+[roguelike_chip_base]:identity_immunities
+;;-- OJO: NO heredar de tch_junk - este fichero se incluye ALFABETICAMENTE
+;;-- ANTES que items_trash.ltx (r < t), donde vive esa seccion.
+GroupControlSection                                                     = spawn_group
+class                                                     = II_ATTCH
+kind                                                     = i_misc
 visual                                               = dynamics\devices\dev_detector_1\dev_detector_1.ogf
 cform                                                = skeleton
 radius                                               = 1
