@@ -188,11 +188,17 @@ local function apply_effect(p, level)
     end
 end
 
--- Reaplicar TODO al spawnear el actor (condiciones nuevas = sin stacking)
+-- Reaplicar TODO al spawnear el actor (condiciones nuevas = sin stacking).
+-- Guard: si el callback se dispara DOS veces para el MISMO actor (mismo
+-- id), no reaplicar: los boosts se sumarían y duplicarían el efecto.
+local applied_actor = nil
+
 function apply_all()
     if not db.actor then return end
-    local st = roguelike_core.get_raw_state()
+    if applied_actor == db.actor:id() then return end
     if not roguelike_core.is_mode_active() then return end
+    applied_actor = db.actor:id()
+    local st = roguelike_core.get_raw_state()
     for _, p in ipairs(PERKS) do
         if p.kind == "run" then
             apply_effect(p, run_levels[p.id] or 0)
@@ -201,6 +207,10 @@ function apply_all()
             apply_effect(p, t[p.id] or 0)
         end
     end
+end
+
+function on_actor_destroy()
+    applied_actor = nil
 end
 
 -- ---------------------------------------------------------------------------

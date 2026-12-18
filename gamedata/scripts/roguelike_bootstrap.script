@@ -57,6 +57,7 @@ end
 
 local function actor_on_net_destroy(binder)
     pcall(function() roguelike_highlight.hud_remove() end)
+    pcall(function() roguelike_perks.on_actor_destroy() end)
     pcall(function() roguelike_run.actor_on_net_destroy(binder) end)
 end
 

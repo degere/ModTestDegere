@@ -45,6 +45,7 @@ end
 -- Conservada para pruebas manuales e integración futura
 function on_new_game()
     roguelike_core.new_run(nil)
+    pcall(function() roguelike_perks.set_run_levels({}) end)
     read_mode()
     pending_announce = "new"
     pcall(function()
