@@ -22,4 +22,25 @@
   <string id="roguelike_ui_level">
     <text>Level</text>
   </string>
+  <string id="st_cap_check_roguelike_class_pistol">
+    <text>Pistol</text>
+  </string>
+  <string id="st_cap_check_roguelike_class_shotgun">
+    <text>Shotgun</text>
+  </string>
+  <string id="st_cap_check_roguelike_class_rifle">
+    <text>Rifle</text>
+  </string>
+  <string id="roguelike_class_pistol">
+    <text>Pistol</text>
+  </string>
+  <string id="roguelike_class_shotgun">
+    <text>Shotgun</text>
+  </string>
+  <string id="roguelike_class_rifle">
+    <text>Rifle</text>
+  </string>
+  <string id="roguelike_pda_panel_fmt">
+    <text>Roguelike: $CLASE$ - Level $NIVEL$ ($XP$/$NECESARIA$ XP) - Meta $META$ - Attempt $INTENTO$</text>
+  </string>
 </string_table>

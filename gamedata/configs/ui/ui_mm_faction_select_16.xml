@@ -185,6 +185,26 @@
 				<texture>ui_inGame2_checkbox</texture>
 			</check_roguelike>
 
+			<!-- Roguelike mod: clase del personaje del roster (excluyentes) -->
+			<check_roguelike_class_pistol x="200" y="149" width="28" height="23" stretch="1">
+				<texture>ui_inGame2_checkbox</texture>
+			</check_roguelike_class_pistol>
+			<cap_check_roguelike_class_pistol x="232" y="150" width="60" height="20" stretch="1">
+				<text r="170" g="170" b="170" font="letterica16" align="l" vert_align="c">st_cap_check_roguelike_class_pistol</text>
+			</cap_check_roguelike_class_pistol>
+			<check_roguelike_class_shotgun x="330" y="149" width="28" height="23" stretch="1">
+				<texture>ui_inGame2_checkbox</texture>
+			</check_roguelike_class_shotgun>
+			<cap_check_roguelike_class_shotgun x="362" y="150" width="60" height="20" stretch="1">
+				<text r="170" g="170" b="170" font="letterica16" align="l" vert_align="c">st_cap_check_roguelike_class_shotgun</text>
+			</cap_check_roguelike_class_shotgun>
+			<check_roguelike_class_rifle x="460" y="149" width="28" height="23" stretch="1">
+				<texture>ui_inGame2_checkbox</texture>
+			</check_roguelike_class_rifle>
+			<cap_check_roguelike_class_rifle x="492" y="150" width="60" height="20" stretch="1">
+				<text r="170" g="170" b="170" font="letterica16" align="l" vert_align="c">st_cap_check_roguelike_class_rifle</text>
+			</cap_check_roguelike_class_rifle>
+
 			
 		
 			<cap_check_warfare x="296" y="30" width="32" height="20" stretch="1">

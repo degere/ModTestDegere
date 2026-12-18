@@ -44,7 +44,11 @@ end
 -- Conservada para pruebas manuales e integración futura
 function on_new_game()
     roguelike_core.new_run(nil)
+    read_mode()
     pending_announce = "new"
+    pcall(function()
+        roguelike_meta.register_run_start(roguelike_core.get_raw_state().class)
+    end)
 end
 
 -- ---------------------------------------------------------------------------
@@ -63,6 +67,7 @@ function save_state(m_data)
             level     = s.level or 1,
             xp        = s.xp or 0,
             points    = s.points or 0,
+            class     = s.class,
             modifiers = s.modifiers or {},
         }
         log("estado guardado: seed=%d attempt=%d level=%d active=%s",
@@ -84,6 +89,7 @@ function load_state(m_data)
                 level     = saved.level or 1,
                 xp        = saved.xp or 0,
                 points    = saved.points or 0,
+                class     = saved.class,
                 modifiers = saved.modifiers or {},
             })
             run_fresh = false
@@ -103,16 +109,28 @@ function load_state(m_data)
     end)
 end
 
--- Lee la casilla "Modo Roguelike" escrita por la UI de nueva partida
+-- Lee las casillas "Modo Roguelike" y "clase" escritas por la UI de nueva partida
 function read_mode()
     local active = false
+    local class  = nil
     pcall(function()
         local cfg = axr_main and axr_main.config
         active = cfg and cfg:r_value("character_creation",
             "new_game_roguelike_mode", 1) == true
+        -- r_value tipo 3 = string (vanilla: new_game_faction usa tipo 3)
+        local c = cfg and cfg:r_value("character_creation",
+            "new_game_roguelike_class", 3)
+        if c == "pistol" or c == "shotgun" or c == "rifle" then
+            class = c
+        end
     end)
-    roguelike_core.get_raw_state().mode = active and "roguelike" or nil
-    log("modo roguelike activo: %s", tostring(active))
+    if active and not class then
+        class = "pistol" -- default: no dejar la run sin personaje del roster
+    end
+    local raw = roguelike_core.get_raw_state()
+    raw.mode  = active and "roguelike" or nil
+    raw.class = active and class or nil
+    log("modo roguelike activo: %s (clase: %s)", tostring(active), tostring(class))
     return active
 end
 
@@ -122,9 +140,12 @@ function on_game_load()
     level_change_pending = false
     if run_fresh then
         run_fresh = false
-        read_mode()
         roguelike_core.new_run(nil)
+        read_mode() -- DESPUÉS de new_run: fija mode y class sobre el estado nuevo
         pending_announce = "new"
+        pcall(function()
+            roguelike_meta.register_run_start(roguelike_core.get_raw_state().class)
+        end)
     end
 end
 
@@ -167,6 +188,11 @@ function on_actor_death(victim, who)
     death_handled = true
 
     local ok, cont = pcall(roguelike_core.register_death)
+    pcall(function()
+        roguelike_meta.register_death(
+            roguelike_core.get_raw_state().class,
+            roguelike_core.get_raw_state().level)
+    end)
     if not ok then return false end
 
     if not cont then

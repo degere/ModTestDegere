@@ -1,0 +1,223 @@
+--[[
+    roguelike_meta.script
+    Metagame: roster de 3 personajes (clases) cuya XP total acumulada
+    PERSISTE ENTRE RUNS y entre partidas — no vive en los guardados.
+
+    Persistencia: fichero de texto propio en $app_data_root$ (la carpeta
+    appdata de Anomaly, donde viven saves/logs/screenshots). Patrón vanilla:
+    el modo ironman usa io.open + getFS():update_path para tocar ficheros de
+    esa zona. Guardamos clave=valor por sección de clase; formato propio y
+    tolerante (líneas desconocidas se ignoran, fichero ausente = estado nuevo).
+
+        [pistol]
+        xp = 1250
+        runs = 4
+        best_level = 12
+
+    Las clases son provisionales en nombre (pistol/shotgun/rifle): en F4
+    cada una tendrá su árbol de perks único; aquí solo se acumula la XP
+    total del personaje y estadísticas básicas de run.
+]]
+
+local CLASSES = { "pistol", "shotgun", "rifle" }
+
+-- Curva del metagame (XP total acumulada -> nivel de metagame).
+-- Más lenta que la curva de run (30 * n^1.3): el metagame es un proyecto
+-- a largo plazo entre runs. Provisional de F2.
+local function meta_xp_to_next(meta_level)
+    return math.floor(150 * (meta_level ^ 1.4))
+end
+
+local function meta_level_from_xp(total_xp)
+    local lvl = 1
+    local remaining = total_xp or 0
+    while remaining >= meta_xp_to_next(lvl) and lvl < 50 do
+        remaining = remaining - meta_xp_to_next(lvl)
+        lvl = lvl + 1
+    end
+    return lvl, remaining, meta_xp_to_next(lvl)
+end
+
+-- ---------------------------------------------------------------------------
+-- Estado en memoria + carga/guardado de fichero
+-- ---------------------------------------------------------------------------
+
+local loaded = false
+local dirty  = false
+local last_save_t = 0
+
+local function new_class_state()
+    return { xp = 0, runs = 0, best_level = 1 }
+end
+
+local roster = {}
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function() roguelike_core.log("meta: " .. fmt, unpack(args)) end)
+end
+
+-- Ruta absoluta del fichero de metagame en $app_data_root$.
+-- getFS():update_path resuelve el alias de fsgame.ltx (true|false|appdata).
+local function meta_path()
+    local path = nil
+    pcall(function()
+        path = getFS():update_path("$app_data_root$", "") .. "roguelike_meta.ltx"
+    end)
+    return path
+end
+
+local function parse_value(v)
+    return tonumber(v)
+end
+
+local function load()
+    if loaded then return end
+    loaded = true
+    roster = {}
+    for _, c in ipairs(CLASSES) do roster[c] = new_class_state() end
+
+    local path = meta_path()
+    if not path then
+        log("no se pudo resolver $app_data_root$; metagame solo en memoria")
+        return
+    end
+
+    local f = io.open(path, "rb")
+    if not f then
+        log("sin fichero de metagame (%s): roster nuevo", path)
+        return
+    end
+    local current = nil
+    for line in f:lines() do
+        -- sección [clase]
+        local sec = line:match("^%s*%[(%w+)%]%s*$")
+        if sec and roster[sec] then
+            current = roster[sec]
+        elseif current then
+            local k, v = line:match("^%s*(%w+)%s*=%s*([%-%d%.]+)%s*$")
+            if k and v then
+                local num = parse_value(v)
+                if k == "xp" and num then current.xp = num end
+                if k == "runs" and num then current.runs = math.floor(num) end
+                if k == "best_level" and num then
+                    current.best_level = math.floor(num)
+                end
+            end
+        end
+    end
+    f:close()
+    log("metagame cargado de %s (pistol=%d shotgun=%d rifle=%d)",
+        path, roster.pistol.xp, roster.shotgun.xp, roster.rifle.xp)
+end
+
+-- Escritura atómica-ish: fichero temporal + rename no existe en io del motor;
+-- escribimos directo (el fichero es pequeño y el formato tolerante).
+local function do_save()
+    local path = meta_path()
+    if not path then return end
+    local f = io.open(path, "wb")
+    if not f then
+        log("no se pudo abrir para escribir: %s", path)
+        return
+    end
+    f:write("; Roguelike metagame - persiste entre runs y partidas\n")
+    for _, c in ipairs(CLASSES) do
+        local cs = roster[c]
+        f:write("[" .. c .. "]\n")
+        f:write("xp = " .. tostring(cs.xp) .. "\n")
+        f:write("runs = " .. tostring(cs.runs) .. "\n")
+        f:write("best_level = " .. tostring(cs.best_level) .. "\n")
+    end
+    f:close()
+    dirty = false
+    last_save_t = time_global()
+    log("metagame guardado")
+end
+
+-- Guarda como mucho cada 5s si hay cambios pendientes (llamar a menudo es barato)
+local function flush()
+    if dirty and (time_global() - last_save_t) >= 5000 then
+        do_save()
+    end
+end
+
+-- Guardado inmediato (para on_game_end y eventos raros)
+function save_now()
+    load()
+    do_save()
+end
+
+local function mark_dirty()
+    dirty = true
+    flush()
+end
+
+-- ---------------------------------------------------------------------------
+-- API pública
+-- ---------------------------------------------------------------------------
+
+function get_classes()
+    return CLASSES
+end
+
+-- Tabla de solo lectura con copia defensiva
+function get_class(class)
+    load()
+    local cs = roster[class]
+    if not cs then return nil end
+    return { xp = cs.xp, runs = cs.runs, best_level = cs.best_level }
+end
+
+-- XP TOTAL del personaje: se suma TODO lo ganado en cualquier run
+function add_xp(class, amount)
+    if not class or not amount or amount <= 0 then return end
+    load()
+    local cs = roster[class]
+    if not cs then return end
+    cs.xp = cs.xp + amount
+    log("+%d xp total en %s (total %d)", amount, class, cs.xp)
+    mark_dirty()
+end
+
+function register_run_start(class)
+    if not class then return end
+    load()
+    local cs = roster[class]
+    if not cs then return end
+    cs.runs = cs.runs + 1
+    log("run %d empezada con %s", cs.runs, class)
+    do_save() -- eventos raros: guardar inmediato
+end
+
+function register_death(class, level)
+    if not class then return end
+    load()
+    local cs = roster[class]
+    if not cs then return end
+    if (level or 1) > cs.best_level then cs.best_level = level end
+    log("muerte en run de %s (nivel %d, mejor %d)", class, level or 0, cs.best_level)
+    do_save()
+end
+
+-- Nivel de metagame del personaje + progreso (xp, necesaria)
+function meta_progress(class)
+    load()
+    local cs = roster[class]
+    if not cs then return 1, 0, meta_xp_to_next(1) end
+    local lvl, have, need = meta_level_from_xp(cs.xp)
+    return lvl, have, need
+end
+
+-- Resumen plano para UI/PDA: "P: niv 3 (450 xp) | E: niv 1 (0 xp) | R: niv 5 (1100 xp)"
+function summary_line()
+    load()
+    local parts = {}
+    for _, c in ipairs(CLASSES) do
+        local lvl = meta_level_from_xp(roster[c].xp)
+        parts[#parts + 1] = string.format("%s:%d", c, lvl)
+    end
+    return table.concat(parts, " | ")
+end
+
+roguelike_core.log("roguelike_meta cargado")

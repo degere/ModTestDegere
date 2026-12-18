@@ -27,6 +27,7 @@ local state = {
     xp          = 0,      -- XP acumulada del nivel actual
     points      = 0,      -- puntos de mejora sin gastar
     modifiers   = {},     -- pila de modifiers aplicados (nombres)
+    class       = nil,    -- clase del personaje del roster ("pistol"|"shotgun"|"rifle")
 }
 
 -- ---------------------------------------------------------------------------
@@ -134,6 +135,7 @@ function new_run(seed)
     state.xp        = 0
     state.points    = 0
     state.modifiers = {}
+    state.class     = nil -- roguelike_run.read_mode la fija tras leer la casilla
     rng_state       = state.seed % 2147483647 + 1
     log("nueva run iniciada, semilla=%d", state.seed)
     return state.seed
@@ -171,6 +173,7 @@ function get_state()
         xp        = state.xp,
         points    = state.points,
         modifiers = state.modifiers,
+        class     = state.class,
         version   = MOD_VERSION,
     }
 end
@@ -185,6 +188,7 @@ function set_state(s)
     state.xp        = s.xp or 0
     state.points    = s.points or 0
     state.modifiers = s.modifiers or {}
+    state.class     = s.class
     rng_state       = state.seed % 2147483647 + 1
 end
 

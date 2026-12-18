@@ -153,6 +153,9 @@ function on_npc_death(victim, who)
     local gained = xp_for_npc(victim)
     st.xp = st.xp + gained
 
+    -- Metagame: la XP total del personaje del roster persiste entre runs
+    pcall(function() roguelike_meta.add_xp(st.class, gained) end)
+
     -- Aviso de XP ganada (noticia arriba a la derecha)
     news(game.translate_string("roguelike_news_header"),
         "+" .. tostring(gained) .. " XP", 2000)

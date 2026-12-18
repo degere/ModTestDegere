@@ -685,7 +685,16 @@ function UINewGame:Main_Controls()
 		self.ck_roguelike_cap = xml:InitStatic("main_dialog:options:cap_check_roguelike",self.templ_options)
 		self.ck_roguelike = xml:InitCheck("main_dialog:options:check_roguelike",	self.templ_options)
 		self:Register(self.ck_roguelike,"check_roguelike")
-		
+
+		-- Roguelike mod: clase del roster (3 excluyentes)
+		self.ck_roguelike_class_pistol = xml:InitCheck("main_dialog:options:check_roguelike_class_pistol", self.templ_options)
+		self:Register(self.ck_roguelike_class_pistol, "check_roguelike_class_pistol")
+		self.ck_roguelike_class_shotgun = xml:InitCheck("main_dialog:options:check_roguelike_class_shotgun", self.templ_options)
+		self:Register(self.ck_roguelike_class_shotgun, "check_roguelike_class_shotgun")
+		self.ck_roguelike_class_rifle = xml:InitCheck("main_dialog:options:check_roguelike_class_rifle", self.templ_options)
+		self:Register(self.ck_roguelike_class_rifle, "check_roguelike_class_rifle")
+		self.ck_roguelike_class_pistol:SetCheck(true) -- default
+
 		self.ck_conditions_cap = xml:InitStatic("main_dialog:options:cap_check_conditions",self.templ_options)
 		self.ck_conditions = xml:InitCheck("main_dialog:options:check_conditions",	self.templ_options)
 		self:Register(self.ck_conditions,"check_conditions")
@@ -762,6 +771,9 @@ function UINewGame:Main_CallBacks()
 	self:AddCallback("check_azazel_mode", ui_events.BUTTON_CLICKED, self.OnCheckSetAzazel, self)
 	self:AddCallback("check_warfare", ui_events.BUTTON_CLICKED, self.OnCheckSetWarfare, self)
 	self:AddCallback("check_roguelike", ui_events.BUTTON_CLICKED, self.OnCheckSetRoguelike, self)
+	self:AddCallback("check_roguelike_class_pistol", ui_events.BUTTON_CLICKED, self.OnCheckSetRogueClassPistol, self)
+	self:AddCallback("check_roguelike_class_shotgun", ui_events.BUTTON_CLICKED, self.OnCheckSetRogueClassShotgun, self)
+	self:AddCallback("check_roguelike_class_rifle", ui_events.BUTTON_CLICKED, self.OnCheckSetRogueClassRifle, self)
 	self:AddCallback("list_difficulty", ui_events.LIST_ITEM_SELECT, self.OnSelectDifficulty, self)
 	self:AddCallback("list_economy", ui_events.LIST_ITEM_SELECT, self.OnSelectEconomy, self)
 	self:AddCallback("list_hardcore_lives", ui_events.LIST_ITEM_SELECT, self.OnSelectHardcoreLives, self)
@@ -1498,6 +1510,28 @@ function UINewGame:OnCheckSetRoguelike()
 	self.ck_roguelike:SetCheck(true)
 end
 
+-- Roguelike mod: clases excluyentes del roster
+function UINewGame:OnCheckSetRogueClassPistol()
+	if not (self.ck_roguelike_class_pistol) then return end
+	self.ck_roguelike_class_pistol:SetCheck(true)
+	self.ck_roguelike_class_shotgun:SetCheck(false)
+	self.ck_roguelike_class_rifle:SetCheck(false)
+end
+
+function UINewGame:OnCheckSetRogueClassShotgun()
+	if not (self.ck_roguelike_class_shotgun) then return end
+	self.ck_roguelike_class_pistol:SetCheck(false)
+	self.ck_roguelike_class_shotgun:SetCheck(true)
+	self.ck_roguelike_class_rifle:SetCheck(false)
+end
+
+function UINewGame:OnCheckSetRogueClassRifle()
+	if not (self.ck_roguelike_class_rifle) then return end
+	self.ck_roguelike_class_pistol:SetCheck(false)
+	self.ck_roguelike_class_shotgun:SetCheck(false)
+	self.ck_roguelike_class_rifle:SetCheck(true)
+end
+
 	if (not self.access) then
 		return
 	end
@@ -1763,6 +1797,20 @@ function UINewGame:OnStartGame()
 	axr_main.config:w_value("character_creation","new_game_opened_routes",self.ck_routes and self.ck_routes:GetCheck() and true or nil)
 	axr_main.config:w_value("character_creation","new_game_warfare",self.ck_warfare and self.ck_warfare:GetCheck() and true or nil) -- special for warfare
 	axr_main.config:w_value("character_creation","new_game_roguelike_mode",self.ck_roguelike and self.ck_roguelike:GetCheck() and true or nil) -- Roguelike mod
+	-- Roguelike mod: clase elegida (solo si el modo está activo)
+	if self.ck_roguelike and self.ck_roguelike:GetCheck() then
+		local rl_class = nil
+		if self.ck_roguelike_class_shotgun and self.ck_roguelike_class_shotgun:GetCheck() then
+			rl_class = "shotgun"
+		elseif self.ck_roguelike_class_rifle and self.ck_roguelike_class_rifle:GetCheck() then
+			rl_class = "rifle"
+		else
+			rl_class = "pistol"
+		end
+		axr_main.config:w_value("character_creation","new_game_roguelike_class",rl_class)
+	else
+		axr_main.config:w_value("character_creation","new_game_roguelike_class",nil)
+	end
 	axr_main.config:w_value("character_creation","new_game_timer_mode",timer or nil)
 	
 	axr_main.config:w_value("character_creation","new_game_character_name",character_name:gsub(" ","_") )

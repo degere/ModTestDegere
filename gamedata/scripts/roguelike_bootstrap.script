@@ -114,5 +114,6 @@ function on_game_end()
     for _, h in ipairs(HOOKS) do
         try_unregister(h.name, h.fn)
     end
+    pcall(function() roguelike_meta.save_now() end)
     log("bootstrap desregistrado")
 end
