@@ -22,7 +22,7 @@ local function spawn_squad(section, n)
     roguelike_core.log("debug: spawneados %d x %s", spawned, section)
     pcall(function()
         db.actor:give_game_news("Roguelike debug",
-            "+" .. tostring(spawned) .. " " .. section, "ui_inGame2_PD_Otmecheniy_zonoy", 0, 3, 0)
+            "+" .. tostring(spawned) .. " " .. section, "ui_inGame2_PD_Otmecheniy_zonoy", 0, 3000, 0)
     end)
 end
 

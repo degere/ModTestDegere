@@ -19,4 +19,7 @@
   <string id="roguelike_news_header">
     <text>Roguelike</text>
   </string>
+  <string id="roguelike_ui_level">
+    <text>Nivel</text>
+  </string>
 </string_table>

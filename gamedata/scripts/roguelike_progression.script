@@ -155,12 +155,12 @@ function on_npc_death(victim, who)
 
     -- Aviso de XP ganada (noticia arriba a la derecha)
     news(game.translate_string("roguelike_news_header"),
-        "+" .. tostring(gained) .. " XP", 2)
+        "+" .. tostring(gained) .. " XP", 2000)
 
     if check_level_up() then
         local lvl = tostring(st.level)
         news(game.translate_string("roguelike_news_header"),
-            game.translate_string("roguelike_level_up") .. " " .. lvl, 5)
+            game.translate_string("roguelike_level_up") .. " " .. lvl, 5000)
         announce(game.translate_string("roguelike_level_up") .. " " .. lvl)
         roguelike_core.log("subida a nivel %s (puntos: %d)", lvl, st.points)
     end
