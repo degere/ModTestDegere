@@ -88,3 +88,18 @@
   mejora mucho el arma). Detalle completo en DISEÑO_ROGUELIKE.md §6.
   Los drops actuales serán T1; élites/minijefes/comercio darán tiers
   superiores según §6.
+
+---
+
+## Anexo 2: garantías de drop por enemigo (estado actual)
+
+Todo enemigo (stalker o mutante) muerto en modo roguelike suelta SIEMPRE:
+
+1. **1 chip T1** garantizado (6 tipos, dentro del cadáver si es stalker).
+2. **Tirada bonus** de chip de tier alta: 5% + 1%/nivel (cap 60%; élites +10%, cap 70%).
+   Techo de tier por nivel del jugador: 1-9→T1, 10-19→T2, 20-29→T3, 30-39→T4, 40+→T5 (élites +1).
+3. **2-3 balas garantizadas** (commit nuevo): paquete pequeño de munición
+   (caja con `a_elapsed` = 2-3 cartuchos) del pool de munición de su facción,
+   o genérico (11 tipos: 9x18, 9x19, 5.45, 5.56, 12x70, 12x76, 7.62x39,
+   7.62x51, 9x39, 7.62x54, 11.43). 25% de un segundo paquete de otro tipo.
+   Mutantes usan el pool genérico.
