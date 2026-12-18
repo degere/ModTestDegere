@@ -43,6 +43,7 @@ end
 
 local function actor_on_first_update(binder)
     pcall(function() roguelike_run.actor_on_first_update(binder) end)
+    pcall(function() roguelike_highlight.hud_active() end)
 end
 
 local function npc_on_death_callback(victim, who)
@@ -52,6 +53,7 @@ local function npc_on_death_callback(victim, who)
 end
 
 local function actor_on_net_destroy(binder)
+    pcall(function() roguelike_highlight.hud_remove() end)
     pcall(function() roguelike_run.actor_on_net_destroy(binder) end)
 end
 
@@ -60,8 +62,10 @@ local function on_before_level_changing()
 end
 
 -- Atajo de prueba (F8: spawn de bandidos) — ver roguelike_debug.script
+-- Toggle de marcadores de botin (K) — ver roguelike_highlight.script
 local function on_key_press(key)
     pcall(function() roguelike_debug.on_key_press(key) end)
+    pcall(function() roguelike_highlight.on_key_press(key) end)
 end
 
 -- Callbacks de Anomaly 1.5.x que usa este mod (todos vanilla, sin exes moddeados):
@@ -115,6 +119,7 @@ function on_game_end()
     for _, h in ipairs(HOOKS) do
         try_unregister(h.name, h.fn)
     end
+    pcall(function() roguelike_highlight.hud_remove() end)
     pcall(function() roguelike_meta.save_now() end)
     log("bootstrap desregistrado")
 end

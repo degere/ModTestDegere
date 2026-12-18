@@ -85,6 +85,12 @@
   <string id="roguelike_chip_fia_description">
     <text>Placa de circuito fabricada en la Zona, afinada para mantener el mecanismo limpio y fluido. El arma unida se atasca mucho menos. Hasta 10 pueden unirse a un mismo arma. Su efecto se activará al instalarlo. (Próximamente)</text>
   </string>
+  <string id="roguelike_hl_on">
+    <text>Marcadores de botín: ACTIVADOS</text>
+  </string>
+  <string id="roguelike_hl_off">
+    <text>Marcadores de botín: DESACTIVADOS</text>
+  </string>
   <string id="roguelike_pda_panel_fmt">
     <text>Roguelike: $CLASE$ - Nivel $NIVEL$ ($XP$/$NECESARIA$ XP) - Meta $META$ - Intento $INTENTO$</text>
   </string>

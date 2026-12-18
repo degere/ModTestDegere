@@ -85,6 +85,12 @@
   <string id="roguelike_chip_fia_description">
     <text>A Zone-made circuit board tuned to keep the mechanism clean and smooth. A bonded weapon jams far less often. Up to 10 can be bonded to a single gun. Its effect will trigger once installed. (Coming soon)</text>
   </string>
+  <string id="roguelike_hl_on">
+    <text>Loot markers: ON</text>
+  </string>
+  <string id="roguelike_hl_off">
+    <text>Loot markers: OFF</text>
+  </string>
   <string id="roguelike_pda_panel_fmt">
     <text>Roguelike: $CLASE$ - Level $NIVEL$ ($XP$/$NECESARIA$ XP) - Meta $META$ - Attempt $INTENTO$</text>
   </string>

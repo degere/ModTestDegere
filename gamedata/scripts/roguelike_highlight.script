@@ -1,0 +1,204 @@
+--[[
+    roguelike_highlight.script
+    Marcadores de botín en el suelo (QoL de F3).
+
+    - Proyecta un punto brillante en pantalla sobre cada item en el suelo
+      (armas, munición, botín, chips) dentro de un radio configurable.
+    - Técnica: level.iterate_nearest (búsqueda espacial del engine) +
+      game.world2ui (proyección mundo->pantalla), mismo patrón que usan
+      addons como Enhanced Ground Items.
+    - Desactivable: sección [highlight] de roguelike_mod.ltx y tecla K
+      en juego (enciende/apaga los marcadores).
+    - Todo defensivo: cualquier fallo queda en pcall y en el log.
+]]
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function() roguelike_core.log("hl: " .. fmt, unpack(args)) end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Config ([highlight] en roguelike_mod.ltx, con defaults si falta)
+-- ---------------------------------------------------------------------------
+
+local cfg = {
+    enabled     = true,   -- marcadores activados por defecto
+    radius      = 25,     -- radio de deteccion (m)
+    max_markers = 30,     -- maximo de marcadores simultaneos
+    throttle_ms = 150,    -- cada cuanto re-escanear el suelo
+}
+
+local function load_config()
+    pcall(function()
+        local ini = ini_file("mods\\roguelike_mod.ltx")
+        if not ini then return end
+        local function rb(k, d)
+            local v = ini:r_bool("highlight", k)
+            return v == nil and d or v
+        end
+        local function rf(k, d)
+            local v = ini:r_float("highlight", k)
+            return v == nil and d or v
+        end
+        cfg.enabled     = rb("enabled", cfg.enabled)
+        cfg.radius      = rf("radius", cfg.radius)
+        cfg.max_markers = math.floor(rf("max_markers", cfg.max_markers))
+        cfg.throttle_ms = math.floor(rf("throttle_ms", cfg.throttle_ms))
+    end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Estado
+-- ---------------------------------------------------------------------------
+
+local HUD = nil      -- dialogo HUD (se recrea por nivel)
+local active = true  -- toggle en juego con la tecla K
+local sys_ini = nil
+
+local function mode_active()
+    local ok, v = pcall(function() return roguelike_core.is_mode_active() end)
+    return ok and v or false
+end
+
+local function hud_ok()
+    return HUD and cfg.enabled and active and mode_active() and db.actor
+end
+
+-- ---------------------------------------------------------------------------
+-- Filtro de items en el suelo
+-- ---------------------------------------------------------------------------
+
+-- Un game_object cuenta como item en el suelo si:
+--   * su seccion existe en system.ltx Y tiene "inv_name" (equipamiento),
+--   * no tiene padre (o padre 65535 = suelto en el mundo).
+-- Los NPC/mutantes/cuerpos no tienen inv_name en su seccion -> excluidos.
+local function is_ground_item(obj)
+    local ok, res = pcall(function()
+        local p = obj:parent()
+        if p and p:id() ~= 65535 then return false end
+        local sec = obj:section()
+        if not (sec and sys_ini and sys_ini:section_exist(sec)) then return false end
+        return sys_ini:line_exist(sec, "inv_name") or false
+    end)
+    return ok and res or false
+end
+
+-- ---------------------------------------------------------------------------
+-- HUD
+-- ---------------------------------------------------------------------------
+
+class "roguelike_hl_hud" (CUIScriptWnd)
+
+    function roguelike_hl_hud:__init() super()
+        self.xml = CScriptXmlInit()
+        self.xml:ParseFile("ui_roguelike_highlight.xml")
+        self.markers = {}
+        for i = 1, cfg.max_markers do
+            local st = self.xml:InitStatic("marker", self)
+            st:Show(false)
+            self.markers[i] = st
+        end
+        self.found = {}
+        self.next_scan = 0
+    end
+
+    function roguelike_hl_hud:__finalize()
+        self.found = {}
+    end
+
+    function roguelike_hl_hud:Update()
+        CUIScriptWnd.Update(self)
+        if not hud_ok() then
+            self:hide_all()
+            return
+        end
+        if time_global() >= self.next_scan then
+            self.next_scan = time_global() + cfg.throttle_ms
+            self:scan()
+        end
+        self:draw()
+    end
+
+    function roguelike_hl_hud:hide_all()
+        for _, st in ipairs(self.markers) do
+            if st:IsShown() then st:Show(false) end
+        end
+    end
+
+    function roguelike_hl_hud:scan()
+        local found = {}
+        pcall(function()
+            local ap = db.actor:position()
+            local budget = cfg.max_markers
+            level.iterate_nearest(ap, cfg.radius, function(obj)
+                if budget <= 0 then return true end -- true corta la iteracion
+                if is_ground_item(obj) then
+                    found[#found + 1] = obj
+                    budget = budget - 1
+                end
+                return false
+            end)
+        end)
+        self.found = found
+    end
+
+    function roguelike_hl_hud:draw()
+        local shown = 0
+        local scr_w, scr_h = device().width, device().height
+        for _, obj in ipairs(self.found) do
+            if shown >= cfg.max_markers then break end
+            local ok, ui = pcall(function()
+                local pos = obj:position()
+                pos.y = pos.y + 0.25
+                return game.world2ui(pos, false, false)
+            end)
+            if ok and ui and ui.x and ui.x >= 0 and ui.x <= scr_w
+               and ui.y and ui.y >= 0 and ui.y <= scr_h then
+                shown = shown + 1
+                local st = self.markers[shown]
+                st:SetWndPos(vector2():set(ui.x - 8, ui.y - 8))
+                if not st:IsShown() then st:Show(true) end
+            end
+        end
+        for i = shown + 1, #self.markers do
+            if self.markers[i]:IsShown() then self.markers[i]:Show(false) end
+        end
+    end
+
+-- ---------------------------------------------------------------------------
+-- Ciclo de vida del HUD (llamado desde bootstrap)
+-- ---------------------------------------------------------------------------
+
+function hud_active()
+    if HUD then return end
+    pcall(function()
+        if not db.actor then return end
+        load_config()
+        pcall(function() sys_ini = system_ini() end)
+        HUD = roguelike_hl_hud()
+        get_hud():AddDialogToRender(HUD)
+        log("HUD activo (radio %dm, max %d)", cfg.radius, cfg.max_markers)
+    end)
+end
+
+function hud_remove()
+    if not HUD then return end
+    pcall(function() get_hud():RemoveDialogToRender(HUD) end)
+    HUD = nil
+    log("HUD retirado")
+end
+
+-- ---------------------------------------------------------------------------
+-- Toggle con tecla (K por defecto)
+-- ---------------------------------------------------------------------------
+
+function on_key_press(key)
+    if key ~= DIK_keys.DIK_K then return end
+    if not mode_active() then return end
+    active = not active
+    pcall(function()
+        local id = active and "roguelike_hl_on" or "roguelike_hl_off"
+        news_manager.send_tip(db.actor, game.translate_string(id))
+    end)
+    log("toggle -> %s", tostring(active))
+end
