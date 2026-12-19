@@ -38,6 +38,18 @@ local PERKS = {
     { id = "run_carry", kind = "run",  effect = "MaxWeight",         value = 10,   max_level = 5 },
     { id = "run_wound", kind = "run",  effect = "WoundImmunity",     value = 0.08, max_level = 3 },
     { id = "run_maintain", kind = "run", effect = "WearRegen",       value = 0.002, max_level = 3 },
+    -- perks de combate con arma (API nativa de stats de arma; se aplican a
+    -- TODAS las armas del inventory via sync_weapon_perks, no via call_boost)
+    { id = "run_damage", kind = "run", effect = "WeaponDamage", value = 0.10, max_level = 3 },
+    { id = "run_acc",    kind = "run", effect = "WeaponAcc",    value = -0.20, max_level = 3 },
+    { id = "run_ctrl",   kind = "run", effect = "WeaponCtrl",   value = -0.02, max_level = 3 },
+    { id = "run_rof",    kind = "run", effect = "WeaponRof",    value = 0.08, max_level = 3 },
+    { id = "run_fia",    kind = "run", effect = "WeaponFia",    value = 0.20, max_level = 3 },
+    { id = "run_mag",    kind = "run", effect = "WeaponMag",    value = 2,    max_level = 3 },
+    -- perks de movimiento (setters absolutos del actor, patron de MaxWeight)
+    { id = "run_speed",  kind = "run", effect = "MoveRun",   value = 0.10, max_level = 3 },
+    { id = "run_sprint", kind = "run", effect = "MoveSprint", value = 0.10, max_level = 3 },
+    { id = "run_jump",   kind = "run", effect = "MoveJump",  value = 0.15, max_level = 3 },
     -- arbol de pistola (metagame)
     { id = "cls_p_stamina", kind = "class", class = "pistol",  effect = "PowerRestore",     value = 0.15, max_level = 3 },
     { id = "cls_p_carry",   kind = "class", class = "pistol",  effect = "MaxWeight",        value = 10,   max_level = 3 },
@@ -73,6 +85,7 @@ end
 -- ---------------------------------------------------------------------------
 
 local run_levels = {}   -- { [id] = nivel } perks de run de la partida actual
+local wpn_perk = {}     -- snapshot de stats base y niveles aplicados por arma
 
 local function log_prefix() return "perks" end
 
@@ -176,8 +189,21 @@ local function call_boost(cond, effect, value)
         db.actor:set_actor_max_walk_weight(walk + value)
     elseif effect == "HpRestore" then cond:BoostHpRestore(value)
     elseif effect == "PowerRestore" then cond:BoostPowerRestore(value)
+    elseif effect == "MoveRun" then
+        db.actor:set_actor_run_coef(db.actor:get_actor_run_coef() + value)
+    elseif effect == "MoveSprint" then
+        db.actor:set_actor_sprint_koef(db.actor:get_actor_sprint_koef() + value)
+    elseif effect == "MoveJump" then
+        db.actor:set_actor_jump_speed(db.actor:get_actor_jump_speed() + value)
     else return false end
     return true
+end
+
+-- Los efectos Weapon* NO pasan por call_boost: necesitan snapshot de los
+-- valores base de CADA arma y se sincronizan en sync_weapon_perks().
+local function is_weapon_perk(effect)
+    return effect == "WeaponDamage" or effect == "WeaponAcc" or effect == "WeaponCtrl"
+        or effect == "WeaponRof" or effect == "WeaponFia" or effect == "WeaponMag"
 end
 
 local function log_weights(tag)
@@ -190,8 +216,9 @@ end
 
 local function apply_effect(p, level)
     if level <= 0 then return end
-    -- perks con efecto propio (no Boost): se manejan en on_frame_update
-    if p.effect == "WearRegen" then return end
+    -- perks con efecto propio (no Boost): WearRegen se maneja en on_frame_update;
+    -- Weapon* se sincronizan por arma en sync_weapon_perks()
+    if p.effect == "WearRegen" or is_weapon_perk(p.effect) then return end
     log_weights("antes de " .. p.id)
     local ok, res = pcall(function()
         local cond = db.actor:cast_Actor():conditions()
@@ -215,6 +242,7 @@ function apply_all()
     if applied_actor == db.actor:id() then return end
     if not roguelike_core.is_mode_active() then return end
     applied_actor = db.actor:id()
+    wpn_perk = {} -- stats de arma vuelven a base al spawnear/cargar: forzar reaplicacion
     local st = roguelike_core.get_raw_state()
     for _, p in ipairs(PERKS) do
         if p.kind == "run" then
@@ -228,6 +256,100 @@ end
 
 function on_actor_destroy()
     applied_actor = nil
+    wpn_perk = {}
+end
+
+-- ---------------------------------------------------------------------------
+-- Perks de COMBATE con arma (API nativa de stats de arma).
+--
+-- Los stats modificados en runtime NO persisten en los guardados, asi que hay
+-- que reaplicarlos. Cada arma guarda un SNAPSHOT de sus valores base (leidos
+-- la primera vez que la vemos, ya con los chips aplicados) y el nivel de cada
+-- perk de arma ya aplicado. Al cambiar de nivel se aplica solo el DELTA
+-- (aditivo) o se recalcula el valor ABSOLUTO desde la base (rpm, misfire).
+-- Al spawnear/cargar el actor se limpia el snapshot: las stats vuelven a base
+-- vanilla + chips (reaplicados por roguelike_chips) y se reaplica todo.
+-- ---------------------------------------------------------------------------
+
+-- wpn_perk[wpn_id] = { hp=, rpm=, mis=, lv = { [perk_id] = nivel aplicado } }
+
+local ARM_PERKS = { "run_damage", "run_acc", "run_ctrl", "run_rof", "run_fia", "run_mag" }
+
+local function apply_weapon_perk(obj, p, st, delta_levels, new_total)
+    local eff = p.effect
+    if eff == "WeaponDamage" then
+        -- proporcional al dano base leido (egdMaster); aditivo por delta de nivel
+        pcall(function() obj:add_hit_power(st.hp * p.value * delta_levels) end)
+    elseif eff == "WeaponAcc" then
+        -- aditivo en grados (negativo = menos dispersion); el engine clampa
+        pcall(function() obj:add_weapon_dispersion(p.value * delta_levels) end)
+    elseif eff == "WeaponCtrl" then
+        -- aditivo de recoil (negativo = menos retroceso); el engine clampa
+        pcall(function() obj:add_weapon_recoil(p.value * delta_levels) end)
+    elseif eff == "WeaponRof" then
+        -- ABSOLUTO desde el RPM base: idempotente, no depende del delta
+        pcall(function() obj:set_weapon_rpm(st.rpm * (1 + p.value * new_total)) end)
+    elseif eff == "WeaponFia" then
+        -- ABSOLUTO desde la prob. base de atasco: max(0, base * (1 - value*total))
+        pcall(function() obj:set_weapon_misfire(math.max(0, st.mis * (1 - p.value * new_total))) end)
+    elseif eff == "WeaponMag" then
+        -- aditivo entero de balas al cargador (min. 1 lo clampa el engine)
+        pcall(function() obj:add_weapon_mag_size(math.floor(p.value) * delta_levels) end)
+    end
+end
+
+local function sync_weapon(obj)
+    if not obj then return end
+    local ok, iswpn = pcall(function() return obj:is_weapon() end)
+    if not (ok and iswpn) then return end
+    local id = obj:id()
+    local st = wpn_perk[id]
+
+    -- ¿algun perk de arma cambio de nivel desde el ultimo sync?
+    local changed = not st
+    local cur = {}
+    for _, pid in ipairs(ARM_PERKS) do
+        local lv = run_levels[pid] or 0
+        cur[pid] = lv
+        if st and (st.lv[pid] or 0) ~= lv then changed = true end
+    end
+    if not changed then return end
+
+    if not st then
+        -- primera vez que vemos el arma: leer bases ANTES de tocar nada
+        st = { lv = {} }
+        pcall(function() st.hp = obj:get_hit_power() end)
+        pcall(function() st.rpm = obj:get_weapon_rpm() end)
+        pcall(function() st.mis = obj:get_weapon_misfire() end)
+        wpn_perk[id] = st
+    end
+
+    for _, pid in ipairs(ARM_PERKS) do
+        local old = st.lv[pid] or 0
+        local new = cur[pid]
+        if new ~= old then
+            apply_weapon_perk(obj, BY_ID[pid], st, new - old, new)
+            st.lv[pid] = new
+            log("perk de arma %s -> nivel %d en %s", pid, new, obj:section())
+        end
+    end
+end
+
+-- Sincroniza TODAS las armas del inventory del actor.
+function sync_weapon_perks()
+    if not db.actor or not roguelike_core.is_mode_active() then return end
+    -- si no hay ninguno comprado, no hay nada que sincronizar (rapido path)
+    local any = false
+    for _, pid in ipairs(ARM_PERKS) do
+        if (run_levels[pid] or 0) > 0 then any = true break end
+    end
+    if not any then return end
+    pcall(function()
+        db.actor:iterate_inventory(function(obj)
+            if obj then sync_weapon(obj) end
+            return false
+        end, db.actor)
+    end)
 end
 
 -- ---------------------------------------------------------------------------
@@ -262,6 +384,8 @@ function buy(kind, class, id)
         roguelike_meta.add_class_perk_level(class, id)
         apply_effect(p, 1)
     end
+    -- perk de arma: aplicar de inmediato sobre las armas del inventory
+    if is_weapon_perk(p.effect) then sync_weapon_perks() end
     log("comprado %s (nivel %d)", id, level + 1)
     return "roguelike_perk_bought"
 end
@@ -279,6 +403,7 @@ log("cargado (%d perks)", #PERKS)
 
 local last_wear_tick = 0
 local last_weight_log = 0
+local last_weapon_sync = 0
 
 function on_frame_update()
     if not db.actor or not roguelike_core.is_mode_active() then return end
@@ -288,6 +413,12 @@ function on_frame_update()
     if (run_levels["run_carry"] or 0) > 0 and now - last_weight_log >= 5000 then
         last_weight_log = now
         log_weights("tick")
+    end
+    -- perks de combate con arma: sync cada 1s (cubre armas newly picked up);
+    -- sync_weapon_perks tiene quick path si no hay ninguno comprado
+    if now - last_weapon_sync >= 1000 then
+        last_weapon_sync = now
+        sync_weapon_perks()
     end
     local lvl = run_levels["run_maintain"] or 0
     if lvl <= 0 then return end

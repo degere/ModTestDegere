@@ -101,7 +101,16 @@
     <text>Run points: $RUN$ | Class points ($CLASE$): $CLS$</text>
   </string>
   <string id="roguelike_perks_hint">
-    <text>Click a perk to see it; click again on the same one to buy.</text>
+    <text>Click a perk in the list to see its details, then press Buy.</text>
+  </string>
+  <string id="roguelike_perks_select_first">
+    <text>Select a perk from the list first.</text>
+  </string>
+  <string id="roguelike_perk_buy_btn">
+    <text>Buy</text>
+  </string>
+  <string id="roguelike_perk_level">
+    <text>Level $N$/$MAX$</text>
   </string>
   <string id="roguelike_perk_bought">
     <text>Perk bought: $NAME$</text>
@@ -207,6 +216,60 @@
   </string>
   <string id="roguelike_perk_run_maintain_desc">
     <text>Slowly restores equipped weapon condition: less net wear per level (run)</text>
+  </string>
+  <string id="roguelike_perk_run_damage">
+    <text>Weapon Damage</text>
+  </string>
+  <string id="roguelike_perk_run_damage_desc">
+    <text>+10% weapon damage per level, applied to all your weapons (run)</text>
+  </string>
+  <string id="roguelike_perk_run_acc">
+    <text>Weapon Precision</text>
+  </string>
+  <string id="roguelike_perk_run_acc_desc">
+    <text>-0.2° weapon dispersion per level: tighter shot grouping, all weapons (run)</text>
+  </string>
+  <string id="roguelike_perk_run_ctrl">
+    <text>Weapon Control</text>
+  </string>
+  <string id="roguelike_perk_run_ctrl_desc">
+    <text>Less weapon recoil per level, applied to all your weapons (run)</text>
+  </string>
+  <string id="roguelike_perk_run_rof">
+    <text>Fire Rate</text>
+  </string>
+  <string id="roguelike_perk_run_rof_desc">
+    <text>+8% fire rate per level, applied to all your weapons (run)</text>
+  </string>
+  <string id="roguelike_perk_run_fia">
+    <text>Weapon Reliability</text>
+  </string>
+  <string id="roguelike_perk_run_fia_desc">
+    <text>-20% jam probability per level, applied to all your weapons (run)</text>
+  </string>
+  <string id="roguelike_perk_run_mag">
+    <text>Extended Magazine</text>
+  </string>
+  <string id="roguelike_perk_run_mag_desc">
+    <text>+2 rounds per magazine per level, applied to all your weapons (run)</text>
+  </string>
+  <string id="roguelike_perk_run_speed">
+    <text>Running</text>
+  </string>
+  <string id="roguelike_perk_run_speed_desc">
+    <text>+0.10 run speed coefficient per level (run)</text>
+  </string>
+  <string id="roguelike_perk_run_sprint">
+    <text>Sprint</text>
+  </string>
+  <string id="roguelike_perk_run_sprint_desc">
+    <text>+0.10 sprint coefficient per level (run)</text>
+  </string>
+  <string id="roguelike_perk_run_jump">
+    <text>Jump</text>
+  </string>
+  <string id="roguelike_perk_run_jump_desc">
+    <text>+0.15 jump speed per level (run)</text>
   </string>
   <string id="pda_perks_title">
     <text>Perks</text>
@@ -435,5 +498,18 @@
   </string>
   <string id="roguelike_repair_chip_btn">
     <text>Repair with chip</text>
+  </string>
+
+  <string id="roguelike_chip_use_hint">
+    <text>Este chip no se instala: usalo desde el inventario (click derecho -&gt; Usar) para reparar tu equipo dañado.</text>
+  </string>
+  <string id="roguelike_chip_heal_no_weapon">
+    <text>Equip a weapon, outfit or helmet to use the repair chip.</text>
+  </string>
+  <string id="roguelike_chip_heal_full">
+    <text>Tu equipo ya esta en condiciones perfectas.</text>
+  </string>
+  <string id="roguelike_chip_heal_used">
+    <text>Equipo reparado con el chip de curacion.</text>
   </string>
 </string_table>

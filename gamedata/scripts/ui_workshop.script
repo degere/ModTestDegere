@@ -141,7 +141,6 @@ end
 function UIWorkshop:InitCallBacks()
 	self:AddCallback("button_state",		ui_events.BUTTON_CLICKED,         self.OnButton_state,			self)
 	self:AddCallback("button_repair",		ui_events.BUTTON_CLICKED,         self.OnButton_repair,			self)
-	self:AddCallback("button_repair_chip", ui_events.BUTTON_CLICKED, self.RepairWithChip, self)
 	self:AddCallback("button_upgrade",		ui_events.BUTTON_CLICKED,         self.OnButton_upgrade,		self)
 	self:AddCallback("button_craft",		ui_events.BUTTON_CLICKED,         self.OnButton_craft,			self)
 end
@@ -382,8 +381,6 @@ function UIWorkshopRepair:InitControls(x, y)
 	
 	self.btn_repair = xml:Init3tButton("workshop:repair:btn_repair", self)
 	self:Register(self.btn_repair, "button_repair")
-	self.btn_repair_chip = xml:Init3tButton("workshop:repair:btn_repair_chip", self)
-	self:Register(self.btn_repair_chip,"button_repair_chip")
 	
 	
 	-- Repair parts
@@ -778,36 +775,6 @@ end
 
 function UIWorkshopRepair:Close()
 	self.owner:Close()
-end
-
-function UIWorkshopRepair:RepairWithChip()
-	local obj = self.CC["inventory"]:GetCell_Selected(true)
-	if not obj then return end
-	local is_wpn = false
-	pcall(function() is_wpn = IsWeapon(obj) end)
-	if not is_wpn then return end
-
-	-- buscar CHIP_WPNHEAL (cualquier tier) en el inventario del actor
-	local chip = nil
-	pcall(function()
-		db.actor:iterate_inventory(function(o)
-			if o and o:section() and o:section():find("^roguelike_chip_wpnheal") then
-				chip = o
-			end
-			return false
-		end, db.actor)
-	end)
-	if not chip then
-		pcall(function()
-			actor_menu.set_msg(1, game.translate_string("roguelike_chip_no_heal"), 3)
-		end)
-		return
-	end
-
-	obj:set_condition(1)
-	alife_release(chip)
-	actor_effects.play_item_fx("craft_dummy")
-	self:Close()
 end
 
 function UIWorkshopRepair:Repair()

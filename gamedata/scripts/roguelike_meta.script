@@ -24,10 +24,17 @@ local CLASSES = { "pistol", "shotgun", "rifle" }
 -- Arma inicial por clase (F2). Cifras/arms provisionales: el objetivo es que
 -- el jugador note la diferencia de clase desde el primer minuto.
 -- boxes = cajas de munición entregadas junto al arma.
+-- supplies = items adicionales del kit inicial (vendajes y botiquines) para
+-- que el inicio no sea imposible (pedido del jugador, modo arcade).
 local CLASS_LOADOUT = {
-    pistol  = { weapon = "wpn_pm",   ammo = "ammo_9x18_fmj",    boxes = 2 },
-    shotgun = { weapon = "wpn_bm16", ammo = "ammo_12x70_buck",  boxes = 3 },
-    rifle   = { weapon = "wpn_ak74", ammo = "ammo_5.45x39_fmj", boxes = 3 },
+    -- pistol: Desert Eagle (.357 Magnum). Mas cajas que antes porque la
+    -- municion .357 es rara de encontrar (pedido del jugador).
+    pistol  = { weapon = "wpn_desert_eagle", ammo = "ammo_357_hp_mag", boxes = 3,
+                supplies = { { s = "bandage", n = 3 }, { s = "medkit", n = 1 } } },
+    shotgun = { weapon = "wpn_bm16", ammo = "ammo_12x70_buck",  boxes = 3,
+                supplies = { { s = "bandage", n = 3 }, { s = "medkit", n = 1 } } },
+    rifle   = { weapon = "wpn_ak74", ammo = "ammo_5.45x39_fmj", boxes = 3,
+                supplies = { { s = "bandage", n = 3 }, { s = "medkit", n = 1 } } },
 }
 
 -- Curva del metagame (XP total acumulada -> nivel de metagame).
@@ -272,6 +279,13 @@ function give_loadout(class)
             alife():create(l.ammo, pos, lvi, gvi, aid)
         end
         log("give_loadout: %d cajas de %s creadas", l.boxes, l.ammo)
+        -- kit inicial de cura: vendajes y botiquines
+        for _, sup in ipairs(l.supplies or {}) do
+            for i = 1, sup.n do
+                alife():create(sup.s, pos, lvi, gvi, aid)
+            end
+            log("give_loadout: %d x %s creados", sup.n, sup.s)
+        end
     end)
     if not ok then
         log("give_loadout FALLÓ: %s", tostring(err))

@@ -149,3 +149,85 @@ name   = roguelike_perk_cls_r_shock
 value  = 0.10
 max    = 3
 effect = ShockImmunity
+
+; ---------------------------------------------------------------------------
+; Perks de COMBATE con arma (run). Requieren la API nativa de stats de arma
+; (add_hit_power, add_weapon_dispersion, add_weapon_recoil, set_weapon_rpm,
+; set_weapon_misfire, add_weapon_mag_size). Se reaplican sobre TODAS las armas
+; del inventory con snapshot de valores base por arma (ver roguelike_perks).
+;   WeaponDamage: value = fraccion del dano base sumada por nivel (0.10 = +10%)
+;   WeaponAcc   : value = grados de dispersion restados por nivel (negativo)
+;   WeaponCtrl  : value = delta de recoil sumado por nivel (negativo)
+;   WeaponRof   : value = fraccion del RPM base sumada por nivel (0.08 = +8%)
+;   WeaponFia   : value = fraccion de la prob. de atasco restada por nivel
+;   WeaponMag   : value = balas agregadas al cargador por nivel (entero)
+; ---------------------------------------------------------------------------
+
+[run_damage]
+type   = run
+name   = roguelike_perk_run_damage
+value  = 0.10
+max    = 3
+effect = WeaponDamage
+
+[run_acc]
+type   = run
+name   = roguelike_perk_run_acc
+value  = -0.20
+max    = 3
+effect = WeaponAcc
+
+[run_ctrl]
+type   = run
+name   = roguelike_perk_run_ctrl
+value  = -0.02
+max    = 3
+effect = WeaponCtrl
+
+[run_rof]
+type   = run
+name   = roguelike_perk_run_rof
+value  = 0.08
+max    = 3
+effect = WeaponRof
+
+[run_fia]
+type   = run
+name   = roguelike_perk_run_fia
+value  = 0.20
+max    = 3
+effect = WeaponFia
+
+[run_mag]
+type   = run
+name   = roguelike_perk_run_mag
+value  = 2
+max    = 3
+effect = WeaponMag
+
+; ---------------------------------------------------------------------------
+; Perks de MOVIMIENTO (run). Setters absolutos del actor con getter:
+; se aplica el delta sumado al valor actual (patron de MaxWeight) y se
+; reaplica todo en cada spawn del actor (valores nuevos = base vanilla).
+; ---------------------------------------------------------------------------
+
+[run_speed]
+type   = run
+name   = roguelike_perk_run_speed
+value  = 0.10
+max    = 3
+effect = MoveRun
+
+[run_sprint]
+type   = run
+name   = roguelike_perk_run_sprint
+value  = 0.10
+max    = 3
+effect = MoveSprint
+
+[run_jump]
+type   = run
+name   = roguelike_perk_run_jump
+value  = 0.15
+max    = 3
+effect = MoveJump

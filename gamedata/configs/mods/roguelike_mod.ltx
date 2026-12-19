@@ -31,6 +31,28 @@ high_level = 10
 ; Probabilidad de la 2ª tirada en niveles altos
 high_chance = 0.15
 
+; Chips de tier alto (T2+): todo enemigo suelta un chip T1 garantizado;
+; estas keys gobiernan la tirada BONUS de un chip de tier alto
+; Probabilidad base de chip T2+ por kill
+chip_high_chance = 0.25
+; Probabilidad extra por nivel de run del actor
+chip_high_chance_per_level = 0.02
+; Techo de la probabilidad base (sin bonus de élite)
+chip_high_chance_cap = 0.80
+; Bonus de probabilidad para facciones élite
+chip_elite_bonus = 0.15
+; Techo de la probabilidad con bonus de élite
+chip_elite_cap = 0.90
+
+; Balas garantizadas: cartuchos en el paquete principal por kill
+ammo_rounds_min = 4
+ammo_rounds_max = 6
+; Probabilidad de un segundo paquete de otro tipo de munición
+ammo_extra_chance = 0.50
+; Cartuchos en el paquete extra
+ammo_extra_rounds_min = 3
+ammo_extra_rounds_max = 5
+
 [highlight]
 ; Marcadores de botín en el suelo (punto brillante sobre cada item)
 enabled = true

@@ -253,10 +253,6 @@
 				<text r="150" g="150" b="150" font="letterica16" align="c">ui_mm_repair</text>
 				<texture>ui_button_ordinary</texture>
 			</btn_repair>
-			<btn_repair_chip x="663" y="496" width="140" height="26">
-				<text r="150" g="150" b="150" font="letterica16" align="c">roguelike_repair_chip_btn</text>
-				<texture>ui_button_ordinary</texture>
-			</btn_repair_chip>
 			
 			<cont_inv x="41" y="126" width="281" height="217" stretch="1"/>
 			<cont_part x="72" y="382" width="218" height="111" stretch="1"/>

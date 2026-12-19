@@ -1,12 +1,14 @@
 --[[
     ui_roguelike_perks_tab.script
-    F4: pestana PDA "Perks".
+    F4: pestana PDA "Perks" (REDISENADA).
 
-    Layout: descripcion a la IZQUIEDA; a la DERECHA dos listas
-    separadas: perks de run (arriba) y perks de clase (abajo).
+    Layout: panel de DETALLE a la IZQUIEDA (nombre, nivel [x/max] y
+    descripcion del perk seleccionado) con botones COMPRAR y TALLER;
+    a la DERECHA dos listas: perks de run (arriba) y de clase (abajo).
 
-    Interaccion: primer clic selecciona y muestra la descripcion en
-    la izquierda; clic de nuevo sobre el MISMO perk lo compra.
+    Interaccion: un clic en la lista selecciona el perk y muestra su
+    detalle; el boton COMPRAR compra el perk seleccionado. Se elimino la
+    compra por doble clic para evitar compras accidentales.
     Todo defensivo con pcall.
 ]]
 
@@ -24,23 +26,28 @@ function ui_roguelike_perks_tab:__init() super()
     self:SetWndRect(Frect():set(0, 0, 1024, 768))
     self.entries_run = {}
     self.entries_class = {}
-    self.last_sel_run = -1
-    self.last_sel_class = -1
+    self.sel_kind = nil
+    self.sel_idx = -1
 
     local xml = CScriptXmlInit()
     xml:ParseFile("ui_roguelike_perks.xml")
 
-    self.info_wnd  = xml:InitTextWnd("perks_info", self)
-    self.msg_wnd   = xml:InitTextWnd("perks_msg", self)
-    self.cap_class = xml:InitTextWnd("cap_class", self)
-    self.list_run  = xml:InitListBox("list_run", self)
+    self.info_wnd   = xml:InitTextWnd("perks_info", self)
+    self.perk_name  = xml:InitTextWnd("perk_name", self)
+    self.perk_level = xml:InitTextWnd("perk_level", self)
+    self.perks_msg  = xml:InitTextWnd("perks_msg", self)
+    self.cap_class  = xml:InitTextWnd("cap_class", self)
+    self.list_run   = xml:InitListBox("list_run", self)
     self.list_class = xml:InitListBox("list_class", self)
-    self.btn_craft = xml:Init3tButton("btn_craft", self)
+    self.btn_buy    = xml:Init3tButton("btn_buy", self)
+    self.btn_craft  = xml:Init3tButton("btn_craft", self)
     self:Register(self.list_run, "list_run")
     self:Register(self.list_class, "list_class")
+    self:Register(self.btn_buy, "btn_buy")
     self:Register(self.btn_craft, "btn_craft")
     self:AddCallback("list_run", ui_events.LIST_ITEM_SELECT, self.OnSelectRun, self)
     self:AddCallback("list_class", ui_events.LIST_ITEM_SELECT, self.OnSelectClass, self)
+    self:AddCallback("btn_buy", ui_events.BUTTON_CLICKED, self.OnBuy, self)
     self:AddCallback("btn_craft", ui_events.BUTTON_CLICKED, self.OnOpenWorkshop, self)
 end
 
@@ -66,10 +73,27 @@ local function fill_list(list, entries)
     end
 end
 
+-- Panel de detalle izquierdo: nombre, nivel [x/max] y descripcion.
+-- e = nil -> estado vacio (hint).
+function ui_roguelike_perks_tab:show_detail(e)
+    if not e then
+        pcall(function() self.perk_name:SetText("") end)
+        pcall(function() self.perk_level:SetText("") end)
+        pcall(function() self.perks_msg:SetText(tr("roguelike_perks_hint")) end)
+        return
+    end
+    pcall(function() self.perk_name:SetText(tr(e.name_id)) end)
+    local lvl_txt = tr("roguelike_perk_level")
+        :gsub("%$N%$", tostring(e.level))
+        :gsub("%$MAX%$", tostring(e.max_level))
+    pcall(function() self.perk_level:SetText(lvl_txt) end)
+    pcall(function() self.perks_msg:SetText(tr(e.name_id .. "_desc")) end)
+end
+
 function ui_roguelike_perks_tab:Reset()
     if not self.list_run then return end
-    self.last_sel_run = -1
-    self.last_sel_class = -1
+    self.sel_kind = nil
+    self.sel_idx = -1
 
     local st = roguelike_core.get_raw_state()
     local class = st.class
@@ -103,10 +127,11 @@ function ui_roguelike_perks_tab:Reset()
         :gsub("%$CLASE%$", tostring(cls_name))
         :gsub("%$CLS%$", tostring(cls_pts))
     pcall(function() self.info_wnd:SetText(info) end)
-    pcall(function() self.msg_wnd:SetText(tr("roguelike_perks_hint")) end)
+
+    self:show_detail(nil)
 end
 
--- kind: "run" | "class"; list y entries correspondientes
+-- kind: "run" | "class"; un clic solo selecciona y muestra el detalle
 function ui_roguelike_perks_tab:OnSelect(kind)
     local list = kind == "run" and self.list_run or self.list_class
     local entries = kind == "run" and self.entries_run or self.entries_class
@@ -114,21 +139,9 @@ function ui_roguelike_perks_tab:OnSelect(kind)
     if not idx or idx < 0 then return end
     local e = entries[idx + 1]
     if not e then return end
-
-    local last = kind == "run" and self.last_sel_run or self.last_sel_class
-    if idx ~= last then
-        -- primer clic: solo mostrar descripcion a la izquierda
-        if kind == "run" then self.last_sel_run = idx else self.last_sel_class = idx end
-        pcall(function() self.msg_wnd:SetText(tr(e.name_id .. "_desc")) end)
-        return
-    end
-
-    -- segundo clic sobre el mismo perk: comprar
-    if kind == "run" then self.last_sel_run = -1 else self.last_sel_class = -1 end
-    local msg_id = roguelike_perks.buy(e.kind, e.class, e.id)
-    local msg = tr(msg_id):gsub("%$NAME%$", tr(e.name_id))
-    self:Reset()
-    pcall(function() self.msg_wnd:SetText(msg) end) -- Reset pisa el msg
+    self.sel_kind = kind
+    self.sel_idx = idx
+    self:show_detail(e)
 end
 
 function ui_roguelike_perks_tab:OnSelectRun()
@@ -137,4 +150,19 @@ end
 
 function ui_roguelike_perks_tab:OnSelectClass()
     self:OnSelect("class")
+end
+
+-- Boton COMPRAR: compra el perk seleccionado
+function ui_roguelike_perks_tab:OnBuy()
+    if not self.sel_kind then
+        pcall(function() self.perks_msg:SetText(tr("roguelike_perks_select_first")) end)
+        return
+    end
+    local entries = self.sel_kind == "run" and self.entries_run or self.entries_class
+    local e = entries[self.sel_idx + 1]
+    if not e then return end
+    local msg_id = roguelike_perks.buy(e.kind, e.class, e.id)
+    local msg = tr(msg_id):gsub("%$NAME%$", tr(e.name_id))
+    self:Reset() -- Reset pisa el panel de detalle; el mensaje va despues
+    pcall(function() self.perks_msg:SetText(msg) end)
 end

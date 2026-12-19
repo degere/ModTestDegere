@@ -39,7 +39,8 @@ local ACC_PER_TIER   = 0.08   -- fraccion de dispersion base menos por tier (min
 local CTRL_PER_TIER  = 0.04   -- recoil menos por tier (aditivo)
 local FIA_PER_TIER   = 0.15   -- fraccion de misfire menos por tier (min 5% base)
 local DUR_REGEN      = 0.003  -- condicion por segundo por tier dur
-local HEAL_REGEN     = 0.008  -- condicion por segundo por tier wpnheal
+local HEAL_REGEN     = 0.008  -- condicion por segundo por tier wpnheal (ya no aplica: wpnheal es consumible)
+local CURE_PER_TIER  = 0.05   -- CHIP_WPNHEAL: cura 5% de condicion por tier al USARLO (T1=5% ... T5=25%)
 
 -- ---------------------------------------------------------------------------
 -- Estado persistido: installed_chips[object_id] = { "sec_chip_1", ... }
@@ -112,30 +113,32 @@ end
 -- Chip de cadencia: rpm relativo a la base guardada
 local function apply_rof(obj, total_tiers)
     local id = obj:id()
-    local base = chip_bases[id]
-    if not base then
+    local base = chip_bases[id] or {}
+    chip_bases[id] = base
+    if base.rpm == nil then
         local rpm = 600
         pcall(function() rpm = obj:get_weapon_rpm() end)
-        base = { rpm = rpm }
-        chip_bases[id] = base
+        base.rpm = rpm
     end
     pcall(function() obj:set_weapon_rpm(base.rpm * (1 + ROF_PER_TIER * total_tiers)) end)
 end
 
--- Chip de precision: dispersion relativa a la base guardada
--- (Anomaly expose setter ABSOLUTO, no aditivo)
+-- Chip de precision: dispersion menos en grados (API aditiva nativa).
+-- NOTA: el engine solo expone add_weapon_dispersion (SIN getter/setter), asi
+-- que el ajuste es PLANO por tier en vez de proporcional a la base.
+-- applied_lv es VOLATIL (no se serializa): cuenta el total ya sumado por arma
+-- para no doble-contar al instalar otro chip; se resetea en reapply_all_chips.
+local ACC_DEG_PER_TIER = 0.10
+local applied_lv = {} -- [wpn_id] = { acc=n, mag=n }
 local function apply_acc(obj, total_tiers)
     local id = obj:id()
-    local base = chip_bases[id]
-    if not base then
-        local disp = 0.01
-        pcall(function() disp = obj:get_weapon_dispersion() end)
-        base = base or {}
-        base.disp = disp
-        chip_bases[id] = base
+    local st = applied_lv[id] or { acc = 0, mag = 0 }
+    applied_lv[id] = st
+    local prev = st.acc or 0
+    if total_tiers ~= prev then
+        pcall(function() obj:add_weapon_dispersion(-ACC_DEG_PER_TIER * (total_tiers - prev)) end)
+        st.acc = total_tiers
     end
-    local val = base.disp * math.max(0.1, 1 - ACC_PER_TIER * total_tiers)
-    pcall(function() obj:set_weapon_dispersion(val) end)
 end
 
 -- Chip de control: recoil menos
@@ -143,43 +146,37 @@ local function apply_ctrl(obj, tier)
     pcall(function() obj:add_weapon_recoil(-CTRL_PER_TIER * tier) end)
 end
 
--- Chip de cargador: proporcional al cargador base del arma.
--- Cada tier = +20% del tamano base (min. 1 bala). Rifle de 30 -> +6/tier,
--- T5 = +30 balas. Escopeta de 6 -> +1/tier. Proporcional, no plano.
-local MAG_PER_TIER_PCT = 0.20
+-- Chip de cargador: balas agregadas por tier (API aditiva nativa entera).
+-- NOTA: el engine solo expone add_weapon_mag_size (SIN getter/setter), asi
+-- que el ajuste es PLANO por tier en vez de proporcional a la base.
+local MAG_BALAS_PER_TIER = 2
 local function apply_mag(obj, total_tiers)
     local id = obj:id()
-    local base = chip_bases[id]
-    if not base then
-        local mag = 30
-        pcall(function() mag = obj:get_weapon_mag_size() end)
-        base = base or {}
-        base.mag = mag
-        chip_bases[id] = base
+    local st = applied_lv[id] or { acc = 0, mag = 0 }
+    applied_lv[id] = st
+    local prev = st.mag or 0
+    if total_tiers ~= prev then
+        pcall(function() obj:add_weapon_mag_size(MAG_BALAS_PER_TIER * (total_tiers - prev)) end)
+        st.mag = total_tiers
     end
-    local per_tier = math.max(1, math.floor(base.mag * MAG_PER_TIER_PCT + 0.5))
-    local target = base.mag + per_tier * total_tiers
-    pcall(function() obj:set_weapon_mag_size(target) end)
 end
 
--- Chip de fiabilidad: misfire relativo a la base guardada
--- (Anomaly: modelo start/end probability)
+-- Chip de fiabilidad: probabilidad de atasco proporcional a la base guardada.
+-- API real del engine: get_weapon_misfire() + set_weapon_misfire(prob) con
+-- probabilidad UNICA [0..1] (absoluta). base.mis se guarda la primera vez
+-- (valor vanilla) en chip_bases, que SI se serializa en el guardado: al
+-- cargar, las stats vuelven a vanilla = base.mis y se reaplica con factor.
 local function apply_fia(obj, total_tiers)
     local id = obj:id()
-    local base = chip_bases[id]
-    if not base then
-        local ms, me = 0.02, 0.2
-        pcall(function()
-            ms = obj:get_weapon_misfire_start()
-            me = obj:get_weapon_misfire_end()
-        end)
-        base = base or {}
-        base.mis_start = ms
-        base.mis_end = me
-        chip_bases[id] = base
+    local base = chip_bases[id] or {}
+    chip_bases[id] = base
+    if base.mis == nil then
+        local mis = 0.1
+        pcall(function() mis = obj:get_weapon_misfire() end)
+        base.mis = mis
     end
     local factor = math.max(0.05, 1 - FIA_PER_TIER * total_tiers)
-    pcall(function() obj:set_weapon_misfire(base.mis_start * factor, base.mis_end * factor) end)
+    pcall(function() obj:set_weapon_misfire(base.mis * factor) end)
 end
 
 -- Reaplicar TODOS los chips guardados de un item (al cargar partida)
@@ -206,6 +203,7 @@ end
 -- Reaplicar chips de todo el inventory del actor (primer tick tras cargar)
 function reapply_all_chips()
     if not db.actor then return end
+    applied_lv = {} -- stats de arma vuelven a base al cargar: recount desde 0
     pcall(function()
         db.actor:iterate_inventory(function(obj)
             if obj then reapply_item_chips(obj) end
@@ -224,6 +222,13 @@ function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
     local sec = obj_1:section()
     local typ, tier = parse_chip(sec)
     if not typ then return end -- no es un chip: seguir con otros handlers
+
+    -- CHIP_WPNHEAL es consumible: no se instala por arrastre.
+    -- Se usa desde el inventario (click derecho -> Usar) para curar el arma equipada.
+    if typ == "wpnheal" then
+        msg("roguelike_chip_use_hint")
+        return
+    end
 
     local target_ok = is_weapon(obj_2) or (typ == "dur" and is_outfit(obj_2))
     if not target_ok then return end
@@ -250,14 +255,59 @@ function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
     elseif typ == "ctrl" then apply_ctrl(obj_2, tier)
     elseif typ == "mag" then apply_mag(obj_2, sum_tiers(list, "mag"))
     elseif typ == "fia" then apply_fia(obj_2, sum_tiers(list, "fia"))
-    elseif typ == "wpnheal" then
-        pcall(function() obj_2:set_condition(1) end) -- reparacion instantanea
     end
     -- dur: solo registro; la regeneracion la hace on_frame_update
 
     pcall(function() alife_release(obj_1) end)
     msg("roguelike_chip_installed")
     log("instalado %s en %s (total %d chips)", sec, obj_2:section(), #list)
+end
+
+-- ---------------------------------------------------------------------------
+-- CHIP_WPNHEAL: item consumible (class II_FOOD). Al USARLO (inventario -> Usar)
+-- se dispara actor_on_item_before_use: veto el "eat" vanilla, curamos el arma
+-- equipada actual en 5% por tier y consumimos el chip manualmente.
+-- ---------------------------------------------------------------------------
+function on_item_before_use(obj, flags)
+    if not obj or not flags then return end
+    local typ, tier = parse_chip(obj:section())
+    if typ ~= "wpnheal" then return end -- otros items: flujo vanilla
+
+    flags.ret_value = false -- veto el eat vanilla: manejamos el consumo ourselves
+
+    if not db.actor then return end
+
+    -- Recolectar equipados reparables. Slots validos (segun _g.script SCANNED_SLOTS):
+    -- 2/3 = armas, 7 = armadura, 12 = casco. active_item() cubre el cuchillo (slot 1)
+    -- u otro item en mano. Curamos el MAS DAÑADO de todos (cond < 1).
+    -- NOTA: item_in_slot no valida rango en el engine: solo slots de esta lista.
+    local target, target_cond = nil, 1
+    local function consider(it)
+        if not it then return end
+        local cond = 1
+        pcall(function() cond = it:condition() end)
+        if cond < target_cond then target, target_cond = it, cond end
+    end
+    pcall(function() consider(db.actor:active_item()) end)
+    for _, slot in ipairs({2, 3, 7, 12}) do
+        pcall(function() consider(db.actor:item_in_slot(slot)) end)
+    end
+
+    if not target then
+        msg("roguelike_chip_heal_no_weapon")
+        return
+    end
+    if target_cond >= 1 then
+        msg("roguelike_chip_heal_full")
+        return
+    end
+    local cond = target_cond
+    local amount = CURE_PER_TIER * tier
+    local new_cond = math.min(1, cond + amount)
+    pcall(function() target:set_condition(new_cond) end)
+    pcall(function() alife_release(obj) end) -- consumir chip
+    msg("roguelike_chip_heal_used")
+    log("wpnheal usado: +%d%% condicion en %s (tier %d)", amount * 100, target:section(), tier)
 end
 
 -- ---------------------------------------------------------------------------
@@ -278,7 +328,6 @@ function on_frame_update()
             local list = installed_chips[obj:id()]
             if list and #list > 0 then
                 local rate = DUR_REGEN * sum_tiers(list, "dur")
-                           + HEAL_REGEN * sum_tiers(list, "wpnheal")
                 if rate > 0 then
                     local cond = obj:condition()
                     if cond and cond < 1 then
