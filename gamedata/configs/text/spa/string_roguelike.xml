@@ -989,16 +989,4 @@
   <string id="roguelike_perk_cls_r_chemburn_desc">
     <text>+15% contra daño químico por rango (rifle; tope 60%)</text>
   </string>
-  <string id="roguelike_chip_dmg_inestable">
-    <text>Chip inestable de daño</text>
-  </string>
-  <string id="roguelike_chip_dmg_inestable_description">
-    <text>Daño altísimo (nivel 5). Costo: +30% de fallos y se rompe tras 20 bajas.</text>
-  </string>
-  <string id="roguelike_chip_warning">
-    <text>Chip inestable cerca de romperse</text>
-  </string>
-  <string id="roguelike_chip_broken">
-    <text>Chip inestable roto</text>
-  </string>
 </string_table>

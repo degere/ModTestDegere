@@ -66,7 +66,6 @@ end
 local function npc_on_death_callback(victim, who)
     pcall(function() roguelike_progression.on_npc_death(victim, who) end)
     pcall(function() roguelike_loot.on_npc_death(victim, who) end)
-    pcall(function() roguelike_chips.on_npc_death(victim, who) end) -- F4.4 usos
     pcall(function() roguelike_run.on_actor_death(victim, who) end)
 end
 
@@ -83,7 +82,6 @@ end
 local function monster_on_death_callback(victim, who)
     pcall(function() roguelike_progression.on_npc_death(victim, who) end)
     pcall(function() roguelike_loot.on_npc_death(victim, who) end)
-    pcall(function() roguelike_chips.on_npc_death(victim, who) end) -- F4.4 usos
 end
 
 local function monster_on_net_spawn(npc, server_obj)
