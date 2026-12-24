@@ -1,15 +1,17 @@
 --[[
     ui_roguelike_perks_tab.script
-    F4: pestana PDA "Perks" (REDISENADA).
+    F4: pestana PDA "Perks" redisenada al estilo Skill System PDA
+    (addon Eslider sobre Haruka Skill System).
 
-    Layout: panel de DETALLE a la IZQUIEDA (nombre, nivel [x/max] y
-    descripcion del perk seleccionado) con botones COMPRAR y TALLER;
-    a la DERECHA dos listas: perks de run (arriba) y de clase (abajo).
+    IZQUIEDA: dos listas con filas al estilo "skills" de la referencia:
+      boton de fila + icono + nombre (color de rama) + barra de afiliidad
+      + porcentaje. Un clic selecciona el perk (marca de verificacion).
+    DERECHA: panel de detalle con titulo graffiti32, icono, descripcion,
+      barra de afiliidad de la rama, puntos disponibles y boton grande
+      COMPRAR; abajo Taller y Tienda.
+    Abajo: linea de mensajes.
 
-    Interaccion: un clic en la lista selecciona el perk y muestra su
-    detalle; el boton COMPRAR compra el perk seleccionado. Se elimino la
-    compra por doble clic para evitar compras accidentales.
-    Todo defensivo con pcall.
+    Todo defensivo con pcall en las acciones externas.
 ]]
 
 local SINGLETON = nil
@@ -22,41 +24,101 @@ end
 
 class "ui_roguelike_perks_tab" (CUIScriptWnd)
 
-function ui_roguelike_perks_tab:__init() super()
+-- Iconos de las texturas Haruka / Skills Expansion, mapeados por efecto.
+local ICON_BY_EFFECT = {
+    WeaponDamage      = "ui_traits_icon_predator",
+    WeaponAcc         = "ui_traits_icon_sidearm_quickdraw",
+    WeaponCtrl        = "ui_traits_icon_melee_defense",
+    WeaponRof         = "ui_traits_icon_small_guns_reload",
+    WeaponFia         = "ui_traits_icon_bloodlust",
+    WeaponMag         = "ui_skills_icon_magloading",
+    WeaponBulletSpeed = "ui_traits_icon_sprinter",
+    MaxWeight         = "ui_traits_icon_pack_mule",
+    MoveRun           = "ui_traits_icon_strider",
+    MoveSprint        = "ui_traits_icon_sprinter",
+    MoveJump          = "ui_traits_icon_strider",
+    RadiationImmunity = "ui_skills_icon_survival",
+    TelepaticImmunity = "ui_traits_icon_psy_resist_controller",
+    BurnImmunity      = "ui_traits_icon_mutant_resist",
+    ExplImmunity      = "ui_traits_icon_thick_skull",
+    ShockImmunity     = "ui_traits_icon_thick_skull",
+    WoundImmunity     = "ui_traits_icon_melee_defense",
+    WearRegen         = "ui_traits_icon_tinkering_armor",
+    PowerRestore      = "ui_skills_icon_medicine",
+    HpRestore         = "ui_skills_icon_medicine",
+}
+local ICON_BY_BRANCH = {
+    combat   = "ui_skills_icon_strength",
+    survival = "ui_skills_icon_survival",
+}
+
+local function tr(id)
+    return game.translate_string(id)
+end
+
+local function icon_for(e)
+    return ICON_BY_EFFECT[e.effect] or ICON_BY_BRANCH[e.branch] or "ui_skills_icon_survival"
+end
+
+local function branch_color(branch)
+    return (branch == "combat") and "%c[220,90,70]" or "%c[90,200,120]"
+end
+
+-- Progreso de afiliidad hacia el siguiente nivel (0..1) y texto de porcentaje.
+-- e.affinity_req ya viene calculado por get_entries() para el nivel siguiente.
+local function perk_progress(e)
+    if e.level >= e.max_level then
+        return 1, "MAX"
+    end
+    local req = e.affinity_req or 0
+    local have = e.affinity or 0
+    local progress = (req > 0) and (have / req) or 1
+    if progress < 0 then progress = 0 end
+    if progress > 1 then progress = 1 end
+    return progress, string.format("%d%%", math.floor(progress * 100))
+end
+
+function ui_roguelike_perks_tab:__init()
+    super()
     self:SetWndRect(Frect():set(0, 0, 1024, 768))
-    self.entries_run = {}
-    self.entries_class = {}
     self.sel_kind = nil
     self.sel_idx = -1
+    self.rows_run = {}
+    self.rows_class = {}
 
-    local xml = CScriptXmlInit()
-    xml:ParseFile("ui_roguelike_perks.xml")
+    self.xml = CScriptXmlInit()
+    self.xml:ParseFile("ui_roguelike_perks.xml")
 
-    self.info_wnd   = xml:InitTextWnd("perks_info", self)
-    self.perk_name  = xml:InitTextWnd("perk_name", self)
-    self.perk_level = xml:InitTextWnd("perk_level", self)
-    self.perks_msg  = xml:InitTextWnd("perks_msg", self)
-    self.cap_class  = xml:InitTextWnd("cap_class", self)
-    self.list_run   = xml:InitListBox("list_run", self)
-    self.list_class = xml:InitListBox("list_class", self)
-    self.btn_buy    = xml:Init3tButton("btn_buy", self)
-    self.btn_craft  = xml:Init3tButton("btn_craft", self)
-    self.btn_shop   = xml:Init3tButton("btn_shop", self)
-    self:Register(self.list_run, "list_run")
-    self:Register(self.list_class, "list_class")
+    self.info_wnd      = self.xml:InitTextWnd("perks_info", self)
+    self.msg_wnd       = self.xml:InitTextWnd("perks_msg", self)
+    self.cap_run       = self.xml:InitTextWnd("cap_run", self)
+    self.cap_class     = self.xml:InitTextWnd("cap_class", self)
+    self.scroll_run    = self.xml:InitScrollView("scroll_run", self)
+    self.scroll_class  = self.xml:InitScrollView("scroll_class", self)
+    self.scroll_run:Clear()
+    self.scroll_class:Clear()
+
+    -- detalle
+    self.perk_title     = self.xml:InitTextWnd("perk_title", self)
+    self.perk_level     = self.xml:InitTextWnd("perk_level", self)
+    self.perk_icon      = self.xml:InitStatic("perk_icon", self)
+    self.perks_desc     = self.xml:InitTextWnd("perks_desc", self)
+    self.affinity_title = self.xml:InitTextWnd("affinity_title", self)
+    self.affinity_bar   = self.xml:InitProgressBar("affinity_bar", self)
+    self.perk_pts       = self.xml:InitTextWnd("perk_pts", self)
+
+    self.btn_buy   = self.xml:Init3tButton("btn_buy", self)
+    self.btn_craft = self.xml:Init3tButton("btn_craft", self)
+    self.btn_shop  = self.xml:Init3tButton("btn_shop", self)
     self:Register(self.btn_buy, "btn_buy")
     self:Register(self.btn_craft, "btn_craft")
     self:Register(self.btn_shop, "btn_shop")
-    self:AddCallback("list_run", ui_events.LIST_ITEM_SELECT, self.OnSelectRun, self)
-    self:AddCallback("list_class", ui_events.LIST_ITEM_SELECT, self.OnSelectClass, self)
     self:AddCallback("btn_buy", ui_events.BUTTON_CLICKED, self.OnBuy, self)
     self:AddCallback("btn_craft", ui_events.BUTTON_CLICKED, self.OnOpenWorkshop, self)
     self:AddCallback("btn_shop", ui_events.BUTTON_CLICKED, self.OnOpenShop, self)
 end
 
 -- Abrir el taller de crafteo desde el PDA (F5).
--- El taller vanilla se abre con mechanic=nil (patron del debug launcher);
--- los flags de toolkits en false usan los kits que tenga el actor.
 function ui_roguelike_perks_tab:OnOpenWorkshop()
     pcall(function() hide_hud_pda() end)
     pcall(function()
@@ -64,82 +126,141 @@ function ui_roguelike_perks_tab:OnOpenWorkshop()
     end)
 end
 
-local function tr(id)
-    return game.translate_string(id)
-end
-
 -- Abrir el comercio del mercader mas cercano desde la pestaña Perks.
 function ui_roguelike_perks_tab:OnOpenShop()
     local call_ok, opened, msg = pcall(function()
-        if not roguelike_core or not roguelike_core.is_mode_active()
-            or not roguelike_core.is_mode_active() then
+        if not roguelike_core or not roguelike_core.is_mode_active() then
             return false, "roguelike_shop_mode_off"
         end
         return roguelike_trade.open_nearest_shop()
     end)
     if not call_ok or not opened then
         local id = (call_ok and msg) or "roguelike_shop_error"
-        pcall(function() self.perks_msg:SetText(tr(id)) end)
+        pcall(function() self.msg_wnd:SetText(tr(id)) end)
         return
     end
-    pcall(function() self.perks_msg:SetText(tr("roguelike_shop_opening")) end)
+    pcall(function() self.msg_wnd:SetText(tr("roguelike_shop_opening")) end)
 end
 
-local function fill_list(list, entries)
-    list:RemoveAll()
-    for _, e in ipairs(entries) do
-        local label = tr(e.name_id) .. "  [" .. tostring(e.level) .. "/" .. tostring(e.max_level) .. "]"
-        if e.branch then label = label .. " - " .. tr("roguelike_branch_" .. e.branch) end
-        list:AddTextItem(label)
+-- Crea una fila de lista (plantilla "st" del XML) y la agrega al scroll.
+function ui_roguelike_perks_tab:create_row(kind, idx, e, scroll)
+    local st = self.xml:InitStatic("st", nil)
+    local row = {
+        data = e,
+        btn = self.xml:Init3tButton("rowbtn", st),
+        icon = self.xml:InitStatic("row_icon", st),
+        name = self.xml:InitStatic("row_name", st),
+        mark = self.xml:InitStatic("row_mark", st),
+        bar = self.xml:InitProgressBar("row_bar", st),
+        percent = self.xml:InitStatic("row_percent", st),
+    }
+    row.icon:InitTexture(icon_for(e))
+    row.name:TextControl():SetText(
+        branch_color(e.branch) .. tr(e.name_id)
+        .. "%c[220,220,220] - lvl " .. tostring(e.level) .. "/" .. tostring(e.max_level))
+    local progress, pct = perk_progress(e)
+    row.bar:SetProgressPos(progress)
+    row.percent:TextControl():SetText(pct)
+    row.mark:InitTexture("ui_ut_traits_listbtn_check")
+    row.mark:Show(false)
+
+    local btn_name = "row_btn_" .. kind .. "_" .. tostring(idx)
+    self:Register(row.btn, btn_name)
+    local wrapper = function() self:OnRowSelect(kind, idx) end
+    self:AddCallback(btn_name, ui_events.BUTTON_CLICKED, wrapper, self)
+
+    scroll:AddWindow(st, true)
+    st:SetAutoDelete(true)
+    return row
+end
+
+-- Seleccion de fila: marca de verificacion y panel de detalle.
+function ui_roguelike_perks_tab:OnRowSelect(kind, idx)
+    self.sel_kind = kind
+    self.sel_idx = idx
+    for _, r in ipairs(self.rows_run) do r.mark:Show(false) end
+    for _, r in ipairs(self.rows_class) do r.mark:Show(false) end
+    local rows = (kind == "run") and self.rows_run or self.rows_class
+    local row = rows[idx + 1]
+    if row then
+        row.mark:Show(true)
+        self:show_detail(row.data)
     end
 end
 
--- Panel de detalle izquierdo: nombre, nivel [x/max] y descripcion.
--- e = nil -> estado vacio (hint).
+-- Panel de detalle derecho. e = nil -> estado vacio (hint).
 function ui_roguelike_perks_tab:show_detail(e)
     if not e then
-        pcall(function() self.perk_name:SetText("") end)
+        pcall(function() self.perk_title:SetText("") end)
         pcall(function() self.perk_level:SetText("") end)
-        pcall(function() self.perks_msg:SetText(tr("roguelike_perks_hint")) end)
+        pcall(function() self.perks_desc:SetText(tr("roguelike_perks_hint")) end)
+        pcall(function() self.affinity_title:SetText("") end)
+        pcall(function() self.affinity_bar:SetProgressPos(0) end)
+        pcall(function() self.perk_pts:SetText(self:info_text()) end)
+        pcall(function() self.btn_buy:TextControl():SetText(tr("roguelike_perk_buy_btn")) end)
         return
     end
-    pcall(function() self.perk_name:SetText(tr(e.name_id)) end)
+    pcall(function() self.perk_title:SetText(tr(e.name_id)) end)
+    pcall(function() self.perk_icon:InitTexture(icon_for(e)) end)
+
     local lvl_txt = tr("roguelike_perk_level")
         :gsub("%$N%$", tostring(e.level))
         :gsub("%$MAX%$", tostring(e.max_level))
-    if e.branch then
-        -- Rama con color y progreso de afinidad (OK si ya cumple el requisito)
-        local col = (e.branch == "combat") and "%c[220,90,70]" or "%c[90,200,120]"
-        local req = e.affinity_req or 0
-        local have = e.affinity or 0
-        local mark = (req == 0 or have >= req) and " OK" or ""
-        lvl_txt = lvl_txt .. " - " .. col .. tr("roguelike_branch_" .. e.branch)
-            .. "%c[210,210,210] " .. tostring(have) .. "/" .. tostring(req) .. mark
-    end
+    lvl_txt = lvl_txt .. "\n" .. branch_color(e.branch) .. tr("roguelike_branch_" .. e.branch) .. "%c[210,210,210]"
     pcall(function() self.perk_level:SetText(lvl_txt) end)
-    pcall(function() self.perks_msg:SetText(tr(e.name_id .. "_desc")) end)
+    pcall(function() self.perks_desc:SetText(tr(e.name_id .. "_desc")) end)
+
+    local progress = perk_progress(e)
+    local req = e.affinity_req or 0
+    local have = e.affinity or 0
+    local cap = tr("roguelike_affinity_cap")
+    pcall(function()
+        self.affinity_title:SetText(cap .. ": " .. tr("roguelike_branch_" .. e.branch)
+            .. " " .. tostring(have) .. "/" .. tostring(req))
+    end)
+    pcall(function() self.affinity_bar:SetProgressPos(progress) end)
+
+    local pts = (e.kind == "run") and roguelike_perks.run_points_available()
+        or roguelike_perks.class_points_available(e.class)
+    pcall(function() self.perk_pts:SetText(tr("roguelike_perk_pts"):gsub("%$PTS%$", tostring(pts))) end)
+
+    local btn_id = (e.level >= e.max_level) and "roguelike_btn_max" or "roguelike_perk_buy_btn"
+    pcall(function() self.btn_buy:TextControl():SetText(tr(btn_id)) end)
+end
+
+function ui_roguelike_perks_tab:info_text()
+    local st = roguelike_core.get_raw_state()
+    local class = st.class
+    local run_pts = roguelike_perks.run_points_available()
+    local cls_pts = class and roguelike_perks.class_points_available(class) or 0
+    local cls_name = class and tr("roguelike_class_" .. class) or "-"
+    return tr("roguelike_perks_info")
+        :gsub("%$RUN%$", tostring(run_pts))
+        :gsub("%$CLASE%$", cls_name)
+        :gsub("%$CLS%$", tostring(cls_pts))
 end
 
 function ui_roguelike_perks_tab:Reset()
-    if not self.list_run then return end
+    if not self.scroll_run then return end
     self.sel_kind = nil
     self.sel_idx = -1
+    self.scroll_run:Clear()
+    self.scroll_class:Clear()
+    self.rows_run = {}
+    self.rows_class = {}
 
     local st = roguelike_core.get_raw_state()
     local class = st.class
 
-    -- separar por kind: run arriba, clase abajo
-    self.entries_run = {}
-    self.entries_class = {}
     for _, e in ipairs(roguelike_perks.get_entries(class)) do
         if e.kind == "run" then
-            self.entries_run[#self.entries_run + 1] = e
+            local idx = #self.rows_run + 1
+            self.rows_run[idx] = self:create_row("run", idx, e, self.scroll_run)
         else
-            self.entries_class[#self.entries_class + 1] = e
+            local idx = #self.rows_class + 1
+            self.rows_class[idx] = self:create_row("class", idx, e, self.scroll_class)
         end
     end
-    fill_list(self.list_run, self.entries_run)
-    fill_list(self.list_class, self.entries_class)
 
     -- caption de la lista de clase
     local cap = "-"
@@ -148,51 +269,24 @@ function ui_roguelike_perks_tab:Reset()
     end
     pcall(function() self.cap_class:SetText(cap) end)
 
-    -- linea de puntos (arriba)
-    local run_pts = roguelike_perks.run_points_available()
-    local cls_pts = class and roguelike_perks.class_points_available(class) or 0
-    local cls_name = class and tr("roguelike_class_" .. class) or "-"
-    local info = tr("roguelike_perks_info")
-        :gsub("%$RUN%$", tostring(run_pts))
-        :gsub("%$CLASE%$", tostring(cls_name))
-        :gsub("%$CLS%$", tostring(cls_pts))
-    pcall(function() self.info_wnd:SetText(info) end)
+    pcall(function() self.info_wnd:SetText(self:info_text()) end)
+    pcall(function() self.msg_wnd:SetText("") end)
 
     self:show_detail(nil)
 end
 
--- kind: "run" | "class"; un clic solo selecciona y muestra el detalle
-function ui_roguelike_perks_tab:OnSelect(kind)
-    local list = kind == "run" and self.list_run or self.list_class
-    local entries = kind == "run" and self.entries_run or self.entries_class
-    local idx = list:GetSelectedIndex()
-    if not idx or idx < 0 then return end
-    local e = entries[idx + 1]
-    if not e then return end
-    self.sel_kind = kind
-    self.sel_idx = idx
-    self:show_detail(e)
-end
-
-function ui_roguelike_perks_tab:OnSelectRun()
-    self:OnSelect("run")
-end
-
-function ui_roguelike_perks_tab:OnSelectClass()
-    self:OnSelect("class")
-end
-
--- Boton COMPRAR: compra el perk seleccionado
+-- Boton COMPRAR: compra el perk seleccionado.
 function ui_roguelike_perks_tab:OnBuy()
     if not self.sel_kind then
-        pcall(function() self.perks_msg:SetText(tr("roguelike_perks_select_first")) end)
+        pcall(function() self.msg_wnd:SetText(tr("roguelike_perks_select_first")) end)
         return
     end
-    local entries = self.sel_kind == "run" and self.entries_run or self.entries_class
-    local e = entries[self.sel_idx + 1]
-    if not e then return end
+    local rows = (self.sel_kind == "run") and self.rows_run or self.rows_class
+    local row = rows[self.sel_idx + 1]
+    if not row then return end
+    local e = row.data
     local msg_id = roguelike_perks.buy(e.kind, e.class, e.id)
     local msg = tr(msg_id):gsub("%$NAME%$", tr(e.name_id))
     self:Reset() -- Reset pisa el panel de detalle; el mensaje va despues
-    pcall(function() self.perks_msg:SetText(msg) end)
+    pcall(function() self.msg_wnd:SetText(msg) end)
 end

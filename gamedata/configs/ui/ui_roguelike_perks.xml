@@ -1,90 +1,109 @@
 <?xml version="1.0" encoding="utf-8"?>
 <w>
-	<!-- Roguelike mod (F4 expansion): pestana PDA Perks REDISENADA.
-	     IZQUIEDA: panel de DETALLE del perk seleccionado (nombre, nivel,
-	     descripcion) + botones Comprar y Taller.
-	     DERECHA: lista de perks de run (arriba, mas alta) y de clase (abajo).
-	     Interaccion: un clic selecciona; el botonComprar compra. -->
-	<frame1 x="28" y="41" width="764" height="90" stretch="1">
-		<texture>ui_inGame2_pda_buttons_background</texture>
-		<caption x="28" y="100" width="764" height="30">
-			<text font="letterica18" align="c" x="0" y="0" r="170" g="170" b="170">pda_perks_title</text>
-		</caption>
-	</frame1>
+	<!-- Roguelike mod (F4): pestana PDA "Perks" redisenada al estilo
+	     Skill System PDA (Eslider/Haruka).
+	     IZQUIEDA: dos listas con filas (icono + nombre + barra de afiliidad + %).
+	     DERECHA: detalle del perk seleccionado (titulo graffiti32, icono,
+	     descripcion, barra de afiliidad, puntos) + boton grande Comprar
+	     y botones Taller/Tienda.
+	     Texturas: ui_haruka_skills(_bar).dds, ui_icons_skills.dds,
+	     ui_icons_ut_skills.dds, ui_buttons_ut_traits.dds,
+	     ui_icons_ut_traits.dds (ver configs/ui/textures_descr/). -->
 
-	<perks_info x="42" y="50" width="736" height="40" stretch="1">
-		<text font="letterica16" r="255" g="205" b="80" align="l" vert_align="c"/>
+	<!-- Titulo -->
+	<frame1 x="28" y="41" width="764" height="64" stretch="1">
+		<texture>ui_inGame2_pda_buttons_background</texture>
+	</frame1>
+	<caption x="28" y="41" width="764" height="64" stretch="1">
+		<text font="graffiti32" align="c" vert_align="c" r="200" g="200" b="200">pda_perks_title</text>
+	</caption>
+	<perks_info x="42" y="107" width="736" height="28" stretch="1">
+		<text font="letterica18" r="255" g="205" b="80" align="l" vert_align="c"/>
 	</perks_info>
 
-	<frame2 x="28" y="137" width="764" height="571" stretch="1">
+	<!-- Panel IZQUIEDA: listas -->
+	<frame_list x="28" y="141" width="340" height="467" stretch="1">
 		<texture>ui_inGame2_pda_buttons_background</texture>
-	</frame2>
+	</frame_list>
+	<cap_run x="42" y="149" width="312" height="20" stretch="1">
+		<text font="letterica16" r="255" g="205" b="80" align="l" vert_align="c">roguelike_perks_run_cap</text>
+	</cap_run>
+	<scroll_run x="42" y="173" width="312" height="200" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0" always_show_scroll="0"/>
+	<cap_class x="42" y="381" width="312" height="20" stretch="1">
+		<text font="letterica16" r="120" g="180" b="255" align="l" vert_align="c"/>
+	</cap_class>
+	<scroll_class x="42" y="405" width="312" height="190" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0" always_show_scroll="0"/>
 
-	<border x="42" y="162" width="738" height="520" stretch="1">
-		<auto_frameline x="0" y="0" width="738" height="1" vertical="0">
-			<texture>ui_inGame2_pda_line_horizontal</texture>
-		</auto_frameline>
-		<auto_frameline x="0" y="520" width="738" height="1" vertical="0">
-			<texture>ui_inGame2_pda_line_horizontal</texture>
-		</auto_frameline>
-		<auto_frameline x="0" y="1" width="1" height="519" vertical="1">
-			<texture>ui_inGame2_pda_line_vertical</texture>
-		</auto_frameline>
-		<auto_frameline x="739" y="1" width="1" height="519" vertical="1">
-			<texture>ui_inGame2_pda_line_vertical</texture>
-		</auto_frameline>
-		<!-- Divisor vertical: detalle (izq) | listas (der); x relativo al border -->
-		<auto_frameline x="330" y="1" width="1" height="519" vertical="1">
-			<texture>ui_inGame2_pda_line_vertical</texture>
-		</auto_frameline>
-	</border>
+	<!-- Plantilla de fila (estilo skills del PDA de referencia):
+	     boton de fila + icono + nombre + barra + porcentaje + marca de seleccion -->
+	<st x="0" y="0" width="300" height="64"/>
+	<rowbtn x="0" y="0" width="300" height="64" stretch="1">
+		<texture>ui_ut_traits_listbtn_e</texture>
+	</rowbtn>
+	<row_icon x="6" y="12" width="40" height="40" stretch="1"/>
+	<row_name x="56" y="2" width="200" height="20" stretch="1">
+		<text r="220" g="220" b="220" font="letterica16" align="l" vert_align="c" complex_mode="1"/>
+	</row_name>
+	<row_mark x="262" y="2" width="24" height="24" stretch="1"/>
+	<row_bar x="56" y="26" width="236" height="16" horz="1" min="0" max="1" stretch="1">
+		<progress>
+			<texture>ui\ui_haruka_skills_bar.dds</texture>
+		</progress>
+		<background>
+			<texture>ui_skills_progress_bar_background</texture>
+		</background>
+	</row_bar>
+	<row_percent x="56" y="44" width="236" height="18" stretch="1">
+		<text complex_mode="1" r="200" g="150" b="100" align="r" vert_align="c" font="letterica16"/>
+	</row_percent>
 
-	<!-- Izquierda: DETALLE del perk seleccionado -->
-	<cap_detail x="52" y="164" width="310" height="18" stretch="1">
-		<text font="letterica16" r="255" g="205" b="80" align="l" vert_align="c">roguelike_perk_detail_cap</text>
-	</cap_detail>
-	<perk_name x="52" y="186" width="310" height="24" stretch="1">
-		<text font="letterica18" r="255" g="205" b="80" align="l" vert_align="c"/>
-	</perk_name>
-	<perk_level x="52" y="212" width="310" height="20" stretch="1">
-		<text font="letterica16" r="210" g="210" b="210" align="l" vert_align="c" complex_mode="1"/>
+	<!-- Panel DERECHA: detalle -->
+	<frame_details x="376" y="141" width="416" height="467" stretch="1">
+		<texture>ui_inGame2_pda_buttons_background</texture>
+	</frame_details>
+	<perk_title x="392" y="151" width="384" height="36" stretch="1">
+		<text font="graffiti32" align="c" vert_align="c" r="200" g="200" b="200"/>
+	</perk_title>
+	<perk_level x="392" y="193" width="160" height="48" stretch="1">
+		<text font="letterica18" r="210" g="210" b="210" align="l" vert_align="c" complex_mode="1"/>
 	</perk_level>
-	<perks_msg x="52" y="238" width="310" height="382" stretch="1">
+	<perk_icon x="560" y="193" width="48" height="48" stretch="1"/>
+	<perks_desc x="392" y="250" width="384" height="180" stretch="1">
 		<text font="letterica16" color="ui_6" complex_mode="1" align="l" vert_align="t" x="5" y="6"/>
-	</perks_msg>
-
-	<!-- Botones: Comprar, Taller y Tienda -->
-	<btn_buy x="52" y="630" width="95" height="30" stretch="1">
-		<texture_t>ui_inGame2_pda_button</texture_t>
-		<texture_e>ui_inGame2_pda_button</texture_e>
-		<texture_h>ui_inGame2_pda_button</texture_h>
-		<text align="c" vert_align="c" font="letterica16">roguelike_perk_buy_btn</text>
+	</perks_desc>
+	<affinity_title x="392" y="436" width="384" height="18" stretch="1">
+		<text font="letterica16" r="200" g="200" b="200" align="l" vert_align="c"/>
+	</affinity_title>
+	<affinity_bar x="392" y="456" width="384" height="20" horz="1" min="0" max="1" stretch="1">
+		<progress>
+			<texture>ui\ui_haruka_skills_bar.dds</texture>
+		</progress>
+		<background>
+			<texture>ui_skills_progress_bar_background</texture>
+		</background>
+	</affinity_bar>
+	<perk_pts x="392" y="484" width="384" height="24" stretch="1">
+		<text font="letterica18" r="255" g="205" b="80" align="l" vert_align="c"/>
+	</perk_pts>
+	<btn_buy x="392" y="516" width="384" height="40" stretch="1" frame_mode="0">
+		<texture>ui_inGame2_pda_button</texture>
+		<text align="c" vert_align="c" font="letterica25">roguelike_perk_buy_btn</text>
 	</btn_buy>
-	<btn_craft x="157" y="630" width="95" height="30" stretch="1">
+	<btn_craft x="392" y="564" width="186" height="32" stretch="1">
 		<texture_t>ui_inGame2_pda_button</texture_t>
 		<texture_e>ui_inGame2_pda_button</texture_e>
 		<texture_h>ui_inGame2_pda_button</texture_h>
 		<text align="c" vert_align="c" font="letterica16">roguelike_open_workshop_short</text>
 	</btn_craft>
-	<btn_shop x="262" y="630" width="95" height="30" stretch="1">
+	<btn_shop x="590" y="564" width="186" height="32" stretch="1">
 		<texture_t>ui_inGame2_pda_button</texture_t>
 		<texture_e>ui_inGame2_pda_button</texture_e>
 		<texture_h>ui_inGame2_pda_button</texture_h>
 		<text align="c" vert_align="c" font="letterica16">roguelike_shop_open</text>
 	</btn_shop>
 
-	<!-- Derecha: listas de perks -->
-	<cap_run x="384" y="172" width="380" height="20" stretch="1">
-		<text font="letterica16" r="255" g="205" b="80" align="l" vert_align="c">roguelike_perks_run_cap</text>
-	</cap_run>
-	<list_run x="384" y="196" width="380" height="280" item_height="22" can_select="1" always_show_scroll="1">
-		<font font="letterica16" r="235" g="235" b="235"/>
-	</list_run>
-
-	<cap_class x="384" y="486" width="380" height="20" stretch="1">
-		<text font="letterica16" r="120" g="180" b="255" align="l" vert_align="c"/>
-	</cap_class>
-	<list_class x="384" y="510" width="380" height="164" item_height="22" can_select="1" always_show_scroll="1">
-		<font font="letterica16" r="200" g="215" b="255"/>
-	</list_class>
+	<!-- Linea de mensajes (compras, tienda, etc.) -->
+	<perks_msg x="28" y="615" width="764" height="40" stretch="1">
+		<text font="letterica16" color="ui_6" complex_mode="1" align="c" vert_align="c"/>
+	</perks_msg>
 </w>

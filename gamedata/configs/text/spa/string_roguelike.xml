@@ -749,4 +749,13 @@
   <string id="roguelike_death_new_seed">
     <text>Nueva run con otra semilla</text>
   </string>
+  <string id="roguelike_affinity_cap">
+    <text>Afinidad de rama</text>
+  </string>
+  <string id="roguelike_perk_pts">
+    <text>Puntos: $PTS$</text>
+  </string>
+  <string id="roguelike_btn_max">
+    <text>Máx.</text>
+  </string>
 </string_table>

@@ -44,3 +44,7 @@ backups/
 
 # --- Python ---
 __pycache__/
+
+# --- Paquete standalone local ( staging de deploy; no versionar ) ---
+standalone/
+tools/*.exit

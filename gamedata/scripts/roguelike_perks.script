@@ -249,6 +249,7 @@ function get_entries(class)
         local p = BY_ID[e.id]
         if p then
             e.branch = p.branch
+            e.effect = p.effect
             e.affinity = affinity[p.branch] or 0
             e.affinity_req = affinity_req((e.level or 0) + 1)
         end
