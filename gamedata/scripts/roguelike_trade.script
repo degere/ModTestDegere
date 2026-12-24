@@ -177,6 +177,20 @@ local function install_price_wrapper()
                 factor = factor * (1 - 0.08 * reg_lv)
                 if factor < 0.05 then factor = 0.05 end
             end
+            -- Reputacion de faccion (F4.6): mejor/peor precio con mercenarios
+            pcall(function()
+                local obj = level.object_by_id(npc_id)
+                local comm = obj and obj:character_community()
+                if comm and roguelike_reputation and roguelike_reputation.is_tracked(comm) then
+                    local tier = roguelike_reputation.tier_of(comm)
+                    if tier == "aliado" then
+                        factor = factor * 0.9
+                    elseif tier == "hostil" then
+                        factor = factor * 1.2
+                    end
+                    if factor < 0.05 then factor = 0.05 end
+                end
+            end)
             return factor
         end
         return factor

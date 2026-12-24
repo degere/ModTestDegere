@@ -989,4 +989,34 @@
   <string id="roguelike_perk_cls_r_chemburn_desc">
     <text>+15% chemical damage resistance per rank (rifle; 60% cap)</text>
   </string>
+  <string id="roguelike_faction_dolg">
+    <text>Duty</text>
+  </string>
+  <string id="roguelike_faction_freedom">
+    <text>Freedom</text>
+  </string>
+  <string id="roguelike_rep_tier_hostil">
+    <text>Hostile</text>
+  </string>
+  <string id="roguelike_rep_tier_neutral">
+    <text>Neutral</text>
+  </string>
+  <string id="roguelike_rep_tier_aliado">
+    <text>Allied</text>
+  </string>
+  <string id="roguelike_rep_task_text">
+    <text>Reputation with $FAC$: $PTS$ points (tier $TIER$. Reach allied to complete it.)</text>
+  </string>
+  <string id="roguelike_rep_dolg_task_name">
+    <text>Faction: Duty</text>
+  </string>
+  <string id="roguelike_rep_dolg_task_text">
+    <text>Reach allied reputation with Duty.</text>
+  </string>
+  <string id="roguelike_rep_freedom_task_name">
+    <text>Faction: Freedom</text>
+  </string>
+  <string id="roguelike_rep_freedom_task_text">
+    <text>Reach allied reputation with Freedom.</text>
+  </string>
 </string_table>

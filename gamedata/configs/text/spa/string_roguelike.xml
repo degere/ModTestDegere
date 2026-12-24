@@ -989,4 +989,34 @@
   <string id="roguelike_perk_cls_r_chemburn_desc">
     <text>+15% contra daño químico por rango (rifle; tope 60%)</text>
   </string>
+  <string id="roguelike_faction_dolg">
+    <text>Deber</text>
+  </string>
+  <string id="roguelike_faction_freedom">
+    <text>Libertad</text>
+  </string>
+  <string id="roguelike_rep_tier_hostil">
+    <text>Hostil</text>
+  </string>
+  <string id="roguelike_rep_tier_neutral">
+    <text>Neutral</text>
+  </string>
+  <string id="roguelike_rep_tier_aliado">
+    <text>Aliado</text>
+  </string>
+  <string id="roguelike_rep_task_text">
+    <text>Reputación con $FAC$: $PTS$ puntos (tramo $TIER$. Alcanzá aliado para completarla.)</text>
+  </string>
+  <string id="roguelike_rep_dolg_task_name">
+    <text>Facción: Deber</text>
+  </string>
+  <string id="roguelike_rep_dolg_task_text">
+    <text>Alcanzá reputación aliada con Deber.</text>
+  </string>
+  <string id="roguelike_rep_freedom_task_name">
+    <text>Facción: Libertad</text>
+  </string>
+  <string id="roguelike_rep_freedom_task_text">
+    <text>Alcanzá reputación aliada con Libertad.</text>
+  </string>
 </string_table>

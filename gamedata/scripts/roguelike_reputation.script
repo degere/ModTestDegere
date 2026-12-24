@@ -1,0 +1,160 @@
+--[[
+    roguelike_reputation.script
+    F4.6: reputacion de facciones (primera version: dolg y freedom).
+
+    - Puntos por faccion en el estado de la run (persisten en el save).
+    - Al morir un NPC, SOLO si el jugador fue el autor del golpe:
+        * mata a un miembro de dolg/freedom: -2 puntos de esa faccion
+        * mata a bandit/monolith/greh: +1 punto a ambas facciones
+    - Tres tramos: hostil (<= -3), neutral, aliado (>= 3).
+      Cada tramo se traduce a relaciones del juego con
+      level.set_community_relation (absoluto, no acumulativo).
+    - Al iniciar una run se reinician puntos y relaciones (neutral).
+    - Comercio y botin se ajustan por tramo (ver roguelike_trade/loot).
+    - Una mision por faccion en la PDA: alcanzar el tramo aliado.
+]]
+
+local FACTIONS = { "dolg", "freedom" }
+local TRACKED = { dolg = true, freedom = true }
+local HOSTILE_COMMS = { bandit = true, monolith = true, greh = true }
+-- Comunidades del jugador posibles segun la clase; se fijan en ambas direcciones
+local ACTOR_COMMS = {
+    "actor", "actor_roguelike", "actor_stalker",
+    "actor_bandit", "actor_dolg", "actor_freedom",
+}
+local TIER_RELATION = { hostil = -1000, neutral = 0, aliado = 1000 }
+local ALLY_GOAL = 3
+local HOSTILE_GOAL = -3
+
+local rep = { dolg = 0, freedom = 0 }
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function() roguelike_core.log("reputacion: " .. fmt, unpack(args)) end)
+end
+
+local function tr(id)
+    local ok, value = pcall(function() return game.translate_string(id) end)
+    if ok and type(value) == "string" and value ~= "" and value ~= id then
+        return value
+    end
+    return id
+end
+
+local function mode_active()
+    if not roguelike_core or not roguelike_core.is_mode_active then return false end
+    local ok, value = pcall(roguelike_core.is_mode_active)
+    return ok and value == true
+end
+
+function is_tracked(comm)
+    return TRACKED[comm] == true
+end
+
+function get_points(f)
+    return rep[f] or 0
+end
+
+function get_rep()
+    return { dolg = rep.dolg or 0, freedom = rep.freedom or 0 }
+end
+
+function tier_of(f)
+    local r = rep[f] or 0
+    if r <= HOSTILE_GOAL then return "hostil" end
+    if r >= ALLY_GOAL then return "aliado" end
+    return "neutral"
+end
+
+-- Fija las relaciones de la faccion con el jugador segun el tramo.
+-- Es absoluto: no acumula, asi que cargar/reiniciar no duplica efectos.
+function apply_relations()
+    if not level or not level.set_community_relation then return end
+    for _, f in ipairs(FACTIONS) do
+        local value = TIER_RELATION[tier_of(f)]
+        for _, ac in ipairs(ACTOR_COMMS) do
+            pcall(function() level.set_community_relation(f, ac, value) end)
+            pcall(function() level.set_community_relation(ac, f, value) end)
+        end
+    end
+end
+
+function set_rep(t)
+    rep.dolg = 0
+    rep.freedom = 0
+    if type(t) == "table" then
+        rep.dolg = tonumber(t.dolg) or 0
+        rep.freedom = tonumber(t.freedom) or 0
+    end
+    apply_relations()
+end
+
+function reset_for_new_run()
+    rep.dolg = 0
+    rep.freedom = 0
+    apply_relations()
+    install_mission_functors()
+    log("reputacion reiniciada para run nueva")
+end
+
+-- Gancho de baja registrado en roguelike_bootstrap (NPC y mutantes).
+function on_npc_death(victim, who)
+    if not mode_active() or not db.actor or not victim or not who then return end
+    local player_kill = false
+    pcall(function() player_kill = (who:id() == db.actor:id()) end)
+    if not player_kill then return end -- solo cuenta si el jugador mato
+    local comm = nil
+    pcall(function() comm = victim:character_community() end)
+    if not comm then return end
+    if TRACKED[comm] then
+        rep[comm] = (rep[comm] or 0) - 2
+    elseif HOSTILE_COMMS[comm] then
+        for _, f in ipairs(FACTIONS) do
+            rep[f] = (rep[f] or 0) + 1
+        end
+    else
+        return
+    end
+    apply_relations()
+    log("baja de %s -> dolg=%d freedom=%d", tostring(comm), rep.dolg, rep.freedom)
+end
+
+-- ---------------------------------------------------------------------------
+-- Misiones de faccion en la PDA: alcanzar el tramo aliado con cada faccion.
+-- Se registran en las tablas de functors de la task manager vanilla.
+-- ---------------------------------------------------------------------------
+
+local function mission_id(f)
+    return "roguelike_rep_" .. f .. "_mission"
+end
+
+function install_mission_functors()
+    if type(task_functor) ~= "table" or type(task_status_functor) ~= "table" then
+        return false
+    end
+    for _, f in ipairs(FACTIONS) do
+        task_functor["roguelike_rep_" .. f .. "_text"] = function(tsk, task_id)
+            if task_id ~= mission_id(f) then return nil end
+            if not mode_active() then return nil end
+            local tier = tier_of(f)
+            return tr("roguelike_rep_task_text")
+                :gsub("%$FAC%$", tr("roguelike_faction_" .. f))
+                :gsub("%$TIER%$", tr("roguelike_rep_tier_" .. tier))
+                :gsub("%$PTS%$", tostring(rep[f] or 0))
+        end
+        task_functor["roguelike_rep_" .. f .. "_target"] = function(tsk, task_id)
+            if task_id ~= mission_id(f) then return nil end
+            return nil -- sin marcador de mapa: es una meta de estado
+        end
+        task_status_functor["roguelike_rep_" .. f .. "_status"] = function(tsk, task_id)
+            if task_id ~= mission_id(f) then return nil end
+            if not mode_active() then return nil end
+            if tier_of(f) == "aliado" then return "complete" end
+            return nil
+        end
+    end
+    return true
+end
+
+pcall(install_mission_functors)
+log("cargado (%d facciones)", #FACTIONS)

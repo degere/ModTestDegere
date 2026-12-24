@@ -608,6 +608,17 @@ function on_npc_death(victim, who)
         chance = chance * scav_mult
         if chance > 1 then chance = 1 end
     end
+    -- Reputacion de faccion (F4.6): mas botin aliado, menos hostil
+    pcall(function()
+        if comm and roguelike_reputation and roguelike_reputation.is_tracked(comm) then
+            local tier = roguelike_reputation.tier_of(comm)
+            if tier == "aliado" then
+                chance = math.min(1, chance + 0.15)
+            elseif tier == "hostil" then
+                chance = chance * 0.5
+            end
+        end
+    end)
     if roguelike_core.flow_float("loot") <= chance then
         local section = nil
         local mkey = not is_stalker and mutant_key(victim) or nil
