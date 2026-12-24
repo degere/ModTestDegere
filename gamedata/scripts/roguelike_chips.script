@@ -231,7 +231,7 @@ local function apply_dmg(obj, total_tiers)
     if base.dmg == nil and current then base.dmg = current end
     if base.dmg == nil then base.dmg = configured_hit_power(obj) end
     if base.dmg and current then
-        local target = base.dmg + dmg_delta_for(base.dmg, total_tiers)
+        local target = math.max(base.dmg * 0.1, base.dmg + dmg_delta_for(base.dmg, total_tiers))
         local delta = target - current
         if math.abs(delta) > 0.0001 then
             pcall(function() obj:add_hit_power(delta) end)
@@ -259,7 +259,8 @@ local function apply_rof(obj, total_tiers)
         pcall(function() rpm = obj:get_weapon_rpm() end)
         base.rpm = rpm
     end
-    pcall(function() obj:set_weapon_rpm(base.rpm * (1 + ROF_PER_TIER * total_tiers)) end)
+    local factor = math.max(0.1, 1 + ROF_PER_TIER * total_tiers)
+    pcall(function() obj:set_weapon_rpm(base.rpm * factor) end)
 end
 
 -- Chip de precision: dispersion menos en grados. Anomaly permite leer y
@@ -321,6 +322,81 @@ local function sum_mag_pct(list)
         end
     end
     return total
+end
+
+-- ---------------------------------------------------------------------------
+-- F4.4 v2: penalties por tipo de chip (sin rotura).
+-- Cada chip (excepto mag y wpnheal) penaliza un stat segun este mapa, con una
+-- fraccion de la base que escala 10% por tier: T1=10% ... T5=50%.
+--   dmg->rof | rof->dmg | acc->ctrl | ctrl->acc | fia->dmg | dur->rof | armor->rof
+-- ---------------------------------------------------------------------------
+local DRAWBACK_PER_TIER = 0.10
+local PENALTY_EXEMPT = { mag = true, wpnheal = true }
+local PENALTY_STAT_BY_TYPE = {
+    dmg = "rof", rof = "dmg", acc = "ctrl", ctrl = "acc",
+    fia = "dmg", dur = "rof", armor = "rof",
+}
+
+local function penalty_fractions(list)
+    local pen = { dmg = 0, rof = 0, acc = 0, ctrl = 0 }
+    for _, sec in ipairs(list or {}) do
+        local typ, tier = parse_chip(sec)
+        if typ and not PENALTY_EXEMPT[typ] then
+            local stat = PENALTY_STAT_BY_TYPE[typ]
+            if stat then
+                pen[stat] = pen[stat] + DRAWBACK_PER_TIER * (tier or 1)
+            end
+        end
+    end
+    return pen
+end
+
+local function read_base_recoil_deg(obj)
+    local value = nil
+    pcall(function() value = ini_sys:r_float_ex(obj:section(), "cam_dispersion") end)
+    if value == nil then value = 1.0 end
+    return value
+end
+
+-- Totales efectivos por stat: potencia de chips menos las penalties.
+-- Las penalties se convierten a "tiers" equivalentes para reusar apply_*.
+local function effective_totals(obj)
+    local list = chips_for(obj) or {}
+    local pen = penalty_fractions(list)
+    local base = base_for(obj, true)
+    local t = {
+        dmg = sum_tiers(list, "dmg"),
+        rof = sum_tiers(list, "rof"),
+        acc = sum_tiers(list, "acc"),
+        ctrl = sum_tiers(list, "ctrl"),
+        fia  = sum_tiers(list, "fia"),
+        mag  = sum_mag_pct(list),
+    }
+    if pen.dmg > 0 then
+        t.dmg = t.dmg - pen.dmg / DMG_PCT_PER_POWER
+        if DMG_PCT_PER_POWER * t.dmg < -0.9 then
+            t.dmg = -0.9 / DMG_PCT_PER_POWER -- max. 90% de penalizacion a dano
+        end
+    end
+    if pen.rof > 0 then
+        t.rof = t.rof - pen.rof / ROF_PER_TIER
+        if 1 + ROF_PER_TIER * t.rof < 0.1 then
+            t.rof = (0.1 - 1) / ROF_PER_TIER -- max. 90% de penalizacion a cadencia
+        end
+    end
+    if pen.acc > 0 then
+        if base.acc == nil then
+            pcall(function() base.acc = obj:get_weapon_dispersion() end)
+        end
+        if base.acc then
+            t.acc = t.acc - (pen.acc * base.acc) / ACC_DEG_PER_TIER
+        end
+    end
+    if pen.ctrl > 0 then
+        local deg = pen.ctrl * read_base_recoil_deg(obj)
+        t.ctrl = t.ctrl - deg / CTRL_PER_TIER
+    end
+    return t
 end
 
 local function read_base_mag(obj)
@@ -566,24 +642,16 @@ local function reapply_item_chips(obj)
     local list = chips_for(obj)
     if not list or #list == 0 then return end
     log("reaplicando %d chips en %s id=%s", #list, tostring(obj:section()), tostring(obj:id()))
-    local dmg_total = sum_tiers(list, "dmg")
-    local ctrl_total = sum_tiers(list, "ctrl")
-    local rof_total = sum_tiers(list, "rof")
-    local acc_total = sum_tiers(list, "acc")
-    local fia_total = sum_tiers(list, "fia")
-    local mag_total = sum_mag_pct(list)
-    local dmg_done, ctrl_done = false, false
-    local rof_done, acc_done, fia_done, mag_done = false, false, false, false
-    for _, sec in ipairs(list) do
-        local typ = parse_chip(sec)
-        if typ == "dmg" and not dmg_done then apply_dmg(obj, dmg_total); dmg_done = true
-        elseif typ == "ctrl" and not ctrl_done then apply_ctrl(obj, ctrl_total); ctrl_done = true
-        elseif typ == "mag" and not mag_done then apply_mag(obj, mag_total); mag_done = true
-        elseif typ == "rof" and not rof_done then apply_rof(obj, rof_total); rof_done = true
-        elseif typ == "acc" and not acc_done then apply_acc(obj, acc_total); acc_done = true
-        elseif typ == "fia" and not fia_done then apply_fia(obj, fia_total); fia_done = true
-        end
-    end
+    -- Todos los efectos se recalculan desde la base con las penalties
+    -- incluidas: un chip puede penalizar un stat que no tiene chips de ese
+    -- tipo, asi que se aplican todos siempre.
+    local totals = effective_totals(obj)
+    apply_dmg(obj, totals.dmg)
+    apply_rof(obj, totals.rof)
+    apply_acc(obj, totals.acc)
+    apply_ctrl(obj, totals.ctrl)
+    apply_mag(obj, totals.mag)
+    apply_fia(obj, totals.fia)
 end
 
 -- API para otros sistemas (por ejemplo, armas de enemigos al spawnear).
@@ -666,13 +734,8 @@ function install_chip_on_object(obj, sec, opts)
     end
 
     list[#list + 1] = sec
-    if typ == "dmg" then apply_dmg(obj, sum_tiers(list, "dmg"))
-    elseif typ == "rof" then apply_rof(obj, sum_tiers(list, "rof"))
-    elseif typ == "acc" then apply_acc(obj, sum_tiers(list, "acc"))
-    elseif typ == "ctrl" then apply_ctrl(obj, sum_tiers(list, "ctrl"))
-    elseif typ == "mag" then apply_mag(obj, sum_mag_pct(list))
-    elseif typ == "fia" then apply_fia(obj, sum_tiers(list, "fia"))
-    end
+    -- Recalcular todos los efectos desde la base, incluidas las penalties
+    reapply_item_chips(obj)
     -- dur: solo registro; la regeneracion la hace on_frame_update
 
     if not opts.silent then msg("roguelike_chip_installed") end
