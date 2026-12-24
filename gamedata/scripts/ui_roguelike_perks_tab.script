@@ -189,7 +189,7 @@ function ui_roguelike_perks_tab:OnRowSelect(kind, idx)
     for _, r in ipairs(self.rows_run) do r.mark:Show(false) end
     for _, r in ipairs(self.rows_class) do r.mark:Show(false) end
     local rows = (kind == "run") and self.rows_run or self.rows_class
-    local row = rows[idx + 1]
+    local row = rows[idx] -- idx ya es 1-based (posicion en la lista)
     if row then
         row.mark:Show(true)
         self:show_detail(row.data)
@@ -214,10 +214,9 @@ function ui_roguelike_perks_tab:show_detail(e)
     local lvl_txt = tr("roguelike_perk_level")
         :gsub("%$N%$", tostring(e.level))
         :gsub("%$MAX%$", tostring(e.max_level))
-    lvl_txt = lvl_txt .. "\n" .. branch_color(e.branch) .. tr("roguelike_branch_" .. e.branch) .. "%c[210,210,210]"
-    local cost_txt = tr("roguelike_perk_cost"):gsub("%$COST%$", tostring(e.cost or 1))
-    lvl_txt = lvl_txt .. "\n" .. cost_txt
+    lvl_txt = lvl_txt .. " - " .. branch_color(e.branch) .. tr("roguelike_branch_" .. e.branch) .. "%c[210,210,210]"
     pcall(function() self.perk_level:SetText(lvl_txt) end)
+    local cost_txt = tr("roguelike_perk_cost"):gsub("%$COST%$", tostring(e.cost or 1))
     pcall(function() self.perks_desc:SetText(tr(e.name_id .. "_desc")) end)
 
     local progress = perk_progress(e)
@@ -232,7 +231,8 @@ function ui_roguelike_perks_tab:show_detail(e)
 
     local pts = (e.kind == "run") and roguelike_perks.run_points_available()
         or roguelike_perks.class_points_available(e.class)
-    pcall(function() self.perk_pts:SetText(tr("roguelike_perk_pts"):gsub("%$PTS%$", tostring(pts))) end)
+    local pts_txt = tr("roguelike_perk_pts"):gsub("%$PTS%$", tostring(pts))
+    pcall(function() self.perk_pts:SetText(pts_txt .. "  |  " .. cost_txt) end)
 
     local btn_id = (e.level >= e.max_level) and "roguelike_btn_max" or "roguelike_perk_buy_btn"
     pcall(function() self.btn_buy:TextControl():SetText(tr(btn_id)) end)
@@ -292,7 +292,7 @@ function ui_roguelike_perks_tab:OnBuy()
         return
     end
     local rows = (self.sel_kind == "run") and self.rows_run or self.rows_class
-    local row = rows[self.sel_idx + 1]
+    local row = rows[self.sel_idx] -- sel_idx ya es 1-based
     if not row then return end
     local e = row.data
     local msg_id = roguelike_perks.buy(e.kind, e.class, e.id)

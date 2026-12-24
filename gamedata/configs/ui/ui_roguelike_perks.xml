@@ -64,10 +64,10 @@
 	<perk_title x="392" y="151" width="384" height="36" stretch="1">
 		<text font="graffiti32" align="c" vert_align="c" r="200" g="200" b="200"/>
 	</perk_title>
-	<perk_level x="392" y="193" width="160" height="72" stretch="1">
+	<perk_icon x="392" y="193" width="48" height="48" stretch="1"/>
+	<perk_level x="450" y="193" width="326" height="24" stretch="1">
 		<text font="letterica18" r="210" g="210" b="210" align="l" vert_align="c" complex_mode="1"/>
 	</perk_level>
-	<perk_icon x="560" y="193" width="48" height="48" stretch="1"/>
 	<perks_desc x="392" y="270" width="384" height="160" stretch="1">
 		<text font="letterica16" color="ui_6" complex_mode="1" align="l" vert_align="t" x="5" y="6"/>
 	</perks_desc>
