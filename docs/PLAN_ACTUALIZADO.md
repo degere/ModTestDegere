@@ -67,8 +67,8 @@ plan anterior; el cotejo detallado sigue en `INFORME_PARA_CLAUDE.md`.
   los 3 commits **sin conflictos**: `e93042fa`, `d31b7eef`, `8f2e66d7`.
   Publicada en el fork `degere/xray-monolith`.
 - [x] `.vcxproj` resuelto a favor de upstream (diff vacío; `/LTCG:INCREMENTAL` se conserva).
-- [~] Compilación DX11 x64 de `roguelike-main`: **en curso** (log
-  `tools/build_monolith_main.log`, marca `tools/build_monolith_main.exit`).
+- [x] Compilación DX11 x64 de `roguelike-main`: **EXIT=0, 0 errores** (24-dic);
+  EXE de 35 MB generado en `_build/_game/bin_dbg/`.
 - [ ] Verificación en juego (requiere despliegue en la instalación de Anomaly).
 - Nota: no se hizo un build baseline separado de upstream limpio; los cherry-picks
   fueron limpios y el toolchain ya está validado. Si el build falla, se comparará
@@ -80,6 +80,10 @@ plan anterior; el cotejo detallado sigue en `INFORME_PARA_CLAUDE.md`.
   ningún script de Modded Exes referencia `pda.script`, `ui_inventory.script`,
   `level_input.script` o `ui_new_game`. No hay colisiones directas por nombre;
   la fusión solo será necesaria si las pruebas en juego muestran conflictos.
+- [x] Despliegue (24-dic, autorizado por el usuario): EXE nuevo en
+  `D:\Anomaly-1.5.3-Full.2\bin\AnomalyDX11.exe`; EXE anterior guardado como
+  `.pre-modded-exes-20261224` y bin completo en `backups/2026-12-24/`;
+  `install.ps1` instaló **506 archivos** con backup en `.roguelike_backup`.
 - [ ] Revisar el ZIP publicado: el EXE de Modded Exes necesita su propia carpeta `gamedata`.
 - [ ] `debug = false` en release (hoy `[core] debug = true`).
 - [ ] Checklist de partida: 3 clases, niveles/perks, chips, guardar/cargar, muerte/borrado de saves, minijefe/zonas, log sin errores Lua.
@@ -110,9 +114,11 @@ Línea base con 3 escenas repetibles → scripts (debug, diag de peso 5 s, HUD, 
 
 ## 5. Próximo paso propuesto
 
-1. Verificar que termine el build de `roguelike-main` (EXIT=0 en
-   `tools/build_monolith_main.exit`).
-2. Desplegar en la instalación de Anomaly (con backup) y ejecutar el checklist de
-   la Fase 3 — requiere autorización del usuario.
-3. `debug = false` en release y empaquetar el release de Modded Exes.
+1. ✅ Build de `roguelike-main` verificado (EXIT=0) y desplegado en
+   `D:\Anomaly-1.5.3-Full.2` con backups.
+2. **El usuario ejecuta el checklist de la Fase 3 en juego** y reporta resultados
+   (logs en `appdata/logs` y `users/roguelike.log`; `debug = true` sigue activo a
+   propósito para las pruebas).
+3. Corregir lo que falle, `debug = false` en release y empaquetar el release de
+   Modded Exes.
 4. Mejoras de la Fase 4 (orden 1→7), una por rama.
