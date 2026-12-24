@@ -43,8 +43,8 @@ el descrito en este archivo.
   No se completó una run nueva, muerte y borrado de saves con este build; la
   automatización de entrada no funcionó sobre la ventana del juego.
 - Existen dumps históricos de builds anteriores; no hay un soak test largo nuevo.
-- El repo de GitHub es privado. El release se creará como privado salvo cambio
-  explícito de visibilidad.
+- El repo de GitHub es privado. El release `v0.1.0-roguelike` quedó publicado
+  como privado y prerelease, con el ZIP y su `.sha256`.
 
 ## Artefacto generado
 

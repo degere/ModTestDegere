@@ -107,6 +107,8 @@ Requiere una instalación base de Anomaly 1.5.3 con sus assets; no incluye los
 assets propietarios del juego. El instalador guarda los originales en
 `.roguelike_backup` antes de sobrescribirlos.
 
+El release privado `v0.1.0-roguelike` de GitHub incluye el ZIP y su `.sha256`.
+
 El paquete `standalone/Roguelike-Mod.zip` es solo `gamedata` y no incluye el
 motor; con Anomaly stock las funciones nativas de chips no funcionarán.
 Instrucciones en [docs/INSTALACION.md](docs/INSTALACION.md).
