@@ -25,7 +25,7 @@ local cfg = {
     enabled     = true,   -- marcadores activados por defecto
     radius      = 25,     -- radio de deteccion (m)
     max_markers = 30,     -- maximo de marcadores simultaneos
-    throttle_ms = 150,    -- cada cuanto re-escanear el suelo
+    throttle_ms = 500,    -- dos escaneos por segundo; menos carga en el frame
 }
 
 local function load_config()
@@ -113,6 +113,8 @@ class "roguelike_hl_hud" (CUIScriptWnd)
 
     function roguelike_hl_hud:Update()
         CUIScriptWnd.Update(self)
+        -- El spawner se actualiza desde actor_on_update; no duplicamos este
+        -- callback aqui porque el HUD puede renderizarse varios veces por frame.
         -- perks con update por frame (desgaste de arma, F4)
         pcall(function() roguelike_perks.on_frame_update() end)
         -- chips: regeneracion de durabilidad (F5)

@@ -23,25 +23,30 @@ local CLASSES = { "pistol", "shotgun", "rifle" }
 
 -- Arma inicial por clase (F2). Cifras/arms provisionales: el objetivo es que
 -- el jugador note la diferencia de clase desde el primer minuto.
--- boxes = cajas de munición entregadas junto al arma.
+-- boxes = cajas de munición entregadas junto al arma. Con 10 cajas el inicio
+-- tiene reserva suficiente para la zona hostil (150 balas 5.7 para pistol).
 -- supplies = items adicionales del kit inicial (vendajes y botiquines) para
 -- que el inicio no sea imposible (pedido del jugador, modo arcade).
 local CLASS_LOADOUT = {
-    -- pistol: Desert Eagle (.357 Magnum). Mas cajas que antes porque la
-    -- municion .357 es rara de encontrar (pedido del jugador).
-    pistol  = { weapon = "wpn_desert_eagle", ammo = "ammo_357_hp_mag", boxes = 3,
-                supplies = { { s = "bandage", n = 3 }, { s = "medkit", n = 1 } } },
-    shotgun = { weapon = "wpn_bm16", ammo = "ammo_12x70_buck",  boxes = 3,
-                supplies = { { s = "bandage", n = 3 }, { s = "medkit", n = 1 } } },
-    rifle   = { weapon = "wpn_ak74", ammo = "ammo_5.45x39_fmj", boxes = 3,
-                supplies = { { s = "bandage", n = 3 }, { s = "medkit", n = 1 } } },
+    -- pistol: FN Five-seveN (5.7x28 SS190), la opción más equilibrada.
+    pistol  = { weapon = "wpn_fn57", ammo = "ammo_5.7x28_ss190", boxes = 10,
+                supplies = { { s = "bandage", n = 3 }, { s = "medkit", n = 3 } } },
+    shotgun = { weapon = "wpn_spas12", ammo = "ammo_12x70_buck",  boxes = 10,
+                supplies = { { s = "bandage", n = 3 }, { s = "medkit", n = 3 } } },
+    rifle   = { weapon = "wpn_ak74", ammo = "ammo_5.45x39_fmj", boxes = 10,
+                supplies = { { s = "bandage", n = 3 }, { s = "medkit", n = 3 } } },
 }
 
+-- Pistola básica como secundaria para todas las clases.
+-- 2 cajas de 9x18 FMJ = 32 balas (box_size = 16).
+local BASIC_PISTOL = { weapon = "wpn_pm", ammo = "ammo_9x18_fmj", boxes = 2 }
+
 -- Curva del metagame (XP total acumulada -> nivel de metagame).
--- Más lenta que la curva de run (30 * n^1.3): el metagame es un proyecto
--- a largo plazo entre runs. Provisional de F2.
+-- Lineal y mucho menos grind que la curva exponencial anterior: con 50.000 XP
+-- totales el personaje avanza de forma visible entre runs.
 local function meta_xp_to_next(meta_level)
-    return math.floor(150 * (meta_level ^ 1.4))
+    meta_level = math.max(1, math.floor(tonumber(meta_level) or 1))
+    return 50 * meta_level
 end
 
 local function meta_level_from_xp(total_xp)
@@ -251,8 +256,20 @@ function register_death(class, level)
     do_save()
 end
 
--- Entrega el arma inicial de la clase DENTRO de la mochila del actor
--- (alife():create con parent_id = actor la crea directamente en su inventario)
+-- Crea objetos directamente en el inventario del actor con la API vanilla.
+-- Un objeto inválido no debe impedir que se entreguen el resto del kit.
+local function create_on_actor(actor, section, count)
+    for i = 1, (count or 1) do
+        local ok, err = pcall(function()
+            return alife_create_item(section, actor)
+        end)
+        if not ok then
+            log("give_loadout: no se pudo crear %s: %s", tostring(section), tostring(err))
+        end
+    end
+end
+
+-- Entrega el arma inicial de la clase DENTRO de la mochila del actor.
 function give_loadout(class)
     load()
     local l = CLASS_LOADOUT[class or "pistol"]
@@ -265,25 +282,20 @@ function give_loadout(class)
         if not actor then
             error("db.actor no disponible")
         end
-        if not alife then
-            error("alife no disponible")
+        if type(alife_create_item) ~= "function" then
+            error("alife_create_item no disponible")
         end
-        local pos = actor:position()
-        local lvi = actor:level_vertex_id()
-        local gvi = actor:game_vertex_id()
-        local aid = actor:id()
-        log("give_loadout: creando %s en inventario del actor (%d)", l.weapon, aid)
-        local w = alife():create(l.weapon, pos, lvi, gvi, aid)
-        log("give_loadout: arma creada id=%s", tostring(w and w.id or "?"))
-        for i = 1, l.boxes do
-            alife():create(l.ammo, pos, lvi, gvi, aid)
-        end
+        log("give_loadout: entregando %s al actor (%d)", l.weapon, actor:id())
+        create_on_actor(actor, l.weapon, 1)
+        create_on_actor(actor, l.ammo, l.boxes)
         log("give_loadout: %d cajas de %s creadas", l.boxes, l.ammo)
+        -- Todas las clases reciben una pistola básica como secundaria.
+        create_on_actor(actor, BASIC_PISTOL.weapon, 1)
+        create_on_actor(actor, BASIC_PISTOL.ammo, BASIC_PISTOL.boxes)
+        log("give_loadout: pistola básica %s y %d cajas de %s", BASIC_PISTOL.weapon, BASIC_PISTOL.boxes, BASIC_PISTOL.ammo)
         -- kit inicial de cura: vendajes y botiquines
         for _, sup in ipairs(l.supplies or {}) do
-            for i = 1, sup.n do
-                alife():create(sup.s, pos, lvi, gvi, aid)
-            end
+            create_on_actor(actor, sup.s, sup.n)
             log("give_loadout: %d x %s creados", sup.n, sup.s)
         end
     end)

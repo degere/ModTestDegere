@@ -1,0 +1,793 @@
+-- Roguelike: misión principal integrada con las tareas normales de Anomaly.
+-- Una tarea storyline aparece en PDA -> Tareas (eptTasks), sin pestañas propias.
+-- El objetivo es el siguiente mini-jefe pendiente; si todavía no spawnneó, se
+-- señala su restrictor de frontera. Tras los fronterizos, el objetivo final
+-- es el jefe de Monolito. Los cruces pendientes tienen marcadores persistentes.
+
+local TASK_ID = "roguelike_mode_mission"
+local BLINK_SPOT = "ui_storyline_task_blink"
+local BORDER_SPOT = "secondary_task_location"
+local BORDER_HINT_PREFIX = "Roguelike:"
+local TASK_COMPLETED = 2
+local TASK_FAILED = 0
+
+local state = {
+    seed = 0,
+    initialized = false,
+    completed = false,
+}
+local pending_saved = nil
+local ensure_state
+local resetting = false
+local last_update = 0
+local next_give_at = 0
+local index_cache = nil
+local index_cache_time = -100000
+local marked = {}
+local border_marked = {}
+local functors_installed = false
+local old_text_functor = nil
+local old_target_functor = nil
+local old_status_functor = nil
+local missing_task_logged = false
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function()
+        roguelike_core.log("mission: " .. fmt, unpack(args))
+    end)
+end
+
+local function mode_active()
+    if not roguelike_core or type(roguelike_core.is_mode_active) ~= "function" then
+        return false
+    end
+    local ok, value = pcall(roguelike_core.is_mode_active)
+    return ok and value == true
+end
+
+local function core_seed()
+    if not roguelike_core or type(roguelike_core.get_state) ~= "function" then
+        return 0
+    end
+    local ok, value = pcall(roguelike_core.get_state)
+    if ok and type(value) == "table" then
+        return tonumber(value.seed) or 0
+    end
+    return 0
+end
+
+local function now()
+    local ok, value = pcall(function() return time_global() end)
+    return ok and tonumber(value) or 0
+end
+
+local function tr(id)
+    if not game or type(game.translate_string) ~= "function" then return id end
+    local ok, text = pcall(game.translate_string, id)
+    if ok and type(text) == "string" and text ~= "" then return text end
+    return id
+end
+
+local function target_name(target)
+    if target.name_id then
+        local text = tr(target.name_id)
+        if text ~= target.name_id then return text end
+    end
+    return target.name or target.section or "?"
+end
+
+local function server_section(se)
+    if not se then return nil end
+    local section
+    pcall(function() section = se:section_name() end)
+    if section then return section end
+    pcall(function() section = se:name() end)
+    return section
+end
+
+local function server_name(se)
+    if not se then return nil end
+    local ok, name = pcall(function() return se:name() end)
+    return ok and name or nil
+end
+
+local function alife_objects()
+    if not alife then return nil end
+    local ok, objects = pcall(function() return alife():objects() end)
+    if ok and type(objects) == "table" then return objects end
+    return nil
+end
+
+local function get_targets()
+    -- No completar la misión mientras uno de los módulos aún se carga.
+    if not roguelike_campaign or type(roguelike_campaign.get_boss_targets) ~= "function" then
+        return {}
+    end
+    if not roguelike_endgame or type(roguelike_endgame.get_final_boss_target) ~= "function" then
+        return {}
+    end
+    local result = {}
+    local ok_campaign, campaign_targets = pcall(roguelike_campaign.get_boss_targets)
+    if ok_campaign and type(campaign_targets) == "table" then
+        for _, target in ipairs(campaign_targets) do
+            table.insert(result, target)
+        end
+    end
+    local ok_final, final_target = pcall(roguelike_endgame.get_final_boss_target)
+    if ok_final and type(final_target) == "table" then
+        table.insert(result, final_target)
+    end
+    return result
+end
+
+local function is_target_dead(target)
+    if target.final then
+        if type(roguelike_endgame.is_final_boss_dead) == "function" then
+            local ok, value = pcall(roguelike_endgame.is_final_boss_dead)
+            return ok and value == true
+        end
+        return false
+    end
+    if type(roguelike_campaign.is_boss_dead) == "function" then
+        local ok, value = pcall(roguelike_campaign.is_boss_dead, target.section)
+        return ok and value == true
+    end
+    return false
+end
+
+local function all_targets_dead()
+    local targets = get_targets()
+    if #targets == 0 then return false end
+    for _, target in ipairs(targets) do
+        if not is_target_dead(target) then return false end
+    end
+    return true
+end
+
+local function build_index()
+    local current = now()
+    if index_cache and current > 0 and current - index_cache_time < 200 then
+        return index_cache
+    end
+    local index = {}
+    local function add(section, se)
+        if not section then return end
+        if not index[section] then index[section] = {} end
+        table.insert(index[section], se)
+    end
+    for _, se in pairs(alife_objects() or {}) do
+        local section = server_section(se)
+        add(section, se)
+        local name = server_name(se)
+        if name and name ~= section then add(name, se) end
+    end
+    index_cache = index
+    index_cache_time = current
+    return index
+end
+
+local function invalidate_index()
+    index_cache = nil
+    index_cache_time = -100000
+end
+
+local function object_alive(se)
+    if not se then return false end
+    local ok, alive = pcall(function() return se:alive() end)
+    return ok and alive == true
+end
+
+local function find_boss(index, target)
+    local fallback = nil
+    for _, se in ipairs(index[target.section] or {}) do
+        if object_alive(se) then return se, true end
+        fallback = se
+    end
+    return fallback, false
+end
+
+local function find_border(index, target)
+    for _, section in ipairs(target.border_sections or {}) do
+        local objects = index[section]
+        if objects and #objects > 0 then return objects[1] end
+    end
+    return nil
+end
+
+local function object_id(se)
+    if not se then return nil end
+    local ok, id = pcall(function() return se.id end)
+    if ok and id ~= nil then return id end
+    ok, id = pcall(function() return se:id() end)
+    return ok and id or nil
+end
+
+-- Selecciona el primer jefe pendiente. El marcador normal de la tarea sigue
+-- automáticamente al jefe cuando este spawnnea; antes señala la frontera.
+local function select_target(index)
+    for _, target in ipairs(get_targets()) do
+        if not is_target_dead(target) then
+            local boss, alive = find_boss(index, target)
+            if boss and alive then
+                return target, boss, object_id(boss)
+            end
+            local border = find_border(index, target)
+            if border then
+                return target, border, object_id(border)
+            end
+            return target, nil, nil
+        end
+    end
+    return nil
+end
+
+local function mission_description()
+    local targets = get_targets()
+    if #targets == 0 then
+        return tr("roguelike_mode_task_loading")
+    end
+    local border_done = 0
+    local border_total = 0
+    local final_pending = false
+    local all_dead = true
+    local current = nil
+    for _, target in ipairs(targets) do
+        local dead = is_target_dead(target)
+        if target.final then
+            final_pending = not dead
+        else
+            border_total = border_total + 1
+            if dead then border_done = border_done + 1 end
+        end
+        if not dead then
+            all_dead = false
+            if not current then current = target end
+        end
+    end
+    -- La última instrucción es explícitamente matar al jefe final.
+    if final_pending and border_total > 0 and border_done >= border_total then
+        return tr("roguelike_mode_task_final_text")
+    end
+    local target_text = tr("roguelike_mode_task_all_done")
+    if current then
+        target_text = target_name(current) .. " (" .. (current.boss_level or "?") .. ")"
+    end
+    local text_id = (state.completed or all_dead) and "roguelike_mode_task_complete_text"
+        or "roguelike_mode_task_text"
+    local text = tr(text_id)
+    text = text:gsub("%$DONE%$", tostring(border_done))
+    text = text:gsub("%$TOTAL%$", tostring(border_total))
+    text = text:gsub("%$TARGET%$", target_text)
+    return text
+end
+
+-- Los spots blink los añade CGeneralTask. Guardamos los IDs para retirar el
+-- spot anterior cuando la tarea cambie de objetivo o se complete.
+local function remove_blink(id)
+    if id == nil or not level then return end
+    pcall(function() level.map_remove_object_spot(id, BLINK_SPOT) end)
+end
+
+local function note_target(id)
+    if id ~= nil then marked[id] = true end
+end
+
+local function unmark_target(id)
+    if id == nil then return end
+    if marked[id] then
+        remove_blink(id)
+        marked[id] = nil
+    end
+end
+
+local function clear_marks()
+    for id in pairs(marked) do
+        remove_blink(id)
+    end
+    marked = {}
+end
+
+-- Los cruces pendientes se marcan aparte de la tarea principal. El spot
+-- serializable permanece visible incluso offline y al cambiar de nivel.
+local function border_hint(target)
+    return BORDER_HINT_PREFIX .. " " .. target_name(target) .. " ("
+        .. (target.boss_level or "?") .. ")"
+end
+
+local function border_spot_text(id)
+    if not level or type(level.map_get_object_spots_by_id) ~= "function" then
+        return nil
+    end
+    local ok, spots = pcall(function()
+        return level.map_get_object_spots_by_id(id)
+    end)
+    if not ok or type(spots) ~= "table" then return nil end
+    for _, spot in pairs(spots) do
+        if spot and spot.spot_type == BORDER_SPOT then
+            return spot.text
+        end
+    end
+    return nil
+end
+
+local function is_our_border_hint(text)
+    if type(text) ~= "string" then return false end
+    return text:sub(1, #BORDER_HINT_PREFIX) == BORDER_HINT_PREFIX
+        or text:sub(1, 10) == "Mini-jefe:"
+end
+
+local function remove_border_marker(id, marker)
+    if not marker then return end
+    if marker.owned then
+        local text = border_spot_text(id)
+        if text == nil or is_our_border_hint(text) then
+            pcall(function() level.map_remove_object_spot(id, BORDER_SPOT) end)
+        end
+    end
+    border_marked[id] = nil
+end
+
+local function clear_border_marks()
+    for id, marker in pairs(border_marked) do
+        remove_border_marker(id, marker)
+    end
+    border_marked = {}
+end
+
+local function ensure_border_marker(entry)
+    local id = entry.id
+    local hint = border_hint(entry.target)
+    if border_marked[id] then
+        pcall(function()
+            level.map_change_spot_hint(id, BORDER_SPOT, hint)
+        end)
+        return
+    end
+
+    -- Al cargar una save, los spots serializables ya existen pero la tabla
+    -- en memoria está vacía. Los reconocemos por nuestro prefijo de hint.
+    local text = border_spot_text(id)
+    if text ~= nil then
+        if is_our_border_hint(text) then
+            border_marked[id] = { owned = true }
+            pcall(function()
+                level.map_change_spot_hint(id, BORDER_SPOT, hint)
+            end)
+        end
+        return
+    end
+
+    local has = 0
+    pcall(function() has = level.map_has_object_spot(id, BORDER_SPOT) end)
+    -- No apoderarse de un marcador de otra misión.
+    if has ~= 0 and has ~= false then return end
+    pcall(function()
+        entry.se:visible_for_map(true)
+        level.map_add_object_spot_ser(id, BORDER_SPOT, hint)
+    end)
+    border_marked[id] = { owned = true }
+end
+
+local function update_border_markers()
+    if not mode_active() then
+        clear_border_marks()
+        return
+    end
+    ensure_state()
+    local targets = get_targets()
+    if #targets == 0 then return end
+    local index = build_index()
+    local known = {}
+    local desired = {}
+    for _, target in ipairs(targets) do
+        -- El objetivo final usa el marcador principal de la tarea.
+        if not target.final then
+            local dead = is_target_dead(target)
+            for _, section in ipairs(target.border_sections or {}) do
+                for _, se in ipairs(index[section] or {}) do
+                    local id = object_id(se)
+                    if id then
+                        known[id] = se
+                        if not dead then
+                            desired[id] = { id = id, se = se, target = target }
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- Limpia también spots serializables de una sesión anterior que ya no
+    -- corresponden a un cruce pendiente.
+    for id in pairs(known) do
+        if not desired[id] then
+            local text = border_spot_text(id)
+            if is_our_border_hint(text) then
+                pcall(function() level.map_remove_object_spot(id, BORDER_SPOT) end)
+                border_marked[id] = nil
+            end
+        end
+    end
+
+    for id, entry in pairs(desired) do
+        pcall(function() entry.se:visible_for_map(true) end)
+        ensure_border_marker(entry)
+    end
+
+    local stale = {}
+    for id, marker in pairs(border_marked) do
+        if not desired[id] then
+            table.insert(stale, { id = id, marker = marker })
+        end
+    end
+    for _, entry in ipairs(stale) do
+        remove_border_marker(entry.id, entry.marker)
+    end
+end
+
+local function get_task_manager()
+    if not task_manager or type(task_manager.get_task_manager) ~= "function" then
+        return nil
+    end
+    local ok, tm = pcall(task_manager.get_task_manager)
+    return ok and tm or nil
+end
+
+local function clear_task_marks(tsk)
+    if tsk and tsk.current_target ~= nil then
+        remove_blink(tsk.current_target)
+        marked[tsk.current_target] = nil
+    end
+    clear_marks()
+    clear_border_marks()
+    if tsk and tsk.t then
+        pcall(function() tsk.t:remove_map_locations(false) end)
+    end
+end
+
+local function refresh_active_task()
+    local tm = get_task_manager()
+    local tsk = tm and tm.task_info and tm.task_info[TASK_ID]
+    if tsk then
+        if tsk.current_target ~= nil then
+            remove_blink(tsk.current_target)
+            marked[tsk.current_target] = nil
+        end
+        -- Forzar que check_task vuelva a crear el marcador después de un reset.
+        tsk.current_target = nil
+        if tsk.t then
+            pcall(function() tsk.t:remove_map_locations(false) end)
+        end
+    end
+    clear_marks()
+end
+
+local function reset_state(seed)
+    resetting = true
+    state.seed = tonumber(seed) or 0
+    state.initialized = state.seed > 0
+    state.completed = false
+    last_update = 0
+    next_give_at = 0
+    invalidate_index()
+    refresh_active_task()
+    clear_border_marks()
+    resetting = false
+end
+
+ensure_state = function()
+    local seed = core_seed()
+    if pending_saved then
+        if seed <= 0 then return end
+        local saved_seed = tonumber(pending_saved.seed) or 0
+        if saved_seed == seed then
+            if not state.initialized or state.seed ~= seed then
+                state.seed = seed
+                state.initialized = true
+                last_update = 0
+                invalidate_index()
+            end
+            -- Las saves antiguas completaban la misión al matar solo los 8.
+            -- En la versión 2 eso ya no basta: hay que matar al jefe final.
+            local saved_completed = pending_saved.completed == true
+                or pending_saved.completion_announced == true
+            if saved_completed then
+                local saved_version = tonumber(pending_saved.version) or 1
+                if saved_version >= 2 then
+                    state.completed = true
+                else
+                    local final_dead = false
+                    if roguelike_endgame and type(roguelike_endgame.is_final_boss_dead) == "function" then
+                        local ok, value = pcall(roguelike_endgame.is_final_boss_dead)
+                        final_dead = ok and value == true
+                    end
+                    state.completed = final_dead
+                end
+            end
+            pending_saved = nil
+            return
+        end
+        -- Una save de otra run no hereda el estado de la misión.
+        pending_saved = nil
+    end
+    if seed <= 0 then return end
+    if not state.initialized or state.seed ~= seed then
+        reset_state(seed)
+    end
+end
+
+local function text_functor(task_id, field, p, tsk)
+    if task_id ~= TASK_ID or field ~= "descr" then return p end
+    local ok, result = pcall(function()
+        ensure_state()
+        return mission_description()
+    end)
+    if not ok then
+        log("error en descripción: %s", tostring(result))
+        return p
+    end
+    return result
+end
+
+local function target_functor(task_id, field, p, tsk)
+    if task_id ~= TASK_ID or field ~= "target" then return nil end
+    local ok, result = pcall(function()
+        if not mode_active() then return nil end
+        ensure_state()
+        local index = build_index()
+        local target, se, id = select_target(index)
+        local old_id = tsk and tsk.current_target
+        if old_id ~= nil and old_id ~= id then
+            unmark_target(old_id)
+        end
+        if id == nil then
+            if old_id ~= nil then unmark_target(old_id) end
+            return nil
+        end
+        if se then
+            -- Algunos restrictores offline no son visibles para el mapa.
+            pcall(function() se:visible_for_map(true) end)
+        end
+        note_target(id)
+        return id
+    end)
+    if not ok then
+        log("error en objetivo: %s", tostring(result))
+        return nil
+    end
+    return result
+end
+
+local function status_functor(tsk, task_id)
+    if task_id ~= TASK_ID then return nil end
+    local ok, result = pcall(function()
+        if not mode_active() then return nil end
+        ensure_state()
+        if all_targets_dead() then
+            state.completed = true
+            return "complete"
+        end
+        return nil
+    end)
+    if not ok then
+        log("error en estado: %s", tostring(result))
+        return nil
+    end
+    return result
+end
+
+local function install_functors()
+    if type(task_functor) ~= "table" or type(task_status_functor) ~= "table" then
+        return false
+    end
+    if not functors_installed then
+        old_text_functor = task_functor.roguelike_mode_text
+        old_target_functor = task_functor.roguelike_mode_target
+        old_status_functor = task_status_functor.roguelike_mode_status
+        functors_installed = true
+    end
+    task_functor.roguelike_mode_text = text_functor
+    task_functor.roguelike_mode_target = target_functor
+    task_status_functor.roguelike_mode_status = status_functor
+    return true
+end
+
+local function restore_functors()
+    if not functors_installed then return end
+    if type(task_functor) == "table"
+        and task_functor.roguelike_mode_text == text_functor then
+        task_functor.roguelike_mode_text = old_text_functor
+    end
+    if type(task_functor) == "table"
+        and task_functor.roguelike_mode_target == target_functor then
+        task_functor.roguelike_mode_target = old_target_functor
+    end
+    if type(task_status_functor) == "table"
+        and task_status_functor.roguelike_mode_status == status_functor then
+        task_status_functor.roguelike_mode_status = old_status_functor
+    end
+    functors_installed = false
+    old_text_functor = nil
+    old_target_functor = nil
+    old_status_functor = nil
+end
+
+local function task_section_ready()
+    if not task_manager or not task_manager.task_ini then return false end
+    local ok, exists = pcall(function()
+        return task_manager.task_ini:section_exist(TASK_ID)
+    end)
+    return ok and (exists == true or exists == 1)
+end
+
+local function actor_task_in_process()
+    if not db or not db.actor then return false end
+    local ok, task = pcall(function() return db.actor:get_task(TASK_ID, true) end)
+    return ok and task ~= nil
+end
+
+local function ensure_mission_task()
+    if not mode_active() or not db or not db.actor then return end
+    ensure_state()
+    if state.seed <= 0 or state.completed then return end
+    if not install_functors() then return end
+    local tm = get_task_manager()
+    if not tm then return end
+    if tm.task_info and tm.task_info[TASK_ID] then return end
+    -- GiveGameTaskToActor rechaza una tarea que ya está in process.
+    if actor_task_in_process() then return end
+    local current = now()
+    if current < next_give_at then return end
+    next_give_at = current + 2000
+    if not task_section_ready() then
+        if not missing_task_logged then
+            missing_task_logged = true
+            log("no encontrada %s en task_manager.ltx; se reintentará", TASK_ID)
+        end
+        return
+    end
+    missing_task_logged = false
+    local ok, err = pcall(function() tm:give_task(TASK_ID) end)
+    if not ok then
+        log("error al dar la misión: %s", tostring(err))
+        return
+    end
+    if tm.task_info and tm.task_info[TASK_ID] then
+        log("misión normal dada; semilla=%d", state.seed)
+    else
+        log("la misión no quedó registrada; se reintentará")
+    end
+end
+
+local function leave_mode()
+    local tm = get_task_manager()
+    local tsk = tm and tm.task_info and tm.task_info[TASK_ID]
+    if tsk then
+        clear_task_marks(tsk)
+        pcall(function() tm:set_task_cancelled(TASK_ID) end)
+    else
+        clear_marks()
+        clear_border_marks()
+    end
+    state.seed = 0
+    state.initialized = false
+    state.completed = false
+end
+
+local function actor_is_victim(victim)
+    if not db or not db.actor or not victim then return false end
+    local actor_id, victim_id
+    pcall(function() actor_id = db.actor:id() end)
+    pcall(function() victim_id = victim:id() end)
+    return actor_id ~= nil and victim_id == actor_id
+end
+
+local function on_death(victim, who)
+    if not mode_active() then return end
+    if actor_is_victim(victim) then
+        reset_state(core_seed())
+        return
+    end
+    invalidate_index()
+    last_update = 0
+end
+
+local function on_squad_death(squad, se_npc, se_killer)
+    if mode_active() then
+        invalidate_index()
+        last_update = 0
+    end
+end
+
+local function on_actor_task_callback(tsk, task_state, tm, id)
+    if id == nil and tsk then
+        pcall(function() id = tsk:get_id() end)
+    end
+    if id ~= TASK_ID then return end
+    if task_state == TASK_COMPLETED then
+        state.completed = true
+        clear_task_marks(tsk)
+        log("misión completada; semilla=%d", state.seed)
+    elseif task_state == TASK_FAILED then
+        state.completed = false
+        clear_task_marks(tsk)
+        last_update = 0
+    end
+end
+
+local function on_actor_update()
+    if not mode_active() then
+        local tm = get_task_manager()
+        if state.initialized or (tm and tm.task_info and tm.task_info[TASK_ID]) then
+            leave_mode() end
+        return
+    end
+    ensure_state()
+    local current = now()
+    if current - last_update < 500 then return end
+    last_update = current
+    -- ensure_mission_task también instala los functors si hace falta. No
+    -- consultar la tarea del motor en cada frame: dos veces por segundo basta.
+    ensure_mission_task()
+    update_border_markers()
+    local tm = get_task_manager()
+    local tsk = tm and tm.task_info and tm.task_info[TASK_ID]
+    if tsk and all_targets_dead() then
+        state.completed = true
+        pcall(function() tm:set_task_completed(TASK_ID) end)
+    end
+end
+
+local function save_state(m_data)
+    if not m_data or not mode_active() then return end
+    ensure_state()
+    m_data.roguelike_mission = {
+        version = 2,
+        seed = state.seed,
+        completed = state.completed == true,
+    }
+end
+
+local function load_state(m_data)
+    pending_saved = m_data and m_data.roguelike_mission or nil
+end
+
+local function register(name, fn)
+    pcall(function() RegisterScriptCallback(name, fn) end)
+end
+
+local function unregister(name, fn)
+    pcall(function() UnregisterScriptCallback(name, fn) end)
+end
+
+function on_game_start()
+    reset_state(0)
+    pending_saved = nil
+    missing_task_logged = false
+    install_functors()
+    register("save_state", save_state)
+    register("load_state", load_state)
+    register("actor_on_update", on_actor_update)
+    register("npc_on_death_callback", on_death)
+    register("monster_on_death_callback", on_death)
+    register("squad_on_npc_death", on_squad_death)
+    register("actor_on_task_callback", on_actor_task_callback)
+end
+
+function on_game_end()
+    unregister("save_state", save_state)
+    unregister("load_state", load_state)
+    unregister("actor_on_update", on_actor_update)
+    unregister("npc_on_death_callback", on_death)
+    unregister("monster_on_death_callback", on_death)
+    unregister("squad_on_npc_death", on_squad_death)
+    unregister("actor_on_task_callback", on_actor_task_callback)
+    restore_functors()
+    clear_marks()
+    clear_border_marks()
+    pending_saved = nil
+    state.seed = 0
+    state.initialized = false
+    state.completed = false
+end

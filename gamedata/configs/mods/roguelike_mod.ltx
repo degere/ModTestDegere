@@ -44,14 +44,52 @@ chip_elite_bonus = 0.15
 ; Techo de la probabilidad con bonus de élite
 chip_elite_cap = 0.90
 
-; Balas garantizadas: cartuchos en el paquete principal por kill
-ammo_rounds_min = 4
-ammo_rounds_max = 6
-; Probabilidad de un segundo paquete de otro tipo de munición
-ammo_extra_chance = 0.50
-; Cartuchos en el paquete extra
+; Chips múltiples según la dificultad del enemigo (1..5, basada en la tabla de XP):
+; siempre intenta 1 T1 y puede llegar a 4 T1; hasta 2 chips T2+ (máximo 6 en total).
+chip_t1_max = 4
+chip_high_max = 2
+; Probabilidad extra de T2+ por cada punto de dificultad del enemigo
+chip_difficulty_chance = 0.05
+
+; Balas garantizadas: humanos 10-12 por kill
+ammo_rounds_min = 10
+ammo_rounds_max = 12
+; Mutantes: solo una pequeña cantidad de balas
+mutant_ammo_rounds_min = 1
+mutant_ammo_rounds_max = 3
+; Sin paquete extra para mantener el rango confirmado de 10-12 en humanos
+ammo_extra_chance = 0.0
+; Cartuchos en el paquete extra (reservado para configuración futura)
 ammo_extra_rounds_min = 3
 ammo_extra_rounds_max = 5
+
+; Los precios del comercio Roguelike están en configs/items/trade/trade_roguelike.ltx.
+; Balas y chips de reparacion conservan la excepcion 0.5; el resto se vende al x2.
+; Al VENDER armas: precio normal y tope de 2000 si la condicion es <= 35%.
+
+[enemy_chips]
+; Chips instalados en armas de enemigos hostiles al spawnear.
+; No afecta al botín: los chips ya dropeados se mantienen igual.
+enabled = true
+; Nivel de run a partir del cual puede ocurrir (pedido: desde nivel 20)
+min_level = 20
+; Probabilidad base y bonus por nivel de run
+base_chance = 0.10
+chance_per_level = 0.02
+; Techo de probabilidad (incluido el bonus de élite)
+chance_cap = 0.60
+; Bonus para enemigos de dificultad 4-5
+elite_bonus = 0.15
+; Máximo de chips por arma (los élites/niveles altos pueden recibir 2)
+max_chips = 2
+; Tier máximo disponible (1..5)
+max_tier = 5
+; Mini-jefes y jefe final: chips de arma desde el nivel minimo
+boss_chips = true
+; Chip defensivo garantizado en la armadura de los jefes
+boss_armor_chip = true
+; Reduccion de dano entrante del chip de armadura (0.25 = 25%)
+boss_armor_reduction = 0.25
 
 [highlight]
 ; Marcadores de botín en el suelo (punto brillante sobre cada item)
@@ -61,4 +99,4 @@ radius = 25
 ; Máximo de marcadores simultáneos
 max_markers = 30
 ; Cada cuántos ms se re-escanea el suelo (bajar = más fluido, más CPU)
-throttle_ms = 150
+throttle_ms = 500

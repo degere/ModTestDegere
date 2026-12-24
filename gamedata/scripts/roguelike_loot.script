@@ -6,7 +6,7 @@
       probabilidad base + bonus por nivel de run del actor.
     - Tablas ponderadas por facción (bandidos: munición barata y vicio;
       military/monolito: munición buena y granadas...) y por mutante
-      (partes de mutante).
+      (partes de mutante). Los mutantes también sueltan 1-3 balas.
     - El item se crea DENTRO del cadáver (parent = victim) para stalkers:
       aparece al registrar el cuerpo, como el resto de su botín. Los
       mutantes no tienen inventario: caen al suelo.
@@ -25,6 +25,8 @@ end
 -- Config ([loot] en roguelike_mod.ltx, con defaults si falta)
 -- ---------------------------------------------------------------------------
 
+local chip_roll_samples = 0
+
 local cfg = {
     enabled     = true,   -- loot activado
     base_chance = 0.55,   -- probabilidad base de 1 drop por kill
@@ -37,11 +39,17 @@ local cfg = {
     chip_high_chance_cap    = 0.80, -- techo sin bonus de élite
     chip_elite_bonus        = 0.15, -- bonus de probabilidad para élites
     chip_elite_cap          = 0.90, -- techo con bonus de élite
-    -- Balas garantizadas
-    ammo_rounds_min     = 4,    -- cartuchos del paquete principal
-    ammo_rounds_max     = 6,
-    ammo_extra_chance   = 0.50, -- probabilidad de 2º paquete de otro tipo
-    ammo_extra_rounds_min = 3,  -- cartuchos del paquete extra
+    -- Cantidad de chips por dificultad del enemigo (1..5).
+    chip_t1_max             = 4,    -- máximo de chips T1 por enemigo
+    chip_high_max           = 2,    -- máximo de chips T2+ por enemigo
+    chip_difficulty_chance  = 0.05, -- +probabilidad T2+ por punto de dificultad
+    -- Balas garantizadas: humanos 10-12; mutantes solo 1-3.
+    ammo_rounds_min     = 10,   -- cartuchos del paquete principal de humanoides
+    ammo_rounds_max     = 12,
+    mutant_ammo_rounds_min = 1, -- cartuchos pequeños de mutantes
+    mutant_ammo_rounds_max = 3,
+    ammo_extra_chance   = 0.0,  -- sin paquete extra para mantener el rango 10-12
+    ammo_extra_rounds_min = 3,
     ammo_extra_rounds_max = 5,
 }
 
@@ -67,8 +75,13 @@ local function load_config()
         cfg.chip_high_chance_cap = rf("chip_high_chance_cap", cfg.chip_high_chance_cap)
         cfg.chip_elite_bonus = rf("chip_elite_bonus", cfg.chip_elite_bonus)
         cfg.chip_elite_cap = rf("chip_elite_cap", cfg.chip_elite_cap)
+        cfg.chip_t1_max = rf("chip_t1_max", cfg.chip_t1_max)
+        cfg.chip_high_max = rf("chip_high_max", cfg.chip_high_max)
+        cfg.chip_difficulty_chance = rf("chip_difficulty_chance", cfg.chip_difficulty_chance)
         cfg.ammo_rounds_min = rf("ammo_rounds_min", cfg.ammo_rounds_min)
         cfg.ammo_rounds_max = rf("ammo_rounds_max", cfg.ammo_rounds_max)
+        cfg.mutant_ammo_rounds_min = rf("mutant_ammo_rounds_min", cfg.mutant_ammo_rounds_min)
+        cfg.mutant_ammo_rounds_max = rf("mutant_ammo_rounds_max", cfg.mutant_ammo_rounds_max)
         cfg.ammo_extra_chance = rf("ammo_extra_chance", cfg.ammo_extra_chance)
         cfg.ammo_extra_rounds_min = rf("ammo_extra_rounds_min", cfg.ammo_extra_rounds_min)
         cfg.ammo_extra_rounds_max = rf("ammo_extra_rounds_max", cfg.ammo_extra_rounds_max)
@@ -175,6 +188,19 @@ local MUTANT_PARTS = {
                      { s = "mutant_part_heart_chimera",   w = 15 } },
     pseudogigant = { { s = "mutant_part_pseudogigant_eye", w = 50 },
                      { s = "mutant_part_pseudogigant_hand", w = 15 } },
+    rat          = { { s = "mutant_part_general_meat", w = 60 },
+                     { s = "mutant_part_flesh_meat", w = 40 } },
+    cat          = { { s = "mutant_part_cat_tail", w = 60 },
+                     { s = "mutant_part_cat_thyroid", w = 20 },
+                     { s = "mutant_part_cat_claw", w = 20 } },
+    zombie       = { { s = "mutant_part_zombi_hand", w = 70 },
+                     { s = "mutant_part_general_meat", w = 30 } },
+}
+
+-- Fallback para mutantes sin una tabla específica (lurker, psysucker, etc.).
+local MUTANT_PARTS_DEFAULT = {
+    { s = "mutant_part_general_meat", w = 60 },
+    { s = "mutant_part_flesh_meat", w = 40 },
 }
 
 -- Fallback si la facción es desconocida
@@ -244,6 +270,22 @@ local function roll_tier(ceiling)
     return math.random(1, ceiling - 1)
 end
 
+-- ---------------------------------------------------------------------------
+-- Utilidades
+-- ---------------------------------------------------------------------------
+
+-- ini_sys es la global del motor con el system.ltx (así la usan los
+-- scripts vanilla de Anomaly, ej. ui_pda_contacts_tab). Debe declararse antes
+-- de chip_section_at: en Lua un local posterior no es visible desde antes.
+local sys_ini = nil
+local function sys_ini_()
+    if sys_ini == nil then
+        pcall(function() sys_ini = ini_sys end)
+        if sys_ini == nil then sys_ini = false end
+    end
+    return sys_ini or nil
+end
+
 -- Sección de chip en un tier concreto (suffix _tN), o nil si no existe
 local function chip_section_at(base, tier)
     local section = base
@@ -253,35 +295,27 @@ local function chip_section_at(base, tier)
     return nil
 end
 
--- Bonus de tier alto: busca desde el tier elegido hacia abajo (min T2)
-local function pick_bonus_chip(actor_level, comm)
+-- Bonus de tier alto: busca desde el tier elegido hacia abajo (min T2).
+-- La dificultad del enemigo también puede elevar el techo de tier.
+local function pick_bonus_chip(actor_level, comm, difficulty)
+    difficulty = difficulty or 1
     local ceiling = faction_tier_ceiling(actor_level, comm)
+    local enemy_ceiling = 2
+    if difficulty >= 5 then enemy_ceiling = 5
+    elseif difficulty >= 4 then enemy_ceiling = 4
+    elseif difficulty >= 3 then enemy_ceiling = 3 end
+    if enemy_ceiling > ceiling then ceiling = enemy_ceiling end
     local tier = roll_tier(ceiling)
     if tier < 2 then tier = 2 end
-    local base = CHIPS[math.random(#CHIPS)]
+    local base = CHIPS[roguelike_core.rng_int(1, #CHIPS)]
     local t = tier
     while t >= 2 do
         local s = chip_section_at(base, t)
         if s then return s end
-        log("seccion de chip inexistente: %s", base .. (t > 1 and ("_t" .. t) or ""))
+        log("seccion de chip inexistente: %s", base .. "_t" .. tostring(t))
         t = t - 1
     end
-    return nil -- F5 aún no definió tiers: el bonus caerá como T1 extra
-end
-
--- ---------------------------------------------------------------------------
--- Utilidades
--- ---------------------------------------------------------------------------
-
--- ini_sys es la global del motor con el system.ltx (así la usan los
--- scripts vanilla de Anomaly, ej. ui_pda_contacts_tab)
-local sys_ini = nil
-local function sys_ini_()
-    if sys_ini == nil then
-        pcall(function() sys_ini = ini_sys end)
-        if sys_ini == nil then sys_ini = false end
-    end
-    return sys_ini or nil
+    return nil
 end
 
 -- Creación segura: la sección DEBE existir en system.ltx
@@ -299,6 +333,139 @@ local function safe_create(section, pos, lvi, gvi, parent_id)
         return nil
     end
     return obj
+end
+
+-- ---------------------------------------------------------------------------
+-- MINI-JEFES: arma garantizada de buena calidad y durabilidad completa.
+-- Solo se activa por las secciones exactas de los mini-jefes fronterizos; los
+-- enemigos normales conservan intactas sus tiradas de botín.
+-- ---------------------------------------------------------------------------
+
+local BOSS_SECTIONS = {
+    rl_border_boss_cordon    = true,
+    rl_border_boss_garbage   = true,
+    rl_border_boss_bar       = true,
+    rl_border_boss_military  = true,
+    rl_border_boss_radar     = true,
+    rl_border_boss_pripyat   = true,
+    rl_border_boss_stancia   = true,
+}
+
+-- Armas vanilla de gama media/alta. Se filtran con system.ltx en tiempo de
+-- ejecucion para no depender de una section que falte en una instalacion.
+local BOSS_WEAPON_POOL = {
+    "wpn_lr300",
+    "wpn_abakan",
+    "wpn_groza",
+    "wpn_val",
+    "wpn_svd",
+}
+
+local function add_section_candidate(result, value)
+    if type(value) == "string" and value ~= "" then
+        result[#result + 1] = value
+    end
+end
+
+-- El callback recibe un game object, pero algunas versiones de Anomaly devuelven
+-- la section heredada. Ademas se consulta el server object para reconocer el
+-- section custom con el que se spawneo el mini-jefe.
+local function boss_section_for(victim)
+    if not victim then return nil end
+    local candidates = {}
+    pcall(function() add_section_candidate(candidates, victim:section()) end)
+    pcall(function() add_section_candidate(candidates, victim:section_name()) end)
+    pcall(function() add_section_candidate(candidates, victim:name()) end)
+    local id
+    pcall(function() id = victim:id() end)
+    if id and alife then
+        pcall(function()
+            local se = alife():object(id)
+            if se then
+                add_section_candidate(candidates, se:section_name())
+                add_section_candidate(candidates, se:name())
+            end
+        end)
+    end
+    for _, section in ipairs(candidates) do
+        if BOSS_SECTIONS[section] then return section end
+    end
+    return nil
+end
+
+local function pick_boss_weapon()
+    local ini = sys_ini_()
+    if not ini then
+        log("mini-jefe: no hay ini_sys para validar las armas")
+        return nil
+    end
+    local valid = {}
+    for _, section in ipairs(BOSS_WEAPON_POOL) do
+        local ok, exists = pcall(function() return ini:section_exist(section) end)
+        if ok and exists then valid[#valid + 1] = section end
+    end
+    if #valid == 0 then
+        log("mini-jefe: ninguna arma del pool existe en system.ltx")
+        return nil
+    end
+    return valid[math.random(#valid)]
+end
+
+local function drop_boss_weapon(victim, pos, lvi, gvi)
+    local boss = boss_section_for(victim)
+    if not boss then return false end
+    local weapon = pick_boss_weapon()
+    if not weapon then return false end
+
+    -- Se dropea AL SUELO, no dentro del cadáver: death_manager recorre el
+    -- inventario del cadáver y set_weapon_drop_condition aleatoriza la
+    -- durabilidad de todas las armas que ahi queden.
+    local parent_id = 65535
+
+    -- Se edita condition en el packet del server object. Con un padre valido se
+    -- crea sin registrarlo y se registra despues; con suelo el motor ya lo
+    -- registra automaticamente y hay que evitar el reprocess duplicado.
+    local se
+    local registered = false
+    local ok, err = pcall(function()
+        se = alife_create(weapon, pos, lvi, gvi, parent_id, false)
+        if not se then error("alife_create devolvio nil") end
+        local data = utils_stpk.get_weapon_data(se)
+        if not data then error("utils_stpk.get_weapon_data devolvio nil") end
+        data.condition = 1.0
+        utils_stpk.set_weapon_data(data, se)
+
+        -- Con parent_id=65535 (suelo), spawn_item3 registra automaticamente
+        -- aunque se pase false. No hay que llamar otra vez a alife():register:
+        -- reprocess_spawn destruiria el objeto que todavia esta en el registry.
+        local already_registered = (parent_id == 65535)
+        if not already_registered then
+            pcall(function() already_registered = alife():object(se.id) ~= nil end)
+        end
+        if not already_registered then
+            alife():register(se)
+        else
+            -- Si el objeto ya es online, actualizar también su reprezentación
+            -- de cliente; offline heredara el condition del packet editado.
+            pcall(function()
+                local online = level.object_by_id(se.id)
+                if online then online:set_condition(1.0) end
+            end)
+        end
+        registered = true
+    end)
+    if not ok or not registered then
+        -- No dejar un server object huérfano si falla antes del register.
+        if se and not registered then
+            pcall(function()
+                if alife():object(se.id) then alife():release(se, true) end
+            end)
+        end
+        log("mini-jefe %s: fallo el drop de %s: %s", boss, weapon, tostring(err))
+        return false
+    end
+    log("mini-jefe %s: drop garantizado %s en el suelo con duracion 100%%", boss, weapon)
+    return true
 end
 
 -- Elección ponderada
@@ -320,26 +487,33 @@ local function table_for_community(comm)
     return FACTION_LOOT[comm] or LOOT_DEFAULT
 end
 
--- Detecta la clave de mutante por clsid (misma técnica que progression)
+-- Detecta la clave de mutante delegando en roguelike_progression (clsid con
+-- fallback por seccion LTX; la deteccion clsid sola fallaba en juego).
 local function mutant_key(victim)
-    local c
-    pcall(function() c = victim:clsid() end)
-    if not c then return nil end
-    for key in pairs(MUTANT_PARTS) do
-        local ok, cls = pcall(function() return clsid[key] end)
-        if ok and cls and c == cls then return key end
-    end
-    return nil
+    local ok, k = pcall(function() return roguelike_progression.mutant_key(victim) end)
+    return ok and k or nil
+end
+
+-- Dificultad 1..5 calculada por progression con las tablas de XP de facción
+-- y mutante. Si falla la API, se usa el enemigo más básico para no romper loot.
+local function enemy_difficulty(victim)
+    local ok, d = pcall(function()
+        return roguelike_progression.difficulty_for_npc(victim)
+    end)
+    if not ok or type(d) ~= "number" then return 1 end
+    return math.max(1, math.min(5, math.floor(d)))
 end
 
 -- ---------------------------------------------------------------------------
--- BALAS GARANTIZADAS: todo enemigo suelta un paquete de cartuchos (4-6 por
--- defecto), de un tipo del pool de su faccion (o generico). 50% de un segundo
--- paquete de OTRO tipo (3-5 cartuchos). Cifras configurables en [loot].
+-- BALAS GARANTIZADAS: humanos sueltan 10-12 cartuchos y mutantes 1-3.
+-- Humanos usan el pool de su facción; mutantes usan el pool genérico.
+-- El paquete extra está desactivado para respetar los rangos confirmados.
 -- La caja de munición se crea completa y se le deja solo a_elapsed cartuchos.
 -- ---------------------------------------------------------------------------
 
-local function ammo_pool(comm)
+local function ammo_pool(comm, is_mutant)
+    -- Los mutantes usan el pool genérico: no heredan la facción del actor.
+    if is_mutant then return GENERIC_AMMO end
     local pool = {}
     for _, e in ipairs(table_for_community(comm)) do
         if string.find(e.s, "ammo_", 1, true) then
@@ -350,18 +524,21 @@ local function ammo_pool(comm)
     return pool
 end
 
-local function drop_small_ammo(pos, lvi, gvi, parent, comm)
-    local pool = ammo_pool(comm)
+local function drop_small_ammo(pos, lvi, gvi, parent, comm, is_mutant)
+    local pool = ammo_pool(comm, is_mutant)
     local sec = pool[math.random(#pool)]
-    local rounds = math.random(math.floor(cfg.ammo_rounds_min), math.floor(cfg.ammo_rounds_max))
+    local min_rounds = is_mutant and cfg.mutant_ammo_rounds_min or cfg.ammo_rounds_min
+    local max_rounds = is_mutant and cfg.mutant_ammo_rounds_max or cfg.ammo_rounds_max
+    local rounds = math.random(math.floor(min_rounds), math.floor(max_rounds))
     local obj = safe_create(sec, pos, lvi, gvi, parent)
     if obj then
         pcall(function() obj.a_elapsed = rounds end)
-        log("balas garantizadas: %s x%d", sec, rounds)
+        log("balas garantizadas (%s): %s x%d", is_mutant and "mutante" or "humano", sec, rounds)
     end
 
-    -- Segundo paquete de un tipo distinto (chance configurable)
-    if math.random() < cfg.ammo_extra_chance and #pool > 1 then
+    -- El paquete extra queda desactivado con la configuración confirmada.
+    -- Los mutantes siempre usan su cantidad pequeña, sin segundos paquetes.
+    if not is_mutant and math.random() < cfg.ammo_extra_chance and #pool > 1 then
         local sec2 = pool[math.random(#pool)]
         if sec2 ~= sec then
             local obj2 = safe_create(sec2, pos, lvi, gvi, parent)
@@ -400,19 +577,30 @@ function on_npc_death(victim, who)
     end)
     if not pos then return end
 
-    local comm
-    pcall(function() comm = victim:character_community() end)
+    local comm = nil
+    local is_mut = false
+    pcall(function() is_mut = IsMonster and IsMonster(victim) or false end)
+    -- character_community solo existe en InventoryOwner: en mutantes lanza
+    -- error (el engine lo loggea aunque este en pcall), asi que no se llama ahi.
+    if not is_mut then
+        pcall(function() comm = victim:character_community() end)
+    end
+
+    -- El drop de mini-jefe es independiente de las tiradas normales. Se hace
+    -- antes para que un fallo del botín aleatorio no impida la recompensa.
+    pcall(function() drop_boss_weapon(victim, pos, lvi, gvi) end)
 
     -- =========================================================
     -- BOTIN NORMAL (tirada condicional; NUNCA hace return:
     -- los chips son independientes de esta tirada)
     -- =========================================================
+    local is_mutant = is_mut or (not is_stalker and mutant_key(victim) ~= nil)
     local chance = cfg.base_chance + (lvl - 1) * cfg.level_bonus
     if math.random() <= chance then
         local section = nil
         local mkey = not is_stalker and mutant_key(victim) or nil
-        if mkey then
-            section = weighted_pick(MUTANT_PARTS[mkey])
+        if is_mutant then
+            section = weighted_pick((mkey and MUTANT_PARTS[mkey]) or MUTANT_PARTS_DEFAULT)
         else
             section = weighted_pick(table_for_community(comm))
         end
@@ -423,8 +611,8 @@ function on_npc_death(victim, who)
         -- 2a tirada en niveles altos
         if created and lvl >= cfg.high_level and math.random() < cfg.high_chance then
             local section2
-            if mkey then
-                section2 = weighted_pick(MUTANT_PARTS[mkey])
+            if is_mutant then
+                section2 = weighted_pick((mkey and MUTANT_PARTS[mkey]) or MUTANT_PARTS_DEFAULT)
             else
                 section2 = weighted_pick(table_for_community(comm))
             end
@@ -439,44 +627,86 @@ function on_npc_death(victim, who)
     end
 
     -- =========================================================
-    -- CHIPS: todo enemigo suelta SIEMPRE un chip T1. Encima,
-    -- tirada BONUS de un chip de tier alta segun nivel del actor.
+    -- CHIPS MULTIPLES: la dificultad del enemigo (XP de facción/mutante)
+    -- controla cuántos chips caen. Tope: 4 T1 + 2 T2+ = 6 por enemigo.
     -- =========================================================
     local chip_parent = is_stalker and victim:id() or 65535
+    local difficulty = enemy_difficulty(victim)
+    local t1_max = math.max(1, math.floor(cfg.chip_t1_max))
+    local high_max = math.max(0, math.floor(cfg.chip_high_max))
 
-    -- 1) Chip T1 garantizado
-    local base_chip = CHIPS[math.random(#CHIPS)]
-    if safe_create(base_chip, pos, lvi, gvi, chip_parent) then
-        log("chip T1 garantizado: %s (faccion %s)", base_chip, tostring(comm))
+    -- 1) Chips T1: siempre uno y hasta 4 según la dificultad.
+    local t1_rolls = 1 + roguelike_core.rng_int(0, difficulty - 1)
+    if t1_rolls > t1_max then t1_rolls = t1_max end
+    local t1_dropped = 0
+    for i = 1, t1_rolls do
+        local base_chip = CHIPS[roguelike_core.rng_int(1, #CHIPS)]
+        if safe_create(base_chip, pos, lvi, gvi, chip_parent) then
+            t1_dropped = t1_dropped + 1
+            log("chip T1 %d/%d: %s (dificultad %d, faccion %s)",
+                t1_dropped, t1_rolls, base_chip, difficulty, tostring(comm))
+        end
     end
 
     -- 2) Bonus de tier alta (T2+): chance configurable en [loot].
     -- Defaults: 25% + 2% por nivel (cap 80%); elites +15% (cap 90%).
     -- El tier elegido nunca baja de T2 (pick_bonus_chip lo fuerza).
-    local p_high = cfg.chip_high_chance + (lvl - 1) * cfg.chip_high_chance_per_level
+    local high_rolls = 1 + math.floor((difficulty - 1) / 2)
+    if high_rolls > high_max then high_rolls = high_max end
+    local p_high = cfg.chip_high_chance
+        + (lvl - 1) * cfg.chip_high_chance_per_level
+        + (difficulty - 1) * cfg.chip_difficulty_chance
     if p_high > cfg.chip_high_chance_cap then p_high = cfg.chip_high_chance_cap end
+    if p_high < 0 then p_high = 0 end
     if ELITE_FACTIONS[comm] then
         p_high = p_high + cfg.chip_elite_bonus
         if p_high > cfg.chip_elite_cap then p_high = cfg.chip_elite_cap end
     end
-    if math.random() < p_high then
-        local bonus = pick_bonus_chip(lvl, comm)
-        if not bonus then
-            -- F5 aun no anadio los items _t2.._t5: el bonus cae como 2o T1
-            bonus = CHIPS[math.random(#CHIPS)]
-            log("bonus sin tiers (F5 pendiente): cae T1 extra")
+    -- Tirada entera: evita cualquier comportamiento del math.random() flotante del
+    -- engine y hace visible la probabilidad efectiva en el log.
+    local high_dropped = 0
+    for i = 1, high_rolls do
+        local chip_roll = roguelike_core.rng_int(1, 10000)
+        local chip_threshold = math.floor(p_high * 10000)
+        if chip_roll_samples < 5 then
+            log("chip roll sample: p=%.3f roll=%d threshold=%d difficulty=%d",
+                p_high, chip_roll, chip_threshold, difficulty)
+            chip_roll_samples = chip_roll_samples + 1
         end
-        if safe_create(bonus, pos, lvi, gvi, chip_parent) then
-            log("chip bonus: %s (nivel %d, faccion %s)", bonus, lvl, tostring(comm))
+        if chip_roll <= chip_threshold then
+            log("chip bonus roll: p=%.3f roll=%d difficulty=%d",
+                p_high, chip_roll, difficulty)
+            local bonus = pick_bonus_chip(lvl, comm, difficulty)
+            if bonus then
+                if safe_create(bonus, pos, lvi, gvi, chip_parent) then
+                    high_dropped = high_dropped + 1
+                    log("chip T2+ %d/%d: %s (dificultad %d)",
+                        high_dropped, high_rolls, bonus, difficulty)
+                end
+            elseif t1_dropped < t1_max then
+                -- Si faltan secciones de tiers, el bonus se convierte en T1 extra,
+                -- siempre respetando el tope de 4 T1.
+                local fallback = CHIPS[roguelike_core.rng_int(1, #CHIPS)]
+                if safe_create(fallback, pos, lvi, gvi, chip_parent) then
+                    t1_dropped = t1_dropped + 1
+                    log("chip T1 extra por bonus: %s", fallback)
+                end
+            end
         end
     end
+    log("chips totales: T1=%d T2+=%d dificultad=%d",
+        t1_dropped, high_dropped, difficulty)
 
     -- =========================================================
-    -- BALAS GARANTIZADAS: 2-3 cartuchos de un tipo de la faccion
+    -- BALAS GARANTIZADAS: humanos 10-12; mutantes 1-3.
+    -- Los mutantes también sueltan partes y chips (arriba).
     -- =========================================================
     local ammo_parent = is_stalker and victim:id() or 65535
-    drop_small_ammo(pos, lvi, gvi, ammo_parent, comm)
+    drop_small_ammo(pos, lvi, gvi, ammo_parent, comm, is_mutant)
 end
 
 load_config()
-log("cargado (enabled=%s, base=%.2f)", tostring(cfg.enabled), cfg.base_chance)
+log("cargado (enabled=%s, base=%.2f, chip_base=%.2f, chip_per_level=%.2f, chip_cap=%.2f, t1_max=%d, high_max=%d, diff_chance=%.2f)",
+    tostring(cfg.enabled), cfg.base_chance, cfg.chip_high_chance,
+    cfg.chip_high_chance_per_level, cfg.chip_high_chance_cap,
+    cfg.chip_t1_max, cfg.chip_high_max, cfg.chip_difficulty_chance)

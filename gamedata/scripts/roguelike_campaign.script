@@ -1,0 +1,858 @@
+-- Roguelike F7: campaña completa Cordon -> Chernobyl.
+-- Cada zona se desbloquea al matar su mini-jefe; el estado pertenece a la run.
+-- La campaña comienza en Cordon (l01_escape), sin un piloto previo en Pantanos.
+
+local ZONES = {
+    {
+        id = "garbage", index = 2, level = "l02_garbage", prefix = "gar", name = "Basura",
+        boss_level = "l01_escape", boss_section = "rl_border_boss_cordon", spawn_path = "esc_level_changer_1_reject_way",
+        border_sections = {
+            "esc_space_restrictor_to_garbage_1", "esc_space_restrictor_to_garbage_2",
+            "gar_space_restrictor_to_escape_1", "gar_space_restrictor_to_escape_2",
+        },
+        boss_border = { "esc_space_restrictor_to_garbage_1", "esc_space_restrictor_to_garbage_2" },
+    },
+    {
+        id = "bar", index = 3, level = "l05_bar", prefix = "bar", name = "Bar",
+        boss_level = "l02_garbage", boss_section = "rl_border_boss_garbage", spawn_path = "gar_level_changer_to_bar_1_reject_way",
+        border_sections = { "gar_space_restrictor_to_bar_1", "bar_space_restrictor_to_garbage_01" },
+        boss_border = { "gar_space_restrictor_to_bar_1" },
+    },
+    {
+        id = "military", index = 4, level = "l07_military", prefix = "mil", name = "Military",
+        boss_level = "l05_bar", boss_section = "rl_border_boss_bar", spawn_path = "bar_way_if_reject_to_mil",
+        border_sections = { "bar_space_restrictor_to_military_01", "mil_space_restrictor_to_bar_1" },
+        boss_border = { "bar_space_restrictor_to_military_01" },
+    },
+    {
+        id = "radar", index = 5, level = "l10_radar", prefix = "rad", name = "Radar",
+        boss_level = "l07_military", boss_section = "rl_border_boss_military", spawn_path = "mil_way_if_reject_to_rad",
+        border_sections = { "mil_space_restrictor_to_radar_1", "rad_space_restrictor_to_military_01" },
+        boss_border = { "mil_space_restrictor_to_radar_1" },
+    },
+    {
+        id = "pripyat", index = 6, level = "l11_pripyat", prefix = "pri", name = "Pripyat",
+        boss_level = "l10_radar", boss_section = "rl_border_boss_radar", spawn_path = "rad_way_if_reject_to_pri",
+        border_sections = { "rad_space_restrictor_to_pripyat_01", "pri_space_restrictor_to_radar" },
+        boss_border = { "rad_space_restrictor_to_pripyat_01" },
+    },
+    {
+        id = "stancia", index = 7, level = "l12_stancia", prefix = "aes1", name = "Stancia",
+        boss_level = "l11_pripyat", boss_section = "rl_border_boss_pripyat", spawn_path = "pri_path_if_reject",
+        border_sections = { "pri_space_restrictor_to_stancia", "aes_space_restrictor_to_pripyat" },
+        boss_border = { "pri_space_restrictor_to_stancia" },
+    },
+    {
+        id = "stancia_2", index = 8, level = "l12_stancia_2", prefix = "aes2", name = "Chernóbil",
+        boss_level = "l12_stancia", boss_section = "rl_border_boss_stancia", spawn_path = "aes_to_aes2_if_reject_way",
+        border_sections = { "aes_space_restrictor_to_aes2", "aes2_space_restrictor_to_aes1" },
+        boss_border = { "aes_space_restrictor_to_aes2" },
+    },
+}
+
+local LEVEL_INDEX = {
+    l01_escape = 1,
+    l02_garbage = 2,
+    l05_bar = 3,
+    l07_military = 4,
+    l10_radar = 5,
+    l11_pripyat = 6,
+    l12_stancia = 7,
+    l12_stancia_2 = 8,
+}
+
+local PREFIX_INDEX = {
+    gar = 2,
+    bar = 3,
+    mil = 4,
+    rad = 5,
+    pri = 6,
+    aes1 = 7,
+    aes2 = 8,
+}
+
+local BOSS_BY_SECTION = {}
+local BOSS_BORDER_BY_SECTION = {}
+local STATIC_TARGETS = {}
+for _, zone in ipairs(ZONES) do
+    BOSS_BY_SECTION[zone.boss_section] = zone
+    for _, section in ipairs(zone.border_sections) do
+        STATIC_TARGETS[section] = zone.index
+    end
+    for _, section in ipairs(zone.boss_border) do
+        BOSS_BORDER_BY_SECTION[section] = zone
+    end
+end
+
+-- Respaldo para los level_changer nativos de la ruta principal. El destino
+-- ALife se prefiere, pero si el objeto todavía no está disponible el nombre
+-- permite reaperturar la frontera al morir el jefe.
+local NATIVE_FORWARD_TARGETS = {
+    gar_level_changer_to_bar_1 = 3,
+    bar_level_changer_to_military_01 = 4,
+    mil_level_changer_to_radar_1 = 5,
+    rad_level_changer_to_pripyat_01 = 6,
+    pri_level_changer_to_stancia = 7,
+    aes_level_changer_to_aes2 = 8,
+}
+for section, index in pairs(NATIVE_FORWARD_TARGETS) do
+    STATIC_TARGETS[section] = index
+end
+
+-- El health de un NPC online en Anomaly esta normalizado a 0..1. El campo
+-- Health del LTX no lo convierte en una barra de 500/650/... puntos. Para que
+-- un mini-jefe o el jefe final no caiga con un headshot se limita el dano final por impacto.
+-- 0.10 significa como maximo 10% de vida por golpe (al menos 10 impactos).
+local BOSS_DAMAGE_CAP = {
+    rl_border_boss_cordon = 0.10,
+    rl_border_boss_garbage = 0.08,
+    rl_border_boss_bar = 0.07,
+    rl_border_boss_military = 0.06,
+    rl_border_boss_radar = 0.055,
+    rl_border_boss_pripyat = 0.05,
+    rl_border_boss_stancia = 0.05,
+    rl_final_boss_monolith = 0.035,
+}
+local boss_cap_logged = {}
+-- IDs de BoneID en _g.script. En el callback prematuro el multiplicador de
+-- hueso todavia no se ha aplicado; estos divisores evitan un headshot letal
+-- también en ejecutables que no tienen CBeforeHitAfterCalcs.
+local BOSS_CRITICAL_BONE_DIVISOR = {
+    [14] = 2, -- bip01_neck
+    [15] = 4, -- bip01_head
+    [16] = 4, -- eye_left
+    [17] = 4, -- eye_right
+    [18] = 4, -- eyelid_1
+    [19] = 4, -- jaw_1
+}
+
+-- Cuatro guardias por jefe: dos regulares y dos veteranos/élite de su faccion.
+-- La clave es el section del jefe, no la zona de destino (Cordón custodia
+-- Basura, Basura custodia Bar, etc.).
+local ESCORT_SECTIONS = {
+    rl_border_boss_cordon = {
+        "rl_enemy_bandit_0", "rl_enemy_bandit_0",
+        "rl_enemy_bandit_vet", "rl_enemy_bandit_vet",
+    },
+    rl_border_boss_garbage = {
+        "rl_enemy_zombied_0", "rl_enemy_zombied_0",
+        "rl_enemy_zombied_elite", "rl_enemy_zombied_elite",
+    },
+    rl_border_boss_bar = {
+        "rl_enemy_dolg_0", "rl_enemy_dolg_0",
+        "rl_enemy_dolg_elite", "rl_enemy_dolg_elite",
+    },
+    rl_border_boss_military = {
+        "rl_enemy_army_0", "rl_enemy_army_0",
+        "rl_enemy_army_elite", "rl_enemy_army_elite",
+    },
+    rl_border_boss_radar = {
+        "rl_enemy_greh_0", "rl_enemy_greh_0",
+        "rl_enemy_greh_elite", "rl_enemy_greh_elite",
+    },
+    rl_border_boss_pripyat = {
+        "rl_enemy_monolith_0", "rl_enemy_monolith_0",
+        "rl_enemy_monolith_elite", "rl_enemy_monolith_elite",
+    },
+    rl_border_boss_stancia = {
+        "rl_enemy_monolith_0", "rl_enemy_monolith_0",
+        "rl_enemy_monolith_elite", "rl_enemy_monolith_elite",
+    },
+}
+local ESCORT_RADIUS = 3.0
+
+local route_targets = {}
+local route_map_loaded = false
+local function rebuild_route_targets()
+    route_targets = {}
+    for section, index in pairs(STATIC_TARGETS) do
+        route_targets[section] = index
+    end
+    if not txr_routes or type(txr_routes.routes) ~= "table" then return end
+    -- Añade todas las entradas alternativas, no solo la ruta principal.
+    for _, targets in pairs(txr_routes.routes) do
+        for prefix, sections in pairs(targets) do
+            local index = PREFIX_INDEX[prefix]
+            if index then
+                for _, section in ipairs(sections) do
+                    route_targets[section] = index
+                end
+            end
+        end
+    end
+    route_map_loaded = true
+end
+rebuild_route_targets()
+
+local state = {
+    seed = 0,
+    initialized = false,
+    boss_dead = {},
+    unlocked = 1,
+}
+local pending_saved = nil
+local resetting = false
+local last_update = 0
+local next_spawn_at = {}
+local escort_ids = {}
+for _, zone in ipairs(ZONES) do
+    state.boss_dead[zone.id] = false
+    next_spawn_at[zone.id] = 0
+end
+
+local release_bosses
+local apply_border_objects
+local level_name_from_gvid
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function()
+        roguelike_core.log("campaign: " .. fmt, unpack(args))
+    end)
+end
+
+local function mode_active()
+    if not roguelike_core or type(roguelike_core.is_mode_active) ~= "function" then
+        return false
+    end
+    local ok, value = pcall(roguelike_core.is_mode_active)
+    return ok and value == true
+end
+
+local function core_seed()
+    if not roguelike_core or type(roguelike_core.get_state) ~= "function" then
+        return 0
+    end
+    local ok, value = pcall(roguelike_core.get_state)
+    if ok and type(value) == "table" then
+        return tonumber(value.seed) or 0
+    end
+    return 0
+end
+
+local function now()
+    local ok, value = pcall(function() return time_global() end)
+    return ok and tonumber(value) or 0
+end
+
+local function server_section(se)
+    if not se then return nil end
+    local section
+    pcall(function() section = se:section_name() end)
+    if section then return section end
+    pcall(function() section = se:name() end)
+    return section
+end
+
+local function object_section(obj)
+    if not obj then return nil end
+    local section
+    pcall(function() section = obj:section() end)
+    if section then return section end
+    pcall(function() section = obj:name() end)
+    return section
+end
+
+local function limit_boss_damage(target, shit, bone_id, after_calcs)
+    if not mode_active() or not target or not shit then return end
+    local section = object_section(target)
+    local cap = section and BOSS_DAMAGE_CAP[section]
+    if not cap then return end
+    local applied_cap = cap
+    if not after_calcs then
+        applied_cap = cap / (BOSS_CRITICAL_BONE_DIVISOR[bone_id] or 1)
+    end
+    local power = tonumber(shit.power) or 0
+    if power <= applied_cap then return end
+    shit.power = applied_cap
+    if not boss_cap_logged[section] then
+        boss_cap_logged[section] = true
+        log("limite de dano aplicado a mini-jefe; seccion=%s maximo_por_golpe=%.3f", section, cap)
+    end
+end
+
+-- Respaldo para el callback de NPC. El tope es idempotente: si tambien se
+-- ejecuta CBeforeHitAfterCalcs, no se reduce el dano dos veces.
+local function on_npc_before_hit(npc, shit, bone_id, flags)
+    limit_boss_damage(npc, shit, bone_id, false)
+end
+
+local boss_after_calcs_original
+local boss_after_calcs_wrapper
+local boss_after_calcs_installed = false
+local function install_boss_damage_patch()
+    if boss_after_calcs_installed then return end
+    -- El motor llama a este functor despues de armadura, inmunidades y escala
+    -- de hueso. Asi el tope también cubre headshots y armas muy potentes.
+    boss_after_calcs_original = _G.CBeforeHitAfterCalcs
+    boss_after_calcs_wrapper = function(shit, target, bone_id)
+        if boss_after_calcs_original then
+            pcall(boss_after_calcs_original, shit, target, bone_id)
+        end
+        limit_boss_damage(target, shit, bone_id, true)
+    end
+    _G.CBeforeHitAfterCalcs = boss_after_calcs_wrapper
+    boss_after_calcs_installed = true
+    log("limite de dano de mini-jefes instalado")
+end
+
+local function alife_objects()
+    if not alife then return nil end
+    local ok, objects = pcall(function() return alife():objects() end)
+    if ok and type(objects) == "table" then return objects end
+    return nil
+end
+
+local function announce(text)
+    pcall(function()
+        if db.actor then
+            db.actor:give_game_news("Roguelike", text, "ui_iconsTotal", 0, 4000)
+        end
+    end)
+end
+
+local function target_for(name, section)
+    if name and route_targets[name] then return route_targets[name] end
+    if section and route_targets[section] then return route_targets[section] end
+    return nil
+end
+
+local function release_escort_ids(ids)
+    if not alife or not ids then return end
+    for _, id in ipairs(ids) do
+        pcall(function()
+            local se = alife():object(id, true)
+            if se then alife():release(se, true) end
+        end)
+    end
+end
+
+-- Crea el grupo completo antes de crear el jefe. Si falla cualquier guardia,
+-- se liberan los ya creados y no queda un mini-jefe solitario.
+local function spawn_escort_group(pos, lvid, gvid, sections)
+    if type(sections) ~= "table" or #sections < 4 then return nil end
+    local ids = {}
+    for i = 1, 4 do
+        local angle = (i - 1) * (math.pi / 2)
+        local offset = vector():set(math.cos(angle) * ESCORT_RADIUS, 0, math.sin(angle) * ESCORT_RADIUS)
+        local guard_pos = vector():set(pos)
+        guard_pos:add(offset)
+        local guard_lvid = lvid
+        pcall(function() guard_lvid = level.vertex_id(guard_pos) or lvid end)
+        local ok, guard = pcall(function()
+            return alife_create(sections[i], guard_pos, guard_lvid, gvid)
+        end)
+        if not ok or not guard then
+            release_escort_ids(ids)
+            return nil
+        end
+        table.insert(ids, guard.id)
+    end
+    return ids
+end
+
+local function force_group_online(ids)
+    if not alife or not ids then return end
+    for _, id in ipairs(ids) do
+        pcall(function()
+            local se = alife():object(id)
+            if se then se.sim_forced_online = true end
+            alife():set_switch_online(id, true)
+            alife():set_switch_offline(id, false)
+        end)
+    end
+end
+
+release_bosses = function()
+    for _, ids in pairs(escort_ids) do
+        release_escort_ids(ids)
+    end
+    escort_ids = {}
+    -- No recorrer alife():objects() después de liberar: la tabla puede
+    -- conservar punteros que el motor acaba de destruir durante la transición.
+    -- Los IDs del jefe y de la escolta ya están registrados en escort_ids.
+end
+
+local function reset_state(seed, release_old)
+    resetting = true
+    state.seed = tonumber(seed) or 0
+    state.initialized = state.seed > 0
+    state.boss_dead = {}
+    state.unlocked = 1
+    for _, zone in ipairs(ZONES) do
+        state.boss_dead[zone.id] = false
+        next_spawn_at[zone.id] = 0
+    end
+    if release_old and release_bosses then pcall(release_bosses) end
+    escort_ids = {}
+    -- Dar tiempo a que ALife termine de destruir el nivel anterior antes del
+    -- siguiente recorrido completo de update_bosses.
+    last_update = now()
+    resetting = false
+end
+
+local function ensure_state()
+    local seed = core_seed()
+    if pending_saved then
+        if seed <= 0 then return end
+        local saved_seed = tonumber(pending_saved.seed) or 0
+        if saved_seed == seed then
+            -- load_state puede llegar sin un nuevo on_game_start (por ejemplo,
+            -- al cargar otra save desde el juego). Siempre hay que restaurar el
+            -- progreso: la misma semilla no garantiza el mismo estado de campaña.
+            state.seed = seed
+            state.initialized = true
+            state.unlocked = math.max(1, math.min(8, tonumber(pending_saved.unlocked) or 1))
+            state.boss_dead = type(pending_saved.boss_dead) == "table" and pending_saved.boss_dead or {}
+            for _, zone in ipairs(ZONES) do
+                if type(state.boss_dead[zone.id]) ~= "boolean" then
+                    state.boss_dead[zone.id] = false
+                end
+                next_spawn_at[zone.id] = 0
+            end
+            pending_saved = nil
+            log("estado de campaña restaurado; semilla=%d desbloqueo=%d", seed, state.unlocked)
+            return
+        end
+        -- Una save de otra run no hereda desbloqueos.
+        pending_saved = nil
+    end
+    if seed <= 0 then return end
+    if not state.initialized or state.seed ~= seed then
+        reset_state(seed, true)
+    end
+end
+
+local function recompute_unlocked()
+    local unlocked = 1
+    for _, zone in ipairs(ZONES) do
+        if state.boss_dead[zone.id] then
+            unlocked = zone.index
+        else
+            break
+        end
+    end
+    state.unlocked = unlocked
+end
+
+-- Los level_changer nativos tienen su destino en el objeto ALife, no en el
+-- nombre del restrictor. Así también se cubren las rutas alternativas.\r
+local function native_level_changer_level(obj)
+    if not alife or not obj then return nil end
+    local section
+    pcall(function() section = obj:section() end)
+    if section ~= "level_changer" and section ~= "level_changer_s" then return nil end
+    local ok_id, id = pcall(function() return obj:id() end)
+    if not ok_id or id == nil then return nil end
+    local ok_se, se = pcall(function() return alife():object(id) end)
+    if not ok_se or not se or not level_name_from_gvid then return nil end
+    local ok_gvid, gvid = pcall(function() return se.dest_game_vertex_id end)
+    if not ok_gvid or gvid == nil then return nil end
+    return level_name_from_gvid(gvid)
+end
+
+apply_border_objects = function()
+    if not db or not db.storage then return end
+    for _, st in pairs(db.storage) do
+        local obj = st and st.object
+        if obj then
+            local name, section
+            pcall(function() name = obj:name() end)
+            pcall(function() section = obj:section() end)
+            local target = target_for(name, section)
+            local native_level
+            if section == "level_changer" or section == "level_changer_s" then
+                native_level = native_level_changer_level(obj)
+                target = native_level and LEVEL_INDEX[native_level] or target
+            end
+            if target then
+                local enabled = target <= state.unlocked
+                if section == "level_changer" or section == "level_changer_s" then
+                    local current
+                    pcall(function() current = obj:is_level_changer_enabled() end)
+                    if current ~= nil and current ~= enabled then
+                        log("level_changer nativo; objeto=%s destino=%s habilitado=%s desbloqueo=%d",
+                            tostring(name), tostring(native_level or "?"), tostring(enabled), state.unlocked)
+                    end
+                end
+                -- Los sr_teleport se bloquean además en la UI y en xr_effects.
+                pcall(function() obj:enable_level_changer(enabled) end)
+            end
+        end
+    end
+end
+
+local function boss_zone_for_object(obj)
+    if not obj then return nil end
+    return BOSS_BY_SECTION[object_section(obj)]
+end
+
+local function mark_boss_dead(zone)
+    if resetting or not mode_active() then return end
+    ensure_state()
+    if state.boss_dead[zone.id] then return end
+    state.boss_dead[zone.id] = true
+    local previous = state.unlocked
+    recompute_unlocked()
+    apply_border_objects()
+    if state.unlocked > previous then
+        announce("Mini-jefe derrotado. La ruta a " .. zone.name .. " queda abierta.")
+    else
+        announce("Mini-jefe de " .. zone.name .. " derrotado.")
+    end
+    log("mini-jefe derrotado; zona=%s desbloqueo=%d", zone.id, state.unlocked)
+end
+
+local function spawn_point(zone)
+    if zone.spawn_path then
+        local ok, path = pcall(function() return patrol(zone.spawn_path) end)
+        if ok and path then
+            local point = path:point(0)
+            if point then
+                log("punto de spawn por patrol; zona=%s path=%s", zone.id, zone.spawn_path)
+                return point, path:level_vertex_id(0), path:game_vertex_id(0)
+            end
+        end
+        log("patrol no disponible; zona=%s path=%s", zone.id, zone.spawn_path)
+    end
+    if not db or not db.storage or not db.actor then return nil end
+    for _, st in pairs(db.storage) do
+        local obj = st and st.object
+        if obj then
+            local name, section
+            pcall(function() name = obj:name() end)
+            pcall(function() section = obj:section() end)
+            local matches = (name and BOSS_BORDER_BY_SECTION[name] == zone)
+                or (section and BOSS_BORDER_BY_SECTION[section] == zone)
+            if matches then
+                local p = obj:position()
+                local dir = vector():set(db.actor:position()):sub(p)
+                dir:normalize()
+                dir:mul(8)
+                local pos = vector():set(p)
+                pos:add(dir)
+                log("punto de spawn; zona=%s objeto=%s seccion=%s", zone.id, tostring(name), tostring(section))
+                return pos, obj:level_vertex_id(), obj:game_vertex_id()
+            end
+        end
+    end
+    return nil
+end
+
+local function spawn_boss(zone)
+    if not db.actor then return end
+    local spawn_ok, pos, lvid, gvid = pcall(spawn_point, zone)
+    if not spawn_ok or not pos or lvid == nil or gvid == nil then
+        log("no se pudo obtener punto de spawn; zona=%s ok=%s", zone.id, tostring(spawn_ok))
+        next_spawn_at[zone.id] = now() + 2000
+        return
+    end
+
+    -- Primero el grupo completo; el jefe solo se crea si los 4 guardias existen.
+    local guard_ids = spawn_escort_group(pos, lvid, gvid, ESCORT_SECTIONS[zone.boss_section])
+    if not guard_ids then
+        log("no se pudo spawnear la escolta de 4 guardias; zona=%s; reintento en 2 s", zone.id)
+        next_spawn_at[zone.id] = now() + 2000
+        return
+    end
+    local ok, se = pcall(function()
+        return alife_create(zone.boss_section, pos, lvid, gvid)
+    end)
+    if not ok or not se then
+        release_escort_ids(guard_ids)
+        log("no se pudo spawnear %s; se cancelo el grupo; reintento en 2 s", zone.boss_section)
+        next_spawn_at[zone.id] = now() + 2000
+        return
+    end
+
+    local group_ids = { se.id }
+    for _, id in ipairs(guard_ids) do table.insert(group_ids, id) end
+    force_group_online(group_ids)
+    -- Incluir también al jefe: release_bosses ya no hace un segundo scan ALife.
+    escort_ids[zone.id] = group_ids
+    next_spawn_at[zone.id] = 0
+    local level_name, online, forced
+    pcall(function() level_name = level.name() end)
+    pcall(function() online = se.online end)
+    pcall(function() forced = se.sim_forced_online end)
+    log("mini-jefe spawneado con 4 guardias; zona=%s id=%s pos=(%s,%s,%s) lvid=%s gvid=%s actor_level=%s online=%s forced=%s",
+        zone.id, tostring(se.id), tostring(pos.x), tostring(pos.y), tostring(pos.z),
+        tostring(lvid), tostring(gvid), tostring(level_name), tostring(online), tostring(forced))
+end
+
+local function update_bosses(current, level_name)
+    local found = {}
+    for _, se in pairs(alife_objects() or {}) do
+        local zone = BOSS_BY_SECTION[server_section(se)]
+        if zone then
+            local alive = false
+            pcall(function() alive = se:alive() end)
+            if not found[zone.id] or alive then
+                found[zone.id] = { alive = alive }
+            end
+        end
+    end
+    for _, zone in ipairs(ZONES) do
+        local boss = found[zone.id]
+        if boss then
+            if boss.alive then
+                if state.boss_dead[zone.id] then
+                    -- Un jefe vivo siempre vuelve a bloquear su zona.
+                    state.boss_dead[zone.id] = false
+                    recompute_unlocked()
+                    apply_border_objects()
+                end
+            else
+                mark_boss_dead(zone)
+            end
+        elseif not state.boss_dead[zone.id] and state.unlocked < zone.index
+            and level_name == zone.boss_level then
+            local retry = next_spawn_at[zone.id] or 0
+            if current >= retry then spawn_boss(zone) end
+        end
+    end
+end
+
+-- Metadatos para la misión PDA de mini-jefes. No exposes el estado mutable.
+function get_boss_targets()
+    local result = {}
+    for _, zone in ipairs(ZONES) do
+        result[#result + 1] = {
+            section = zone.boss_section,
+            name = zone.name,
+            name_id = "roguelike_zone_" .. zone.id,
+            boss_level = zone.boss_level,
+            border_sections = zone.boss_border,
+            level = zone.level,
+        }
+    end
+    return result
+end
+
+function is_boss_dead(section)
+    if not section or not mode_active() then return false end
+    ensure_state()
+    local zone = BOSS_BY_SECTION[section]
+    return zone ~= nil and state.boss_dead[zone.id] == true
+end
+
+function is_border_locked(section)
+    if not section or not mode_active() then return false end
+    ensure_state()
+    local target = target_for(section, section)
+    return target ~= nil and target > state.unlocked
+end
+
+function is_level_locked(level_name)
+    if not level_name or not mode_active() then return false end
+    ensure_state()
+    local index = LEVEL_INDEX[level_name]
+    return index ~= nil and index > state.unlocked
+end
+
+-- Reset público para el ciclo de muerte centralizado en roguelike_run.
+function reset_run()
+    local seed = core_seed()
+    if seed <= 0 then seed = state.seed end
+    reset_state(seed, true)
+    -- apply_border_objects se ejecuta en el próximo update, cuando db.storage
+    -- ya no contiene objetos del nivel que se está destruyendo.
+    announce("La campaña se reinicia: los mini-jefes vuelven a aparecer.")
+    log("campaña reiniciada desde el ciclo de muerte")
+end
+
+local function install_route_patch()
+    if not route_map_loaded and txr_routes and type(txr_routes.routes) == "table" then
+        rebuild_route_targets()
+    end
+    if not txr_routes or type(txr_routes.scan_route) ~= "function" then return end
+    if txr_routes.__roguelike_campaign_route_wrapper then return end
+    local old_scan = txr_routes.scan_route
+    txr_routes.__roguelike_campaign_route_wrapper = true
+    txr_routes.scan_route = function(section)
+        if not mode_active() then
+            return old_scan(section)
+        end
+        ensure_state()
+        local target = target_for(section, section)
+        -- Una ruta de campaña bloqueada nunca debe pasar por el scanner vanilla.
+        if target and target > state.unlocked then return false end
+        local scanned = old_scan(section)
+        if scanned or not target then return scanned end
+        -- La faccion "roguelike" no existe en routes_start. Si vanilla no
+        -- registro la ruta, la abrimos solo porque su destino ya esta desbloqueado.
+        if mlr_utils and type(mlr_utils.save_var) == "function" then
+            pcall(mlr_utils.save_var, "routes_" .. section, true)
+        end
+        return true
+    end
+    log("wrapper de rutas de campaña instalado")
+end
+
+local function install_sr_teleport_patch()
+    if not xr_effects or type(xr_effects.sr_teleport) ~= "function" then return end
+    if xr_effects.__roguelike_campaign_sr_wrapper then return end
+    local old_sr_teleport = xr_effects.sr_teleport
+    xr_effects.__roguelike_campaign_sr_wrapper = true
+    xr_effects.sr_teleport = function(actor, npc, p)
+        local name, section
+        if npc then
+            pcall(function() name = npc:name() end)
+            pcall(function() section = npc:section() end)
+        end
+        if is_border_locked(name) or is_border_locked(section) then
+            announce("La frontera está bloqueada. Derrota al mini-jefe de la zona.")
+            return false
+        end
+        return old_sr_teleport(actor, npc, p)
+    end
+end
+
+level_name_from_gvid = function(gvid)
+    if not gvid or not game_graph or not alife then return nil end
+    local ok, vertex = pcall(function() return game_graph():vertex(gvid) end)
+    if not ok or not vertex then return nil end
+    local ok_id, level_id = pcall(function() return vertex:level_id() end)
+    if not ok_id then return nil end
+    local ok_name, level_name = pcall(function() return alife():level_name(level_id) end)
+    return ok_name and level_name or nil
+end
+
+local change_level_original
+local change_level_wrapped = false
+local change_level_now_original
+local change_level_now_wrapped = false
+local function install_change_level_patch()
+    -- Escribir explícitamente en _G evita depender del namespace del script.
+    if not change_level_wrapped and type(_G.ChangeLevel) == "function" then
+        change_level_original = _G.ChangeLevel
+        change_level_wrapped = true
+        _G.ChangeLevel = function(pos, lvid, gvid, ...)
+            if is_level_locked(level_name_from_gvid(gvid)) then
+                announce("La zona de destino está bloqueada. Derrota al mini-jefe de la frontera.")
+                return false
+            end
+            return change_level_original(pos, lvid, gvid, ...)
+        end
+    end
+    -- El viaje diferido usa change_level_now; también debe quedar protegido.
+    if not change_level_now_wrapped and type(_G.change_level_now) == "function" then
+        change_level_now_original = _G.change_level_now
+        change_level_now_wrapped = true
+        _G.change_level_now = function(pos, lvid, gvid, angle)
+            if is_level_locked(level_name_from_gvid(gvid)) then
+                announce("La zona de destino está bloqueada. Derrota al mini-jefe de la frontera.")
+                return false
+            end
+            return change_level_now_original(pos, lvid, gvid, angle)
+        end
+    end
+end
+
+local function on_death(victim, who)
+    local zone = boss_zone_for_object(victim)
+    if zone then
+        mark_boss_dead(zone)
+    end
+    -- La muerte del actor la reset_run() llamada por roguelike_run; aquí solo
+    -- se registran las bajas de los mini-jefes para no doblear el reset.
+end
+
+local function on_squad_death(squad, se_npc, se_killer)
+    local zone = boss_zone_for_object(se_npc)
+    if zone then mark_boss_dead(zone) end
+end
+
+local function on_actor_update()
+    if not mode_active() then return end
+    ensure_state()
+    local current = now()
+    if current - last_update < 1000 then return end
+    last_update = current
+    -- Los parches ya se instalan al iniciar; reintentarlos una vez por segundo
+    -- basta si el motor los carga tarde y evita cuatro pcall por frame.
+    pcall(install_route_patch)
+    pcall(install_sr_teleport_patch)
+    pcall(install_change_level_patch)
+    pcall(install_boss_damage_patch)
+    local level_ok, level_name = pcall(function() return level.name() end)
+    update_bosses(current, level_ok and level_name or nil)
+    apply_border_objects()
+end
+
+local function on_actor_first_update()
+    if not mode_active() then return end
+    ensure_state()
+    apply_border_objects()
+end
+
+local function on_npc_net_spawn(npc, server_obj)
+    if not mode_active() then return end
+    local section
+    pcall(function() section = npc:section() end)
+    if section ~= "level_changer" and section ~= "level_changer_s" then return end
+    ensure_state()
+    apply_border_objects()
+end
+
+local function save_state(m_data)
+    if not m_data or not mode_active() then return end
+    ensure_state()
+    m_data.roguelike_campaign = {
+        seed = state.seed,
+        unlocked = state.unlocked,
+        boss_dead = state.boss_dead,
+    }
+end
+
+local function load_state(m_data)
+    pending_saved = m_data and m_data.roguelike_campaign or nil
+end
+
+local function register(name, fn)
+    pcall(function() RegisterScriptCallback(name, fn) end)
+end
+
+local function unregister(name, fn)
+    pcall(function() UnregisterScriptCallback(name, fn) end)
+end
+
+function on_game_start()
+    reset_state(0, false)
+    pending_saved = nil
+    last_update = 0
+    install_route_patch()
+    install_sr_teleport_patch()
+    install_change_level_patch()
+    install_boss_damage_patch()
+    register("npc_on_before_hit", on_npc_before_hit)
+    register("save_state", save_state)
+    register("load_state", load_state)
+    register("actor_on_update", on_actor_update)
+    register("actor_on_first_update", on_actor_first_update)
+    register("npc_on_net_spawn", on_npc_net_spawn)
+    register("npc_on_death_callback", on_death)
+    register("monster_on_death_callback", on_death)
+    register("squad_on_npc_death", on_squad_death)
+end
+
+function on_game_end()
+    unregister("save_state", save_state)
+    unregister("load_state", load_state)
+    unregister("actor_on_update", on_actor_update)
+    unregister("actor_on_first_update", on_actor_first_update)
+    unregister("npc_on_net_spawn", on_npc_net_spawn)
+    unregister("npc_on_before_hit", on_npc_before_hit)
+    unregister("npc_on_death_callback", on_death)
+    unregister("monster_on_death_callback", on_death)
+    unregister("squad_on_npc_death", on_squad_death)
+    if boss_after_calcs_installed and _G.CBeforeHitAfterCalcs == boss_after_calcs_wrapper then
+        _G.CBeforeHitAfterCalcs = boss_after_calcs_original
+    end
+    boss_after_calcs_installed = false
+    boss_after_calcs_original = nil
+    boss_after_calcs_wrapper = nil
+    boss_cap_logged = {}
+    pending_saved = nil
+    state.initialized = false
+end

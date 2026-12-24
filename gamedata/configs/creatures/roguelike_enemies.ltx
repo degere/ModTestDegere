@@ -1,0 +1,177 @@
+; NPCs propios del mod Roguelike.
+; Heredan de NPCs vanilla (mismos modelos) con custom_data de equipment propio.
+; Balance por faccion segun XP: dos NPCs por faccion (regular y elite).
+; spec_rank es metadato sin efecto en engine 1.5.3.
+; custom_data se refiere a un archivo en configs/ root (como default_custom_data.ltx).
+
+[rl_enemy_bandit_0]:sim_default_bandit_0
+custom_data = rl_equip_bandit.ltx
+Health = 100
+community = bandit
+
+[rl_enemy_bandit_vet]:sim_default_bandit_1
+custom_data = rl_equip_bandit_vet.ltx
+Health = 130
+community = bandit
+
+[rl_enemy_bandit_elite]:sim_default_bandit_1
+custom_data = rl_equip_bandit_elite.ltx
+Health = 170
+community = bandit
+
+[rl_enemy_freedom_0]:sim_default_freedom_0
+custom_data = rl_equip_freedom.ltx
+Health = 140
+community = freedom
+
+[rl_enemy_freedom_vet]:sim_default_freedom_1
+custom_data = rl_equip_freedom_vet.ltx
+Health = 170
+community = freedom
+
+[rl_enemy_monolith_0]:sim_default_monolith_2
+custom_data = rl_equip_monolith.ltx
+Health = 200
+community = monolith
+
+[rl_enemy_monolith_elite]:sim_default_monolith_3
+custom_data = rl_equip_monolith_elite.ltx
+Health = 250
+community = monolith
+
+; ---------------------------------------------------------------------------
+; Una regular y una elite por cada faccion con XP configurada.
+; ---------------------------------------------------------------------------
+
+[rl_enemy_renegade_0]:sim_default_renegade_0
+custom_data = rl_equip_renegade.ltx
+Health = 100
+community = renegade
+
+[rl_enemy_renegade_elite]:sim_default_renegade_1
+custom_data = rl_equip_renegade_elite.ltx
+Health = 130
+community = renegade
+
+[rl_enemy_zombied_0]:sim_default_zombied_1
+custom_data = rl_equip_zombied.ltx
+Health = 120
+community = zombied
+
+[rl_enemy_zombied_elite]:sim_default_zombied_2
+custom_data = rl_equip_zombied_elite.ltx
+Health = 160
+community = zombied
+
+[rl_enemy_stalker_0]:sim_default_stalker_0
+custom_data = rl_equip_stalker.ltx
+Health = 120
+community = stalker
+
+[rl_enemy_stalker_elite]:sim_default_stalker_1
+custom_data = rl_equip_stalker_elite.ltx
+Health = 150
+community = stalker
+
+[rl_enemy_csky_0]:sim_default_csky_0
+custom_data = rl_equip_csky.ltx
+Health = 120
+community = csky
+
+[rl_enemy_csky_elite]:sim_default_csky_1
+custom_data = rl_equip_csky_elite.ltx
+Health = 150
+community = csky
+
+[rl_enemy_dolg_0]:sim_default_duty_0
+custom_data = rl_equip_dolg.ltx
+Health = 140
+community = dolg
+
+[rl_enemy_dolg_elite]:sim_default_duty_1
+custom_data = rl_equip_dolg_elite.ltx
+Health = 170
+community = dolg
+
+[rl_enemy_army_0]:sim_default_military_0
+custom_data = rl_equip_army.ltx
+Health = 160
+community = army
+
+[rl_enemy_army_elite]:sim_default_military_2
+custom_data = rl_equip_army_elite.ltx
+Health = 200
+community = army
+
+[rl_enemy_killer_0]:sim_default_killer_0
+custom_data = rl_equip_killer.ltx
+Health = 160
+community = killer
+
+[rl_enemy_killer_elite]:sim_default_killer_2
+custom_data = rl_equip_killer_elite.ltx
+Health = 200
+community = killer
+
+[rl_enemy_greh_0]:sim_default_greh_0
+custom_data = rl_equip_greh.ltx
+Health = 180
+community = greh
+
+[rl_enemy_greh_elite]:sim_default_greh_2
+custom_data = rl_equip_greh_elite.ltx
+Health = 220
+community = greh
+
+[rl_enemy_isg_0]:sim_default_isg_1
+custom_data = rl_equip_isg.ltx
+Health = 180
+community = isg
+
+[rl_enemy_isg_elite]:sim_default_isg_2
+custom_data = rl_equip_isg_elite.ltx
+Health = 220
+community = isg
+
+; Mini-jefes de la campaña completa. Cada uno custodia la salida de su nivel.
+[rl_border_boss_cordon]:rl_enemy_bandit_elite
+Health = 500
+spec_rank = veteran
+
+[rl_border_boss_garbage]:rl_enemy_zombied_elite
+Health = 650
+spec_rank = veteran
+
+[rl_border_boss_bar]:rl_enemy_dolg_elite
+Health = 800
+spec_rank = veteran
+
+[rl_border_boss_military]:rl_enemy_army_elite
+Health = 950
+spec_rank = veteran
+
+[rl_border_boss_radar]:rl_enemy_greh_elite
+Health = 1100
+spec_rank = veteran
+
+[rl_border_boss_pripyat]:rl_enemy_monolith_elite
+Health = 1250
+spec_rank = veteran
+
+[rl_border_boss_stancia]:rl_enemy_monolith_elite
+Health = 1400
+spec_rank = veteran
+
+; F8: horda y jefe final de Monolito en Chernobyl NPP Norte.
+; Las secciones propias permiten limpiar el grupo incluso tras cargar una save,
+; sin liberar monolitas normales de otras oleadas.
+[rl_final_horde_monolith_0]:rl_enemy_monolith_0
+community = monolith
+
+[rl_final_horde_monolith_elite]:rl_enemy_monolith_elite
+community = monolith
+
+[rl_final_boss_monolith]:rl_enemy_monolith_elite
+Health = 2000
+spec_rank = veteran
+community = monolith

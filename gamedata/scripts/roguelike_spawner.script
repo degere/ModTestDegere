@@ -1,0 +1,1033 @@
+--[[
+    roguelike_spawner.script
+    F6: oleadas de smart terrain con mezcla escalada + marcadores de enemigos.
+
+    Cada evento crea entre 3 y 5 grupos alrededor del actor, según la tabla
+    de nivel (distancia base de 16 m y paso de 4 m). El temporizador es
+    independiente y permite oleadas solapadas; el tracking conserva todos los IDs.
+
+    MEZCLA ESCALADA (smart terrains fieles):
+    - Instala un WRAPPER de simulation_board:create_squad al iniciar el juego.
+      Vanilla conserva TODO el flujo (timers respawn_idle, radios, poblacion
+      maxima, already_spawned); el mod solo decide QUE squad spawn ea cuando:
+        * la oleada viene de un smart terrain con respawn_params (no dialogs/
+          quests), y
+        * el squad original es hostil (bandit/renegade/zombied/monolith/.../
+          monster*).
+      La sustitucion depende de la tabla LEVEL_WAVES del nivel de run y usa el
+      PRNG de la run (roguelike_core.rng_int), asi dos runs con la misma semilla
+      reciben la misma mezcla. Los squads alternativos estan en
+      configs/misc/squad_descr/squad_descr_roguelike.ltx (rl_wave_*).
+
+    MARCADORES DE ENEMIGOS EN EL MINIMAPA:
+    - Cada enemigo hostil spawneado recibe un map spot de su faccion
+      (warfare_*_spot, que el minimapa vanilla dibuja) y se remueve al morir.
+      Mutantes -> warfare_mutant_spot.
+
+    Config: configs/mods/roguelike_spawner.ltx [spawner].
+    Todo defensivo: cualquier fallo queda en pcall y en el log.
+]]
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function() roguelike_core.log("spawner: " .. fmt, unpack(args)) end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Config
+-- ---------------------------------------------------------------------------
+
+local cfg = {
+    enabled            = true,
+    replace_chance     = 0.45,
+    wave_cooldown_ms   = 240000, -- intervalo real entre spawneos automaticos
+    wave_groups        = 3,
+    wave_min_distance  = 16,
+    wave_distance_step = 4,
+    max_active_npcs    = 80,
+    mark_enemies       = true,
+    wave_notice        = true,
+}
+
+local function load_config()
+    pcall(function()
+        local ini = ini_file("mods\\roguelike_spawner.ltx")
+        if not ini then return end
+        local function rb(k, d)
+            local v = ini:r_bool("spawner", k)
+            return v == nil and d or v
+        end
+        local function rf(k, d)
+            local v = ini:r_float("spawner", k)
+            return v == nil and d or v
+        end
+        cfg.enabled            = rb("enabled", cfg.enabled)
+        cfg.replace_chance     = rf("replace_chance", cfg.replace_chance)
+        cfg.wave_cooldown_ms   = rf("wave_cooldown_ms", cfg.wave_cooldown_ms)
+        cfg.wave_groups        = math.max(1, math.floor(rf("wave_groups", cfg.wave_groups)))
+        cfg.wave_min_distance  = math.max(1, rf("wave_min_distance", cfg.wave_min_distance))
+        cfg.wave_distance_step = math.max(0, rf("wave_distance_step", cfg.wave_distance_step))
+        cfg.max_active_npcs    = math.max(1, math.floor(rf("max_active_npcs", cfg.max_active_npcs)))
+        cfg.mark_enemies       = rb("mark_enemies", cfg.mark_enemies)
+        cfg.wave_notice        = rb("wave_notice", cfg.wave_notice)
+    end)
+end
+
+local function mode_active()
+    local ok, v = pcall(function() return roguelike_core.is_mode_active() end)
+    return ok and v or false
+end
+
+local function actor_level()
+    local lvl = 1
+    pcall(function() lvl = roguelike_progression.get_level() or 1 end)
+    return lvl
+end
+
+-- ---------------------------------------------------------------------------
+-- Mezcla escalada de oleadas (wrapper de simulation_board:create_squad)
+-- ---------------------------------------------------------------------------
+
+-- Facciones de SQUAD vanilla que cuentan como hostiles (las facciones
+-- aliadas stalker/freedom/csky/ecolog NO se tocan).
+local function is_hostile_squad_faction(f)
+    if not f then return false end
+    if string.find(f, "monster", 1, true) then return true end -- todos los mutantes
+    return f == "bandit" or f == "renegade" or f == "zombied" or f == "monolith"
+        or f == "killer" or f == "greh" or f == "army" or f == "isg" or f == "dolg"
+end
+
+-- Tabla de oleadas por nivel. Cada nivel recibe facciones ponderadas,
+-- cantidad de grupos e intervalo real. Las repeticiones dentro de sections
+-- aumentan la probabilidad de esa facción; no multiplican los NPC.
+local LEVEL_WAVES = {}
+local MAX_WAVE_LEVEL = 50
+
+local function add_wave_range(first, last, sections, groups, interval_ms)
+    for lvl = first, last do
+        LEVEL_WAVES[lvl] = {
+            sections = sections,
+            groups = groups,
+            interval_ms = interval_ms,
+        }
+    end
+end
+
+add_wave_range(1, 4,
+    { "rl_wave_small_bandit", "rl_wave_small_bandit", "rl_wave_small_bandit",
+      "rl_wave_small_zombie", "rl_wave_small_mutant" }, 3, 240000)
+add_wave_range(5, 9,
+    { "rl_wave_small_bandit", "rl_wave_small_bandit",
+      "rl_wave_small_zombie", "rl_wave_small_zombie",
+      "rl_wave_small_mutant", "rl_wave_small_mutant" }, 3, 240000)
+add_wave_range(10, 14,
+    { "rl_wave_bandit", "rl_wave_bandit", "rl_wave_bandit",
+      "rl_wave_renegade", "rl_wave_zombied", "rl_wave_freedom", "rl_wave_stalker" },
+    3, 220000)
+add_wave_range(15, 19,
+    { "rl_wave_bandit", "rl_wave_bandit", "rl_wave_renegade", "rl_wave_renegade",
+      "rl_wave_zombied", "rl_wave_freedom", "rl_wave_stalker", "rl_wave_csky", "rl_wave_dolg" },
+    3, 220000)
+add_wave_range(20, 29,
+    { "rl_wave_mutant", "rl_wave_zombie", "rl_wave_army", "rl_wave_killer",
+      "rl_wave_monolith", "rl_wave_greh", "rl_wave_isg" }, 4, 200000)
+add_wave_range(30, 34,
+    { "rl_wave_monolith", "rl_wave_monolith", "rl_wave_greh", "rl_wave_isg",
+      "rl_wave_army", "rl_wave_killer", "rl_wave_mutant" }, 4, 200000)
+add_wave_range(35, 44,
+    { "rl_wave_greh", "rl_wave_greh", "rl_wave_isg", "rl_wave_isg",
+      "rl_wave_monolith", "rl_wave_monolith", "rl_wave_army", "rl_wave_killer", "rl_wave_mutant" },
+    5, 180000)
+add_wave_range(45, MAX_WAVE_LEVEL,
+    { "rl_wave_greh", "rl_wave_isg", "rl_wave_monolith", "rl_wave_monolith",
+      "rl_wave_army", "rl_wave_killer", "rl_wave_mutant" }, 5, 180000)
+
+local function wave_profile_for_level(lvl)
+    lvl = math.floor(tonumber(lvl) or 1)
+    lvl = math.max(1, math.min(MAX_WAVE_LEVEL, lvl))
+    return LEVEL_WAVES[lvl] or LEVEL_WAVES[1]
+end
+
+local function pick_wave_section(profile)
+    if not profile or not profile.sections or #profile.sections == 0 then return nil end
+    return profile.sections[roguelike_core.rng_int(1, #profile.sections)]
+end
+
+local function wave_interval_for_level(lvl)
+    local profile = wave_profile_for_level(lvl)
+    return profile and profile.interval_ms or cfg.wave_cooldown_ms
+end
+
+-- Si sq_id es una oleada HOSTIL de smart terrain (con respawn_params), devuelve
+-- su faccion; nil en caso contrario (dialogs, quests, allies, squads del mod).
+local function hostile_wave_faction(sq_id, spawn_smart)
+    if not (cfg.enabled and mode_active()) then return nil end
+    if type(sq_id) ~= "string" then return nil end
+    if string.find(sq_id, "rl_wave_", 1, true) then return nil end -- ya es del mod
+
+    -- Solo oleadas de smart terrain con respawn: no dialogs ni quests.
+    local is_wave = false
+    pcall(function() is_wave = spawn_smart and spawn_smart.respawn_params ~= nil end)
+    if not is_wave then return nil end
+
+    local faction = nil
+    pcall(function() faction = ini_sys:r_string(sq_id, "faction") end)
+    if not is_hostile_squad_faction(faction) then return nil end
+    return faction
+end
+
+-- Devuelve el squad de la tabla para el nivel actual (o nil = dejar el vanilla).
+local function pick_replacement(sq_id, faction)
+    if roguelike_core.rng_int(1, 100) > cfg.replace_chance * 100 then return nil end
+    return pick_wave_section(wave_profile_for_level(actor_level()))
+end
+
+-- Aviso en pantalla "como el de la XP" cuando spawnea una oleada hostil.
+local last_wave_notice = 0
+local function wave_notice()
+    if not cfg.wave_notice then return end
+    local now = time_global()
+    if now - last_wave_notice < 5000 then return end -- throttle: no spamear
+    last_wave_notice = now
+    local msg = "Nueva oleada de enemigos"
+    pcall(function() msg = game.translate_string("roguelike_wave_start") or msg end)
+    pcall(function()
+        if db.actor then
+            db.actor:give_game_news("Roguelike", msg,
+                "ui_inGame2_PD_Otmecheniy_zonoy", 0, 4000, 0)
+            actor_menu.set_msg(1, msg, 4)
+        end
+    end)
+end
+
+local wrapped = false
+local wrapper_warn_logged = false
+local last_suppress_log = 0
+local suppressed_squads = 0
+
+-- ---------------------------------------------------------------------------
+-- Tracking de oleadas y temporizador simple independiente.
+-- time_global() devuelve milisegundos reales en Anomaly; 240000 = 4 min.
+-- ---------------------------------------------------------------------------
+
+local WAVE_CAPTURE_MS = 5000  -- grace period para registrar NPCs del squad
+local WAVE_RETRY_MS = 10000   -- reintento si el spawn automatico falla
+
+local pending_restore = nil
+-- Temporizador independiente: no depende de que la oleada anterior termine.
+local auto_next_at = 0
+
+local active_wave = {
+    ids = {},          -- [npc_id] = true; incluye todos los grupos solapados
+    squads = {},       -- [squad_id] = squad; respaldo para NPC offline
+    count = 0,
+    next_at = 0,       -- 0 = sin espera programada
+    collecting = false,
+    capture_until = 0,
+    started_at = 0,
+    next_prune = 0,
+    last_update = 0,
+    last_death_at = 0,
+}
+
+local function reset_wave_state()
+    active_wave.ids = {}
+    active_wave.squads = {}
+    active_wave.count = 0
+    active_wave.next_at = 0
+    active_wave.collecting = false
+    active_wave.capture_until = 0
+    active_wave.started_at = 0
+    active_wave.next_prune = 0
+    active_wave.last_update = 0
+    active_wave.last_death_at = 0
+end
+
+local function squad_key(squad)
+    if not squad then return nil end
+    local id = nil
+    pcall(function() id = squad.id end)
+    if type(id) ~= "number" and type(id) ~= "string" then
+        pcall(function() id = squad:id() end)
+    end
+    if type(id) == "string" then id = tonumber(id) or id end
+    if type(id) ~= "number" and type(id) ~= "string" then return nil end
+    return id
+end
+
+local function squad_member_count()
+    local total = 0
+    for key, squad in pairs(active_wave.squads) do
+        local n = 0
+        local ok = pcall(function() n = squad:npc_count() or 0 end)
+        if ok then total = total + (tonumber(n) or 0) end
+    end
+    return total
+end
+
+local function wave_blocked()
+    if not (cfg.enabled and mode_active()) then return false end
+    -- El cooldown del temporizador automatico no debe vaciar los squads
+    -- vanilla: solo bloqueamos cuando realmente hay una oleada del mod activa.
+    if active_wave.collecting or active_wave.count > 0 then return true end
+    if next(active_wave.squads) == nil then return false end
+    return squad_member_count() > 0
+end
+
+local function begin_wave_tracking()
+    -- Con oleadas solapadas conservamos los IDs anteriores: una oleada nueva
+    -- no debe borrar el tracking de los NPC que todavía están vivos.
+    local has_active = active_wave.collecting or active_wave.count > 0
+        or squad_member_count() > 0
+    if not has_active then
+        active_wave.ids = {}
+        active_wave.squads = {}
+        active_wave.count = 0
+    end
+    active_wave.next_at = 0
+    active_wave.collecting = true
+    active_wave.started_at = time_global()
+    active_wave.capture_until = active_wave.started_at + WAVE_CAPTURE_MS
+    active_wave.next_prune = active_wave.started_at + 1000
+    active_wave.last_death_at = 0
+end
+
+local function track_wave_npc(id, force)
+    if type(id) == "string" then id = tonumber(id) or id end
+    if not id or (not active_wave.collecting and not force) or active_wave.ids[id] then return end
+    active_wave.ids[id] = true
+    active_wave.count = active_wave.count + 1
+    log("oleada: registrado NPC %s (%d tracked)", tostring(id), active_wave.count)
+end
+
+local function untrack_wave_npc(id)
+    if type(id) == "string" then id = tonumber(id) or id end
+    if not id or not active_wave.ids[id] then return end
+    active_wave.ids[id] = nil
+    active_wave.count = math.max(0, active_wave.count - 1)
+    active_wave.last_death_at = time_global()
+    log("oleada: baja NPC %s (%d tracked)", tostring(id), active_wave.count)
+    if active_wave.count == 0 then
+        -- El tracking sigue activo mientras queden miembros offline.
+        -- next_at solo modula los squads de smart terrain; el spawneo
+        -- automatico usa auto_next_at y no depende de este valor.
+        if squad_member_count() == 0 then
+            active_wave.next_at = active_wave.last_death_at + cfg.wave_cooldown_ms
+            log("oleada sin NPCs tracked; bloqueo temporal de smart terrain: %d ms", cfg.wave_cooldown_ms)
+        else
+            active_wave.next_at = 0
+            log("oleada sin IDs tracked, pero quedan miembros offline en squads")
+        end
+    end
+end
+
+local function track_squad(squad)
+    if not squad then return end
+    local has_members = false
+    pcall(function() has_members = squad.squad_members ~= nil end)
+    if not has_members then return end
+    local key = squad_key(squad)
+    if key then active_wave.squads[key] = squad end
+    pcall(function()
+        for member in squad:squad_members() do
+            local id = nil
+            pcall(function()
+                id = member.id
+                if not id and member.object then id = member.object:id() end
+            end)
+            -- Despues del capture no re-agregar IDs: podria resucitar un NPC
+            -- que acaba de morir pero todavia figura en el squad.
+            if active_wave.collecting then track_wave_npc(id, true) end
+        end
+    end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Persistencia de la oleada en m_data.roguelike_wave.
+-- Se guardan los IDs de todos los grupos y de sus squads; no se serializan userdata.
+-- ---------------------------------------------------------------------------
+
+local function get_saved_wave_state()
+    if pending_restore then return pending_restore end
+    local ids = {}
+    for id in pairs(active_wave.ids) do
+        if type(id) == "number" or type(id) == "string" then ids[#ids + 1] = id end
+    end
+    local next_in = 0
+    if active_wave.next_at > 0 then
+        next_in = math.max(0, active_wave.next_at - time_global())
+    end
+    local squad_ids = {}
+    for id in pairs(active_wave.squads) do
+        if type(id) == "number" or type(id) == "string" then squad_ids[#squad_ids + 1] = id end
+    end
+    local timer_next_in = 0
+    if auto_next_at > 0 then
+        timer_next_in = math.max(0, auto_next_at - time_global())
+    end
+    local active = active_wave.collecting or active_wave.count > 0 or squad_member_count() > 0
+    return {
+        ids = ids,
+        squad_ids = squad_ids,
+        next_in_ms = next_in,
+        timer_next_in_ms = timer_next_in,
+        active = active and true or false,
+        scheduled = (active_wave.next_at > 0 and not active) and true or false,
+    }
+end
+
+local function saved_object_alive(id)
+    local obj = nil
+    pcall(function()
+        if alife then obj = alife():object(id) end
+    end)
+    if not obj then pcall(function() obj = level.object_by_id(id) end) end
+    if not obj then return false end
+    local alive = true
+    pcall(function() alive = obj:alive() end)
+    return alive and true or false
+end
+
+local function restore_board()
+    local board = nil
+    pcall(function()
+        if SIMBOARD then board = SIMBOARD
+        elseif get_sim_board then board = get_sim_board()
+        elseif simulation_board then board = simulation_board end
+    end)
+    return board
+end
+
+local function find_saved_squad(id, board)
+    local squad = nil
+    pcall(function()
+        local candidate = board and board.squads and board.squads[id]
+        -- sim_squad_scripted:on_register guarda true en SIMBOARD.squads[id].
+        if candidate and candidate ~= true then squad = candidate end
+        if not squad and alife then squad = alife():object(id) end
+    end)
+    return squad
+end
+
+local function apply_pending_restore()
+    if not pending_restore then return end
+    -- ALife puede no existir en el primer tick de carga.
+    if not alife then return end
+    local saved = pending_restore
+    pending_restore = nil
+    pcall(function()
+        reset_wave_state()
+        local now = time_global()
+        -- El temporizador simple se guarda por separado del tracking de NPC.
+        local timer_remaining = tonumber(saved.timer_next_in_ms)
+        if timer_remaining == nil and saved.scheduled then
+            timer_remaining = tonumber(saved.next_in_ms)
+        end
+        if timer_remaining ~= nil then
+            auto_next_at = now + math.max(timer_remaining, 1000)
+        end
+        local ids = {}
+        for k, v in pairs(saved.ids or {}) do
+            local id = type(v) == "boolean" and k or v
+            if type(id) == "string" then id = tonumber(id) or id end
+            if id and saved_object_alive(id) then ids[id] = true end
+        end
+
+        local board = restore_board()
+        local function restore_squad_id(raw)
+            local id = raw
+            if type(id) == "string" then id = tonumber(id) or id end
+            if type(id) ~= "number" and type(id) ~= "string" then return end
+            local squad = find_saved_squad(id, board)
+            if squad then active_wave.squads[id] = squad end
+        end
+        for k, v in pairs(saved.squad_ids or {}) do
+            restore_squad_id(type(v) == "boolean" and k or v)
+        end
+        -- Compatibilidad con saves del formato anterior (un solo squad).
+        if saved.squad_id then restore_squad_id(saved.squad_id) end
+
+        local count = 0
+        for id in pairs(ids) do count = count + 1 end
+        local squad_alive = squad_member_count() > 0
+        local was_active = saved.active
+        if was_active == nil then was_active = count > 0 or squad_alive end
+        if was_active then
+            if count > 0 or squad_alive then
+                for id in pairs(ids) do active_wave.ids[id] = true end
+                active_wave.count = count
+                active_wave.collecting = true
+                active_wave.started_at = now
+                active_wave.capture_until = now + WAVE_CAPTURE_MS
+                active_wave.next_prune = now + 1000
+                active_wave.next_at = 0
+                -- Reconciliar los squads recupera miembros offline que no
+                -- aparecieron en la lista de IDs guardada.
+                for _, squad in pairs(active_wave.squads) do track_squad(squad) end
+                log("oleada restaurada: ids=%d squads=%d (grupos comparten tracking)",
+                    active_wave.count, squad_member_count())
+            else
+                -- No dejar la partida sin tracking si un save activo no pudo
+                -- recomprarse: reintentar en vez de spawnear encima de sus NPCs.
+                active_wave.squads = {}
+                active_wave.next_at = now + WAVE_RETRY_MS
+                log("oleada activa no restaurable; reintento en %d ms", WAVE_RETRY_MS)
+            end
+        else
+            active_wave.squads = {}
+            active_wave.ids = {}
+            active_wave.count = 0
+            local scheduled = saved.scheduled
+            if scheduled == nil then
+                scheduled = (tonumber(saved.next_in_ms) or 0) > 0
+            end
+            if scheduled then
+                -- Cooldown guardado como duracion restante, no timestamp absoluto.
+                local remaining = tonumber(saved.next_in_ms) or 0
+                active_wave.next_at = now + math.max(remaining, 1000)
+                log("espera de oleada restaurada: %d ms", math.max(remaining, 1000))
+            else
+                active_wave.next_at = 0
+                log("save sin oleada activa ni espera programada")
+            end
+        end
+    end)
+end
+
+local function finish_wave_capture(now)
+    if not active_wave.collecting or now < active_wave.capture_until then return end
+    active_wave.collecting = false
+    if active_wave.count == 0 then
+        if squad_member_count() > 0 then
+            -- Todavia hay miembros offline: no iniciar el cooldown ni reintentar.
+            active_wave.next_at = 0
+            log("oleada activa con miembros offline en squads")
+        elseif active_wave.next_at == 0 then
+            -- No bloquear 4 minutos por un capture vacio: reintentar pronto.
+            active_wave.next_at = now + WAVE_RETRY_MS
+            log("oleada capturada sin NPCs; reintento en %d ms", WAVE_RETRY_MS)
+        end
+    else
+        log("oleada activa con %d NPCs en todos los grupos", active_wave.count)
+    end
+end
+
+local function prune_wave(now)
+    if active_wave.collecting then return end
+
+    -- Reconciliar todos los squads, no solo el primero. Esto recupera NPCs
+    -- offline que no llegaron a registrar y elimina squads ya vacios.
+    for key, squad in pairs(active_wave.squads) do
+        local members = 0
+        pcall(function()
+            for member in squad:squad_members() do
+                members = members + 1
+                local id = nil
+                pcall(function()
+                    id = member.id
+                    if not id and member.object then id = member.object:id() end
+                end)
+                if id and not active_wave.ids[id] and saved_object_alive(id) then
+                    track_wave_npc(id, true)
+                end
+            end
+        end)
+        if members == 0 then active_wave.squads[key] = nil end
+    end
+
+    if active_wave.count <= 0 and squad_member_count() <= 0 then
+        -- Si llego aqui con next_at=0, los tracking estan vacios. Este valor
+        -- solo modula smart terrain; auto_next_at sigue independiente.
+        if active_wave.next_at == 0 then
+            active_wave.next_at = now + cfg.wave_cooldown_ms
+            log("todos los tracking terminaron; bloqueo smart terrain: %d ms", cfg.wave_cooldown_ms)
+        end
+        return
+    end
+
+    for id in pairs(active_wave.ids) do
+        -- Un NPC lejos del actor puede estar offline: ALife sigue teniendo su
+        -- server object y no debemos confundirlo con un NPC muerto.
+        local server_obj = nil
+        pcall(function()
+            if alife then server_obj = alife():object(id) end
+        end)
+        local obj = server_obj
+        if not obj then pcall(function() obj = level.object_by_id(id) end) end
+        local alive = true
+        if obj then
+            pcall(function() alive = obj:alive() end)
+        else
+            alive = false
+        end
+        -- Despues del grace period, un NPC muerto o perdido cuenta como fuera.
+        if not alive then untrack_wave_npc(id) end
+    end
+end
+
+function on_frame_update()
+    apply_pending_restore()
+    if not (cfg.enabled and mode_active()) then return end
+    local now = time_global()
+    -- Puede llegar desde varios callbacks de NPC/squad/smart terrain; no hacer
+    -- el trabajo completo en cada NPC y frame.
+    if now - active_wave.last_update < 200 then return end
+    active_wave.last_update = now
+    finish_wave_capture(now)
+    if now >= active_wave.next_prune then
+        active_wave.next_prune = now + 1000
+        prune_wave(now)
+    end
+    -- Temporizador simple e independiente: spawnea cada 4 minutos reales
+    -- aunque queden enemigos vivos de oleadas anteriores.
+    if now >= auto_next_at then
+        auto_next_at = now + wave_interval_for_level(actor_level())
+        log("temporizador de nivel cumplido; spawneando oleada")
+        local ok, result = pcall(function() return spawn_test_wave() end)
+        if not ok then
+            log("error en oleada automatica: %s", tostring(result))
+            auto_next_at = now + WAVE_RETRY_MS
+        elseif result == false then
+            auto_next_at = now + WAVE_RETRY_MS
+        end
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Posicion y creacion de grupos
+-- ---------------------------------------------------------------------------
+
+local function wave_spawn_position(index, group_count)
+    local actor_pos = db.actor:position()
+    local distance = cfg.wave_min_distance + (index - 1) * cfg.wave_distance_step
+    local angle = (index - 1) * (2 * math.pi / (group_count or cfg.wave_groups)) + math.pi / 6
+    local offset = vector():set(math.cos(angle) * distance, 0, math.sin(angle) * distance)
+    local pos = actor_pos:add(offset)
+    local lvid = db.actor:level_vertex_id()
+    local gvid = db.actor:game_vertex_id()
+    -- Si el vertex del actor no corresponde a la nueva posicion, usamos el
+    -- vertex de nivel calculado por el engine; el game vertex se conserva.
+    pcall(function()
+        local vid = level.vertex_id(pos)
+        if vid then lvid = vid end
+    end)
+    return pos, lvid, gvid
+end
+
+-- Crea un squad auxiliar sin asignarlo al smart terrain original. Asi los
+-- los grupos auxiliares no compiten por la poblacion/respawn del smart original.
+local function create_auxiliary_squad(sec, pos, lvid, gvid)
+    local squad = nil
+    local ok, err = pcall(function()
+        squad = alife_create(sec, pos, lvid, gvid)
+        if not squad then error("alife_create devolvio nil") end
+        squad:create_npc(nil, pos, lvid, gvid)
+        local board = nil
+        pcall(function() if SIMBOARD then board = SIMBOARD end end)
+        if not board then pcall(function() board = get_sim_board() end) end
+        local sim = alife()
+        if board then
+            for member in squad:squad_members() do
+                local se_obj = member.object or (member.id and sim:object(member.id))
+                if se_obj then
+                    pcall(function() board:setup_squad_and_group(se_obj) end)
+                end
+            end
+        end
+    end)
+    if not ok then
+        log("error creando grupo auxiliar %s: %s", tostring(sec), tostring(err))
+        if squad then pcall(function() squad:remove_squad() end) end
+        return nil
+    end
+    track_squad(squad)
+    return squad
+end
+
+-- Proxy del smart terrain: conserva id/ini para el registro vanilla, pero
+-- fuerza la creacion del primer squad sobre la posicion pedida.
+local function actor_spawn_proxy(spawn_smart, pos, lvid, gvid)
+    if not (spawn_smart and db.actor and db.actor:alive()) then return spawn_smart end
+    local ok, proxy = pcall(function()
+        local ini_proxy = { r_string_to_condlist = function() return nil end }
+        if spawn_smart.ini then
+            setmetatable(ini_proxy, { __index = spawn_smart.ini })
+        end
+        local p = {
+            id = spawn_smart.id,
+            position = pos or db.actor:position(),
+            m_level_vertex_id = lvid or db.actor:level_vertex_id(),
+            m_game_vertex_id = gvid or db.actor:game_vertex_id(),
+            -- false evita heredar el spawn_point original con __index.
+            spawn_point = false,
+            ini = ini_proxy,
+        }
+        return setmetatable(p, { __index = spawn_smart })
+    end)
+    if not ok then return spawn_smart end
+    return proxy
+end
+
+local function wrapper_board()
+    local board = nil
+    pcall(function() if SIMBOARD then board = SIMBOARD end end)
+    if not board then
+        pcall(function() if get_sim_board then board = get_sim_board() end end)
+    end
+    if not board then
+        pcall(function() board = simulation_board end)
+    end
+    return board
+end
+
+local function suppress_squad(orig, self, spawn_smart, sq_id, reason)
+    suppressed_squads = suppressed_squads + 1
+    local now = time_global()
+    -- No escribir una linea por cada squad: con smart terrain puede haber
+    -- cientos de llamadas y el log en sí también frena el juego.
+    if last_suppress_log == 0 or now - last_suppress_log >= 5000 then
+        last_suppress_log = now
+        log("oleada suprimida (%s): %s (%d acumuladas)", reason, tostring(sq_id), suppressed_squads)
+    end
+    local ok_empty, empty_results = pcall(function()
+        return { orig(self, spawn_smart, "rl_wave_empty") }
+    end)
+    if ok_empty then return unpack(empty_results) end
+    log("error creando squad vacio; se suprime sin spawn: %s", tostring(empty_results))
+    return nil
+end
+
+local function install_wrapper()
+    if wrapped then return true end
+    local board = wrapper_board()
+    if not (board and board.create_squad) then
+        if not wrapper_warn_logged then
+            wrapper_warn_logged = true
+            log("wrapper create_squad pendiente: SIMBOARD/create_squad no disponible")
+        end
+        return false
+    end
+    local orig = board.create_squad
+    board.create_squad = function(self, spawn_smart, sq_id)
+        local s = tostring(sq_id)
+        local fac = nil
+        pcall(function() fac = hostile_wave_faction(s, spawn_smart) end)
+        if fac then
+            if wave_blocked() then
+                return suppress_squad(orig, self, spawn_smart, s, "oleada activa o espera")
+            end
+            wave_notice() -- aviso de nueva oleada hostil (throttle 5s)
+            local rep = nil
+            pcall(function() rep = pick_replacement(s, fac) end)
+            begin_wave_tracking()
+            local chosen = rep or sq_id
+            local profile = wave_profile_for_level(actor_level())
+            local group_count = (rep and profile and profile.groups) or cfg.wave_groups
+            local pos1, lvid1, gvid1 = wave_spawn_position(1, group_count)
+            local ok, results = pcall(function()
+                log("oleada modulada: %s -> %s (nivel %d, %d grupos)",
+                    s, chosen, actor_level(), group_count)
+                return { orig(self, actor_spawn_proxy(spawn_smart, pos1, lvid1, gvid1), chosen) }
+            end)
+            if not ok then
+                reset_wave_state()
+                active_wave.next_at = time_global() + WAVE_RETRY_MS
+                log("error creando oleada %s: %s", s, tostring(results))
+                error(results)
+            end
+            track_squad(results[1])
+            -- Los grupos auxiliares son squads independientes, no sobrescriben
+            -- el tracking del primero y no consumen el respawn del smart original.
+            for i = 2, group_count do
+                local pos, lvid, gvid = wave_spawn_position(i, group_count)
+                create_auxiliary_squad(chosen, pos, lvid, gvid)
+            end
+            return unpack(results)
+        end
+        return orig(self, spawn_smart, sq_id)
+    end
+    wrapped = true
+    log("wrapper create_squad instalado en SIMBOARD")
+    return true
+end
+
+function try_install_wrapper()
+    local board = wrapper_board()
+    log("wrapper retry: board=%s create_squad=%s",
+        tostring(board ~= nil), tostring(board and board.create_squad ~= nil))
+    return install_wrapper()
+end
+
+-- ---------------------------------------------------------------------------
+-- Marcadores de enemigos en el minimapa
+-- ---------------------------------------------------------------------------
+
+local marked = {} -- [npc_id] = spot_type
+
+local SPOT_BY_COMM = {
+    bandit   = "warfare_bandit_spot",
+    renegade = "warfare_renegade_spot",
+    zombied  = "warfare_zombied_spot",
+    stalker  = "warfare_stalker_spot",
+    csky     = "warfare_csky_spot",
+    monolith = "warfare_monolith_spot",
+    freedom  = "warfare_freedom_spot",
+    killer   = "warfare_killer_spot",
+    greh     = "warfare_greh_spot",
+    army     = "warfare_army_spot",
+    isg      = "warfare_isg_spot",
+    dolg     = "warfare_duty_spot",
+}
+local HOSTILE_COMMS = {
+    bandit = true, renegade = true, zombied = true, monolith = true,
+    killer = true, greh = true, army = true, isg = true, dolg = true,
+}
+
+local function track_npc_spawn(npc)
+    if not (cfg.enabled and mode_active() and active_wave.collecting and npc) then return end
+    if db.actor and npc:id() == db.actor:id() then return end
+    local is_mut = false
+    pcall(function() is_mut = IsMonster and IsMonster(npc) or false end)
+    local comm = nil
+    if not is_mut then pcall(function() comm = npc:character_community() end) end
+    local section_name = nil
+    pcall(function() section_name = npc:section() end)
+    if not section_name then pcall(function() section_name = npc:section_name() end) end
+    local is_mod_enemy = type(section_name) == "string"
+        and string.find(section_name, "rl_enemy_", 1, true) == 1
+    local hostile = is_mut or is_mod_enemy or (comm and HOSTILE_COMMS[comm])
+    if hostile then track_wave_npc(npc:id()) end
+end
+
+local function on_npc_spawn(npc, server_obj)
+    -- El tracking se hace incluso si los marcadores estan desactivados.
+    track_npc_spawn(npc)
+    if not (cfg.enabled and cfg.mark_enemies and mode_active()) then return end
+    if not npc then return end
+    local id = npc:id()
+    if marked[id] then return end
+
+    local is_mut = false
+    pcall(function() is_mut = IsMonster and IsMonster(npc) or false end)
+    local comm = nil
+    -- character_community solo existe en InventoryOwner: en mutantes lanza
+    -- error (el engine lo loggea aunque este en pcall), asi que no se llama ahi.
+    if not is_mut then
+        pcall(function() comm = npc:character_community() end)
+    end
+
+    -- Los NPCs del mod con facciones normalmente aliadas (stalker/csky/freedom)
+    -- se marcan por su section rl_enemy_*, no por su comunidad, para no marcar
+    -- a los stalkers aliados vanilla.
+    local section_name = nil
+    pcall(function() section_name = npc:section() end)
+    if not section_name then pcall(function() section_name = npc:section_name() end) end
+    local is_mod_enemy = type(section_name) == "string"
+        and string.find(section_name, "rl_enemy_", 1, true) == 1
+
+    local spot = nil
+    if is_mut then
+        spot = "warfare_mutant_spot"
+    elseif comm and (HOSTILE_COMMS[comm] or is_mod_enemy) then
+        spot = SPOT_BY_COMM[comm] or "warfare_enemy_spot"
+    end
+    if not spot then return end
+
+    pcall(function() level.map_add_object_spot(id, spot, "Enemigo") end)
+    marked[id] = spot
+end
+
+local function on_npc_death(victim, who)
+    if not victim then return end
+    local id = victim:id()
+    -- Primero el ciclo de oleadas; un NPC sin marker tambien puede ser el ultimo.
+    untrack_wave_npc(id)
+    local spot = marked[id]
+    if not spot then return end
+    pcall(function() level.map_remove_object_spot(id, spot) end)
+    marked[id] = nil
+end
+
+-- Respaldo para bajas de squad (incluidos mutantes y NPCs offline). Si el
+-- callback normal ya proceso la muerte, untrack_wave_npc simplemente no hace nada.
+local function on_squad_npc_death(squad, se_npc, se_killer)
+    if not se_npc then return end
+    local id = nil
+    pcall(function() id = se_npc.id end)
+    untrack_wave_npc(id)
+end
+
+-- ---------------------------------------------------------------------------
+-- Ciclo de juego: el motor llama on_game_start una vez por sesion (despues de
+-- cargar los scripts, asi simulation_board ya existe).
+-- ---------------------------------------------------------------------------
+
+local function try_register(name, fn)
+    local ok = pcall(function() RegisterScriptCallback(name, fn) end)
+    if not ok then log("callback NO registrado: %s", name) end
+end
+local function try_unregister(name, fn)
+    pcall(function() UnregisterScriptCallback(name, fn) end)
+end
+
+-- on_frame_update no es un callback del engine. Estos ticks si existen en
+-- axr_main y permiten que el scheduler siga corriendo sin depender del HUD.
+local function engine_tick(...)
+    pcall(function() on_frame_update() end)
+end
+
+local function save_wave_state(m_data)
+    pcall(function()
+        if m_data then m_data.roguelike_wave = get_saved_wave_state() end
+    end)
+end
+
+local function load_wave_state(m_data)
+    pending_restore = m_data and m_data.roguelike_wave or nil
+end
+
+function on_game_start()
+    load_config()
+    reset_wave_state()
+    last_suppress_log = 0
+    suppressed_squads = 0
+    -- Primer spawneo automático después del intervalo configurado.
+    -- Si hay una save, apply_pending_restore restaurará el restante.
+    auto_next_at = time_global() + wave_interval_for_level(actor_level())
+    install_wrapper()
+    if cfg.enabled then
+        -- Registramos spawn/death siempre: el ciclo de oleadas también necesita
+        -- a los mutantes cuando mark_enemies = false.
+        try_register("npc_on_net_spawn", on_npc_spawn)
+        try_register("npc_on_death_callback", on_npc_death)
+        try_register("monster_on_net_spawn", on_npc_spawn)
+        try_register("monster_on_death_callback", on_npc_death)
+        try_register("squad_on_npc_death", on_squad_npc_death)
+        -- Un solo update del actor evita ejecutar el scheduler decenas de
+        -- veces por frame por cada NPC, squad y smart terrain.
+        try_register("actor_on_update", engine_tick)
+        try_register("save_state", save_wave_state)
+        try_register("load_state", load_wave_state)
+    end
+    log("cargado (enabled=%s, tabla_niveles=1-%d, grupos_fallback=%d, distancia=%d/+%d, mark=%s, intervalo_fallback=%d, max_npcs=%d)",
+        tostring(cfg.enabled), MAX_WAVE_LEVEL, cfg.wave_groups, cfg.wave_min_distance,
+        cfg.wave_distance_step, tostring(cfg.mark_enemies), cfg.wave_cooldown_ms,
+        cfg.max_active_npcs)
+end
+
+function on_game_end()
+    try_unregister("npc_on_net_spawn", on_npc_spawn)
+    try_unregister("npc_on_death_callback", on_npc_death)
+    try_unregister("monster_on_net_spawn", on_npc_spawn)
+    try_unregister("monster_on_death_callback", on_npc_death)
+    try_unregister("squad_on_npc_death", on_squad_npc_death)
+    try_unregister("actor_on_update", engine_tick)
+    try_unregister("save_state", save_wave_state)
+    try_unregister("load_state", load_wave_state)
+    marked = {}
+    pending_restore = nil
+    auto_next_at = 0
+    last_suppress_log = 0
+    suppressed_squads = 0
+    reset_wave_state()
+    log("descargado")
+end
+
+load_config()
+
+-- ---------------------------------------------------------------------------
+-- COMANDO DE PRUEBA: spawnear la oleada de la tabla para el nivel actual.
+-- Se ejecuta desde la CONSOLA del juego con run_string:
+--   run_string roguelike_spawner.spawn_test_wave("zombie")
+--   run_string roguelike_spawner.spawn_test_wave("monolith")
+--   run_string roguelike_spawner.spawn_test_wave("freedom")
+--   run_string roguelike_spawner.spawn_test_wave("mutant")
+--   run_string roguelike_spawner.spawn_test_wave("small_bandit")
+--   run_string roguelike_spawner.spawn_test_wave("small_zombie")
+--   run_string roguelike_spawner.spawn_test_wave("small_mutant")
+--   Facciones: bandit, renegade, zombied, stalker, csky, freedom, dolg,
+--   army, killer, greh, isg y monolith.
+--   run_string roguelike_spawner.spawn_test_wave()  -- mezcla segun nivel actual
+-- La composicion se lee de los squads rl_wave_* (npc_random + npc_in_squad).
+-- ---------------------------------------------------------------------------
+
+local WAVE_BY_KIND = {
+    zombie       = "rl_wave_zombie",
+    zombied      = "rl_wave_zombied",
+    monolith     = "rl_wave_monolith",
+    freedom      = "rl_wave_freedom",
+    stalker      = "rl_wave_stalker",
+    csky         = "rl_wave_csky",
+    renegade     = "rl_wave_renegade",
+    dolg         = "rl_wave_dolg",
+    army         = "rl_wave_army",
+    killer       = "rl_wave_killer",
+    greh         = "rl_wave_greh",
+    isg          = "rl_wave_isg",
+    bandit       = "rl_wave_bandit",
+    bandit_elite = "rl_wave_bandit",
+    mutant       = "rl_wave_mutant",
+    small_bandit = "rl_wave_small_bandit",
+    small_zombie = "rl_wave_small_zombie",
+    small_mutant = "rl_wave_small_mutant",
+}
+
+function spawn_test_wave(kind)
+    if not mode_active() then
+        log("spawn_test_wave: modo roguelike inactivo") return false
+    end
+    if not (db.actor and db.actor:alive()) then
+        log("spawn_test_wave: no hay actor") return false
+    end
+    -- F10/consola es un comando de prueba: permite solapar oleadas.
+    local sec
+    local profile = wave_profile_for_level(actor_level())
+    local group_count = profile and profile.groups or cfg.wave_groups
+    if kind and WAVE_BY_KIND[kind] then
+        sec = WAVE_BY_KIND[kind]
+    else
+        sec = pick_wave_section(profile)
+    end
+    if not sec then sec = "rl_wave_small_bandit" end
+    if not (ini_sys and ini_sys:section_exist(sec)) then
+        log("spawn_test_wave: seccion %s no existe", tostring(sec)) return false
+    end
+    local tracked_npcs = math.max(active_wave.count, squad_member_count())
+    if tracked_npcs >= cfg.max_active_npcs then
+        log("spawn_test_wave: tope de NPC vivos/offline alcanzado (%d)", tracked_npcs)
+        return false
+    end
+
+    begin_wave_tracking()
+    local groups = 0
+    for i = 1, group_count do
+        local pos, lvid, gvid = wave_spawn_position(i, group_count)
+        local squad = create_auxiliary_squad(sec, pos, lvid, gvid)
+        if squad then groups = groups + 1 end
+    end
+    log("spawn_test_wave: %s -> %d grupos, %d NPCs tracked (kind=%s)",
+        sec, groups, active_wave.count, tostring(kind))
+    if groups == 0 or active_wave.count == 0 then
+        active_wave.collecting = false
+        active_wave.next_at = time_global() + WAVE_RETRY_MS
+        log("spawn_test_wave: ningun NPC creado; reintento en %d ms", WAVE_RETRY_MS)
+        return false
+    end
+    local msg = "Oleada: " .. groups .. " grupos / " .. active_wave.count .. " enemigos"
+    pcall(function()
+        db.actor:give_game_news("Roguelike", msg,
+            "ui_inGame2_PD_Otmecheniy_zonoy", 0, 4000, 0)
+        actor_menu.set_msg(1, msg, 4)
+    end)
+    return true
+end
+
+-- Debug de consola: reinicia el temporizador simple para spawnear en el
+-- siguiente tick, sin borrar ni bloquear las oleadas ya creadas.
+--   run_string roguelike_spawner.reset_wave_cooldown()
+function reset_wave_cooldown()
+    active_wave.next_at = 0
+    auto_next_at = time_global()
+    log("reset_wave_cooldown: temporizador reiniciado; próximo spawneo en el siguiente tick")
+    return true
+end

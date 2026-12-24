@@ -41,6 +41,10 @@ local function on_game_load()
     pcall(function() roguelike_run.on_game_load() end)
 end
 
+local function actor_on_update(binder, delta)
+    pcall(function() roguelike_run.actor_on_update(binder, delta) end)
+end
+
 local function actor_on_first_update(binder)
     pcall(function() roguelike_run.actor_on_first_update(binder) end)
     pcall(function() roguelike_highlight.hud_active() end)
@@ -49,12 +53,39 @@ local function actor_on_first_update(binder)
     pcall(function() roguelike_perks.apply_all() end)
     -- F5: reaplicar chips guardados (las armas se recrean con stats base)
     pcall(function() roguelike_chips.reapply_all_chips() end)
+    -- El spawner puede cargarse antes que sim_board; reintenta el wrapper
+    -- cuando el actor y la simulation board ya existen.
+    local wrapper_ok, wrapper_err = pcall(function()
+        return roguelike_spawner.try_install_wrapper()
+    end)
+    if not wrapper_ok then
+        pcall(function() roguelike_core.log("spawner: error reintentando wrapper: %s", tostring(wrapper_err)) end)
+    end
 end
 
 local function npc_on_death_callback(victim, who)
     pcall(function() roguelike_progression.on_npc_death(victim, who) end)
     pcall(function() roguelike_loot.on_npc_death(victim, who) end)
     pcall(function() roguelike_run.on_actor_death(victim, who) end)
+end
+
+-- Callbacks_gameobject ya expone actor_on_death desde el callback.death del
+-- motor. Es la señal más temprana: permite abrir el diálogo antes de que
+-- CActor::Die oculte diálogos y inicie el tutorial vanilla de Game Over.
+local function actor_on_death()
+    pcall(function() roguelike_run.on_actor_death(db.actor, nil) end)
+end
+
+-- F6 fix: los MUTANTES no disparan npc_on_death_callback/npc_on_net_spawn,
+-- sino monster_on_death_callback/monster_on_net_spawn (ver axr_main.script).
+-- Sin estos handlers las muertes de mutantes no grantian XP ni loot.
+local function monster_on_death_callback(victim, who)
+    pcall(function() roguelike_progression.on_npc_death(victim, who) end)
+    pcall(function() roguelike_loot.on_npc_death(victim, who) end)
+end
+
+local function monster_on_net_spawn(npc, server_obj)
+    pcall(function() roguelike_difficulty.on_npc_spawn(npc, server_obj) end)
 end
 
 local function actor_on_net_destroy(binder)
@@ -83,14 +114,20 @@ local function on_npc_spawn(npc, server_obj)
     pcall(function() roguelike_difficulty.on_npc_spawn(npc, server_obj) end)
 end
 
+local function on_npc_before_hit(npc, shit, bone_id, flags)
+    pcall(function() roguelike_difficulty.on_npc_before_hit(npc, shit, bone_id, flags) end)
+end
+
 local function on_item_drag_drop(obj_1, obj_2, slot_from, slot_to)
     pcall(function() roguelike_chips.on_drag_drop(obj_1, obj_2, slot_from, slot_to) end)
 end
 
--- Callbacks de Anomaly 1.5.x que usa este mod (todos vanilla, sin exes moddeados):
+-- Callbacks de Anomaly 1.5.x que usa este mod. El flag roguelike_death_menu
+-- requiere el parche de engine incluido en este repositorio:
 --   save_state / load_state          -> persistencia vía m_data
 --   on_game_load                     -> save deserializado (antes de db.actor)
 --   actor_on_first_update            -> primer tick con db.actor disponible
+--   actor_on_update                  -> posición y reintentos de regreso a Cordon
 --   npc_on_death_callback            -> muerte de entidades (filtramos el actor)
 --   actor_on_net_destroy             -> actor destruido (muerte O cambio de nivel)
 --   on_before_level_changing         -> desambigua el anterior
@@ -99,12 +136,17 @@ local HOOKS = {
     { name = "load_state",               fn = load_state },
     { name = "on_game_load",             fn = on_game_load },
     { name = "actor_on_first_update",    fn = actor_on_first_update },
+    { name = "actor_on_update",          fn = actor_on_update },
+    { name = "actor_on_death",           fn = actor_on_death },
     { name = "npc_on_death_callback",    fn = npc_on_death_callback },
+    { name = "monster_on_death_callback", fn = monster_on_death_callback },
+    { name = "monster_on_net_spawn",     fn = monster_on_net_spawn },
     { name = "actor_on_net_destroy",     fn = actor_on_net_destroy },
     { name = "on_before_level_changing", fn = on_before_level_changing },
     { name = "on_key_press",             fn = on_key_press },
     { name = "actor_on_item_before_use", fn = on_item_before_use },
     { name = "npc_on_net_spawn",         fn = on_npc_spawn },
+    { name = "npc_on_before_hit",        fn = on_npc_before_hit },
     { name = "ActorMenu_on_item_drag_drop", fn = on_item_drag_drop },
 }
 
@@ -144,5 +186,7 @@ function on_game_end()
     end
     pcall(function() roguelike_highlight.hud_remove() end)
     pcall(function() roguelike_meta.save_now() end)
+    -- No dejar activo el modo de Death Menu al entrar en una partida normal.
+    pcall(function() exec_console_cmd("roguelike_death_menu 0") end)
     log("bootstrap desregistrado")
 end

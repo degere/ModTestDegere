@@ -1,0 +1,144 @@
+;; Squads genericos del mod Roguelike (F6).
+;; squad_descr.ltx vanilla incluye "squad_descr_*.ltx" con wildcard: este file
+;; se carga solo, sin tocar los squad_descr_* vanilla.
+;; Son plantillas genericas que el wrapper de simulation_board:create_squad
+;; (roguelike_spawner.script) usa para modular la mezcla de oleadas de smart
+;; terrain segun el nivel del jugador. NPCs vanilla, sin assets nuevos.
+
+;; Oleadas PEQUENAS para la fase 1 (niveles 1-9): el primer jefe es de nivel 5,
+;; asi que desde el inicio debe haber combates con grupos chico (4-5 NPCs).
+
+;; Squad vacio usado por el wrapper para suprimir una oleada hostil sin romper
+;; el caller de smart terrain. npc_in_squad = 0,0 no crea ningún NPC.
+[rl_wave_empty]:online_offline_group
+; Faction de mutante: Warfare no aplica su override de cantidad a monster_*.
+faction      = monster_predatory_day
+npc_random   = rl_enemy_bandit_0
+npc_in_squad = 0, 0
+common       = true
+relationship = enemy
+
+[rl_wave_small_bandit]:online_offline_group
+faction      = bandit
+npc_random   = sim_default_bandit_0, sim_default_bandit_1, rl_enemy_bandit_0, rl_enemy_bandit_vet
+npc_in_squad = 4, 5
+common       = true
+relationship = enemy
+
+; Bandidos reforzados para la tabla de nivel 10+. El elite tiene peso doble.
+[rl_wave_bandit]:online_offline_group
+faction      = bandit
+npc_random   = sim_default_bandit_0, rl_enemy_bandit_0, rl_enemy_bandit_vet, rl_enemy_bandit_elite, rl_enemy_bandit_elite
+npc_in_squad = 5, 7
+common       = true
+relationship = enemy
+
+[rl_wave_small_zombie]:online_offline_group
+faction      = monster_zombied_day
+npc_random   = zombie_weak, zombie_normal
+npc_in_squad = 4, 5
+common       = true
+
+[rl_wave_small_mutant]:online_offline_group
+faction      = monster_predatory_day
+npc_random   = dog_weak_red, flesh_weak, pseudodog_grey_weak, flesh_weak
+npc_in_squad = 4, 5
+common       = true
+
+; Oleada de zombis (niveles 10+ en la tabla por niveles)
+[rl_wave_zombie]:online_offline_group
+faction      = monster_zombied_day
+npc_random   = zombie_weak, zombie_normal, zombie_strong
+npc_in_squad = 4, 6
+common       = true
+
+; Oleada de freedom (niveles 10+): stalkers mas fuertes que los bandidos.
+; relationship = enemy es intentional: el mod los usa como enemigos, no como aliados.
+[rl_wave_freedom]:online_offline_group
+faction      = freedom
+npc_random   = rl_enemy_freedom_0, rl_enemy_freedom_vet, rl_enemy_freedom_vet
+npc_in_squad = 4, 6
+common       = true
+relationship = enemy
+
+; Oleada de monolito (niveles 20+: avanzadillas y elite)
+[rl_wave_monolith]:online_offline_group
+faction      = monolith
+npc_random   = sim_default_monolith_2, sim_default_monolith_3, sim_default_monolith_4, rl_enemy_monolith_0, rl_enemy_monolith_elite, rl_enemy_monolith_elite, rl_enemy_monolith_elite
+npc_in_squad = 4, 6
+common       = true
+relationship = enemy
+
+; Oleada de mutantes fuertes (aparecen mas conforme avanzas)
+[rl_wave_mutant]:online_offline_group
+faction      = monster_predatory_day
+npc_random   = flesh_strong, boar_strong, pseudodog_normal, flesh_strong
+npc_in_squad = 4, 6
+common       = true
+
+; ---------------------------------------------------------------------------
+; Oleadas por faccion: cada una incluye NPC vanilla y los regulares/elites del mod.
+; ---------------------------------------------------------------------------
+
+[rl_wave_renegade]:online_offline_group
+faction      = renegade
+npc_random   = sim_default_renegade_0, sim_default_renegade_1, rl_enemy_renegade_0, rl_enemy_renegade_elite, rl_enemy_renegade_elite
+npc_in_squad = 4, 6
+common       = true
+relationship = enemy
+
+[rl_wave_zombied]:online_offline_group
+faction      = zombied
+npc_random   = sim_default_zombied_1, sim_default_zombied_2, rl_enemy_zombied_0, rl_enemy_zombied_elite, rl_enemy_zombied_elite
+npc_in_squad = 4, 6
+common       = true
+relationship = enemy
+
+[rl_wave_stalker]:online_offline_group
+faction      = stalker
+npc_random   = rl_enemy_stalker_0, rl_enemy_stalker_elite, rl_enemy_stalker_elite
+npc_in_squad = 4, 6
+common       = true
+relationship = enemy
+
+[rl_wave_csky]:online_offline_group
+faction      = csky
+npc_random   = rl_enemy_csky_0, rl_enemy_csky_elite, rl_enemy_csky_elite
+npc_in_squad = 4, 6
+common       = true
+relationship = enemy
+
+[rl_wave_dolg]:online_offline_group
+faction      = dolg
+npc_random   = sim_default_duty_0, sim_default_duty_1, rl_enemy_dolg_0, rl_enemy_dolg_elite, rl_enemy_dolg_elite
+npc_in_squad = 4, 6
+common       = true
+relationship = enemy
+
+[rl_wave_army]:online_offline_group
+faction      = army
+npc_random   = sim_default_military_0, sim_default_military_2, rl_enemy_army_0, rl_enemy_army_elite, rl_enemy_army_elite
+npc_in_squad = 4, 6
+common       = true
+relationship = enemy
+
+[rl_wave_killer]:online_offline_group
+faction      = killer
+npc_random   = sim_default_killer_0, sim_default_killer_2, rl_enemy_killer_0, rl_enemy_killer_elite, rl_enemy_killer_elite
+npc_in_squad = 4, 6
+common       = true
+relationship = enemy
+
+[rl_wave_greh]:online_offline_group
+faction      = greh
+npc_random   = sim_default_greh_0, sim_default_greh_2, rl_enemy_greh_0, rl_enemy_greh_elite, rl_enemy_greh_elite
+npc_in_squad = 4, 6
+common       = true
+relationship = enemy
+
+[rl_wave_isg]:online_offline_group
+faction      = isg
+npc_random   = sim_default_isg_1, sim_default_isg_2, rl_enemy_isg_0, rl_enemy_isg_elite, rl_enemy_isg_elite
+npc_in_squad = 4, 6
+common       = true
+relationship = enemy

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<w>
+    <death_dialog x="173" y="256" width="677" height="255" stretch="1">
+        <texture>ui_inGame2_message_box</texture>
+        <title x="62" y="25" width="553" height="30">
+            <text font="letterica18" align="c" vert_align="c" r="255" g="205" b="80">roguelike_death_menu_title</text>
+        </title>
+        <message_text x="62" y="65" width="553" height="105" complex_mode="1">
+            <text font="letterica16" align="c" vert_align="c" r="240" g="240" b="240">roguelike_death_menu_text</text>
+        </message_text>
+        <btn_same x="55" y="190" width="270" height="34" check_mode="0">
+            <window_name>roguelike_btn_same</window_name>
+            <text font="letterica16" align="c" vert_align="c">roguelike_death_new_same</text>
+            <texture>ui_button_ordinary</texture>
+        </btn_same>
+        <btn_new_seed x="352" y="190" width="270" height="34" check_mode="0">
+            <window_name>roguelike_btn_new_seed</window_name>
+            <text font="letterica16" align="c" vert_align="c">roguelike_death_new_seed</text>
+            <texture>ui_button_ordinary</texture>
+        </btn_new_seed>
+    </death_dialog>
+</w>

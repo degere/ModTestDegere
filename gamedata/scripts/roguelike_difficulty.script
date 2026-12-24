@@ -1,33 +1,129 @@
 --[[
     roguelike_difficulty.script
-    Balance del modo roguelike: buff de enemigos.
+    Balance del modo roguelike: buff de enemigos y chips en armas enemigas.
 
-    Al spawnear un NPC, sus armas reciben un bonus moderado de dano y
-    cadencia, usando las APIs nativas del engine parcheado. Los chips del
-    jugador son considerablemente mas fuertes para compensar.
+    Al spawnear un NPC, sus armas reciben un bonus moderado de dano y cadencia.
+    Desde un nivel de run configurable, los enemigos hostiles también pueden
+    spawnear con chips instalados a partir del nivel 20. Los mini-jefes y el
+    jefe final pueden recibir chips de arma y, ademas, un chip defensivo en
+    su armadura para hacer los encounters mas exigentes.
 
-    Ajustable: ENEMY_DMG_BONUS / ENEMY_ROF_BONUS (fracciones).
+    Los chips se registran en roguelike_chips, igual que los del jugador, para
+    que se guarden en la partida y se reapliquen cuando el item vuelve online.
 ]]
+
+local ENEMY_DMG_BONUS = 0.20  -- +20% dano de arma de NPC
+local ENEMY_ROF_BONUS = 0.10  -- +10% cadencia de arma de NPC
+
+local cfg = {
+    enabled = true,
+    min_level = 20,
+    base_chance = 0.10,
+    chance_per_level = 0.02,
+    chance_cap = 0.60,
+    elite_bonus = 0.15,
+    max_chips = 2,
+    max_tier = 5,
+    boss_chips = true,
+    boss_armor_chip = true,
+    boss_armor_reduction = 0.25,
+}
+
+local HOSTILE_COMMS = {
+    bandit = true, renegade = true, zombied = true, monolith = true,
+    killer = true, greh = true, army = true, isg = true, dolg = true,
+}
+local CHIP_TYPES = { "dmg", "rof", "acc", "ctrl", "mag", "fia" }
+local BOSS_ARMOR_CHIP = "roguelike_chip_armor"
+local applied_enemy_weapons = {}
 
 local function log(fmt, ...)
     local args = {...}
     pcall(function() roguelike_core.log("difficulty: " .. fmt, unpack(args)) end)
 end
 
-local ENEMY_DMG_BONUS = 0.20  -- +20% dano de arma de NPC
-local ENEMY_ROF_BONUS = 0.10  -- +10% cadencia de arma de NPC
+local function mode_active()
+    if not roguelike_core or type(roguelike_core.is_mode_active) ~= "function" then
+        return false
+    end
+    local ok, value = pcall(roguelike_core.is_mode_active)
+    return ok and value == true
+end
 
-local function buff_npc_weapon(npc)
-    if not npc then return end
+local function load_config()
+    pcall(function()
+        local ini = ini_file("mods\\roguelike_mod.ltx")
+        if not ini then return end
+        local function rb(k, d)
+            local v = ini:r_bool("enemy_chips", k)
+            return v == nil and d or v
+        end
+        local function rf(k, d)
+            local v = ini:r_float("enemy_chips", k)
+            return v == nil and d or v
+        end
+        cfg.enabled = rb("enabled", cfg.enabled)
+        cfg.min_level = math.max(1, math.floor(rf("min_level", cfg.min_level)))
+        cfg.base_chance = rf("base_chance", cfg.base_chance)
+        cfg.chance_per_level = rf("chance_per_level", cfg.chance_per_level)
+        cfg.chance_cap = math.max(0, math.min(1, rf("chance_cap", cfg.chance_cap)))
+        cfg.elite_bonus = rf("elite_bonus", cfg.elite_bonus)
+        cfg.max_chips = math.max(0, math.floor(rf("max_chips", cfg.max_chips)))
+        cfg.max_tier = math.max(1, math.min(5, math.floor(rf("max_tier", cfg.max_tier))))
+        cfg.boss_chips = rb("boss_chips", cfg.boss_chips)
+        cfg.boss_armor_chip = rb("boss_armor_chip", cfg.boss_armor_chip)
+        cfg.boss_armor_reduction = math.max(0, math.min(0.90, rf("boss_armor_reduction", cfg.boss_armor_reduction)))
+    end)
+end
+
+local function actor_level()
+    if not roguelike_progression or type(roguelike_progression.get_level) ~= "function" then
+        return 1
+    end
+    local ok, value = pcall(roguelike_progression.get_level)
+    return ok and tonumber(value) or 1
+end
+
+local function npc_id(npc)
+    if not npc then return nil end
+    local ok, id = pcall(function() return npc:id() end)
+    return ok and id or nil
+end
+
+local function npc_section(npc)
+    if not npc then return nil end
+    local section
+    pcall(function() section = npc:section() end)
+    if section then return section end
+    pcall(function() section = npc:section_name() end)
+    return section
+end
+
+local function get_npc_weapon(npc)
+    if not npc then return nil, false end
     local wpn = nil
     pcall(function() wpn = npc:item_in_slot(1) end) -- arma primaria
-    if not wpn then
-        pcall(function() wpn = npc:active_item() end)
-    end
-    if not wpn then return end
+    if not wpn then pcall(function() wpn = npc:active_item() end) end
+    if not wpn then return nil, false end
     local is_wpn = false
     pcall(function() is_wpn = IsWeapon and IsWeapon(wpn) or false end)
-    if not is_wpn then return end
+    return wpn, is_wpn
+end
+
+local function get_npc_outfit(npc)
+    if not npc then return nil, false end
+    local outfit = nil
+    pcall(function() outfit = npc:item_in_slot(7) end) -- armadura
+    if not outfit then pcall(function() outfit = npc:get_current_outfit() end) end
+    if not outfit then return nil, false end
+    local is_outfit = false
+    pcall(function() is_outfit = IsOutfit and IsOutfit(outfit) or false end)
+    return outfit, is_outfit
+end
+
+local function buff_npc_weapon(npc)
+    local wpn, is_wpn = get_npc_weapon(npc)
+    if not wpn or not is_wpn then return end
     pcall(function()
         local hp = wpn:get_hit_power()
         if hp and hp > 0 then
@@ -40,6 +136,202 @@ local function buff_npc_weapon(npc)
     end)
 end
 
+local function is_boss_section(section)
+    if type(section) ~= "string" then return false end
+    return string.find(section, "rl_border_boss_", 1, true) == 1
+        or string.find(section, "rl_final_boss_", 1, true) == 1
+end
+
+local function is_hostile_enemy(npc)
+    if not npc or not mode_active() then return false end
+    if db and db.actor then
+        local actor_id = npc_id(db.actor)
+        if actor_id ~= nil and actor_id == npc_id(npc) then return false end
+    end
+    local is_mut = false
+    pcall(function() is_mut = IsMonster and IsMonster(npc) or false end)
+    if is_mut then return false end -- los mutantes no tienen armas que chipar
+
+    local section = npc_section(npc)
+    if is_boss_section(section) then return cfg.boss_chips == true end
+    if type(section) == "string"
+        and string.find(section, "rl_enemy_", 1, true) == 1 then
+        return true
+    end
+    local comm = nil
+    pcall(function() comm = npc:character_community() end)
+    return comm ~= nil and HOSTILE_COMMS[comm] == true
+end
+
+-- Roll determinista independiente del PRNG de loot: asignar chips a un NPC no
+-- debe cambiar las tiradas de botín que ya existían.
+local function enemy_roll(npc, salt)
+    local seed = 1
+    pcall(function()
+        local state = roguelike_core.get_state()
+        seed = tonumber(state and state.seed) or 1
+    end)
+    local id = tonumber(npc_id(npc)) or 0
+    local x = (seed + id * 1013 + (salt or 1) * 7919) % 2147483646
+    if x <= 0 then x = 1 end
+    x = (x * 48271) % 2147483647
+    return x % 10000
+end
+
+local function existing_chip_list(wpn)
+    if not roguelike_chips or type(roguelike_chips.get_chips_state) ~= "function" then
+        return nil
+    end
+    local state = roguelike_chips.get_chips_state()
+    local id = wpn:id()
+    if type(state) ~= "table" then return nil end
+    return state[id] or state[tostring(id)]
+end
+
+local function enemy_tier(level, difficulty)
+    local tier = 1
+    if level >= 10 or difficulty >= 3 then tier = 2 end
+    if level >= 20 or difficulty >= 4 then tier = 3 end
+    if level >= 35 or difficulty >= 5 then tier = 4 end
+    if level >= 50 then tier = 5 end
+    if difficulty >= 4 then tier = tier + 1 end
+    if tier > cfg.max_tier then tier = cfg.max_tier end
+    if tier < 1 then tier = 1 end
+    return tier
+end
+
+local function chip_section(typ, tier)
+    local base = "roguelike_chip_" .. typ
+    for t = tier, 1, -1 do
+        local sec = t > 1 and (base .. "_t" .. t) or base
+        local ok, exists = pcall(function() return ini_sys:section_exist(sec) end)
+        if ok and (exists == true or exists == 1) then return sec end
+    end
+    return base
+end
+
+local function apply_enemy_chips(npc)
+    if not cfg.enabled or cfg.max_chips <= 0 then return end
+    if not roguelike_chips
+        or type(roguelike_chips.install_chip_on_object) ~= "function" then
+        return
+    end
+    if not is_hostile_enemy(npc) then return end
+    local wpn, is_wpn = get_npc_weapon(npc)
+    if not wpn or not is_wpn then return end
+    local level = actor_level()
+    if level < cfg.min_level then return end
+
+    local id = wpn:id()
+    if applied_enemy_weapons[id] then return end
+    applied_enemy_weapons[id] = true
+
+    -- Si ya venía de una save, no se vuelve a tirar: solo se reaplica el estado.
+    local existing = existing_chip_list(wpn)
+    if existing and #existing > 0 then
+        if type(roguelike_chips.reapply_object_chips) == "function" then
+            pcall(function() roguelike_chips.reapply_object_chips(wpn) end)
+        end
+        return
+    end
+
+    local difficulty = 1
+    if roguelike_progression
+        and type(roguelike_progression.difficulty_for_npc) == "function" then
+        pcall(function() difficulty = roguelike_progression.difficulty_for_npc(npc) or 1 end)
+    end
+    local chance = cfg.base_chance + (level - cfg.min_level) * cfg.chance_per_level
+    if difficulty >= 4 then chance = chance + cfg.elite_bonus end
+    chance = math.max(0, math.min(cfg.chance_cap, chance))
+    if enemy_roll(npc, 1) >= math.floor(chance * 10000) then return end
+
+    local count = 1
+    if cfg.max_chips > 1 and (difficulty >= 4 or level >= 25) then count = 2 end
+    count = math.min(count, cfg.max_chips)
+    local available = {}
+    for _, typ in ipairs(CHIP_TYPES) do table.insert(available, typ) end
+    local installed = 0
+    for i = 1, count do
+        if #available == 0 then break end
+        local index = 1 + (enemy_roll(npc, 10 + i) % #available)
+        local typ = table.remove(available, index)
+        local sec = chip_section(typ, enemy_tier(level, difficulty))
+        local ok, installed_ok = pcall(function()
+            return roguelike_chips.install_chip_on_object(wpn, sec, { silent = true })
+        end)
+        if ok and installed_ok then installed = installed + 1 end
+    end
+    if installed > 0 then
+        log("chips en arma de NPC: nivel=%d dificultad=%d chips=%d section=%s id=%s",
+            level, difficulty, installed, tostring(wpn:section()), tostring(id))
+    end
+end
+
+-- El chip defensivo se instala una vez por armadura y se guarda en el mismo
+-- estado persistente que los demas chips. Si un NPC se recrea con otro ID,
+-- se instala de nuevo en su armadura al reaparecer.
+local function apply_boss_armor_chip(npc)
+    if not mode_active() or not cfg.enabled or not cfg.boss_armor_chip then return false end
+    if not roguelike_chips
+        or type(roguelike_chips.install_chip_on_object) ~= "function" then
+        return false
+    end
+    if not is_boss_section(npc_section(npc)) then return false end
+    local outfit, is_outfit = get_npc_outfit(npc)
+    if not outfit or not is_outfit then return false end
+
+    local already_installed = false
+    if type(roguelike_chips.has_object_chip) == "function" then
+        pcall(function()
+            already_installed = roguelike_chips.has_object_chip(outfit, BOSS_ARMOR_CHIP) == true
+        end)
+    end
+    if already_installed then return true end
+
+    local ok, installed = pcall(function()
+        return roguelike_chips.install_chip_on_object(outfit, BOSS_ARMOR_CHIP, {
+            silent = true,
+            boss = true,
+        })
+    end)
+    if ok and installed then
+        log("chip defensivo instalado en armadura de jefe: %s id=%s",
+            tostring(outfit:section()), tostring(outfit:id()))
+        return true
+    end
+    return false
+end
+
+-- Reduccion real del dano antes de que el engine aplique armadura e
+-- inmunidades. El tope de dano final de campaign sigue actuando ademas.
+function on_npc_before_hit(npc, shit, bone_id, flags)
+    if not mode_active() or not cfg.enabled or not cfg.boss_armor_chip then return end
+    if not npc or not shit then return end
+    if not is_boss_section(npc_section(npc)) then return end
+    apply_boss_armor_chip(npc)
+
+    local outfit, is_outfit = get_npc_outfit(npc)
+    if not outfit or not is_outfit then return end
+    if not roguelike_chips or type(roguelike_chips.get_object_chip_power) ~= "function" then return end
+    local defense = 0
+    pcall(function() defense = roguelike_chips.get_object_chip_power(outfit, "armor") or 0 end)
+    local power = tonumber(shit.power) or 0
+    if defense <= 0 or power <= 0 then return end
+    local reduction = math.min(0.90, defense * cfg.boss_armor_reduction)
+    shit.power = power * (1 - reduction)
+end
+
 function on_npc_spawn(npc, server_obj)
     buff_npc_weapon(npc)
+    pcall(apply_enemy_chips, npc)
+    pcall(apply_boss_armor_chip, npc)
+end
+
+function on_game_start()
+    applied_enemy_weapons = {}
+    load_config()
+end
+
+function on_game_end()
+    applied_enemy_weapons = {}
 end

@@ -3,14 +3,17 @@
 **Mod:** ModTestDegere · **Plataforma:** S.T.A.L.K.E.R. Anomaly 1.5.3
 **Estado del documento:** borrador v1 — pendiente de validación del jugador.
 
+> Referencias y balance aplicado: [REFERENCIAS_BALANCE.md](REFERENCIAS_BALANCE.md).
+
 ---
 
 ## 1. Visión general
 
 Un **modo de juego roguelike incremental** para Anomaly, seleccionable como un
 modo más en la pantalla de nueva partida. El jugador empieza desarmado y con
-poco equipo en los alrededores de la base de Clear Sky (los Pantanos), donde
-conviven **zombis, bandidos y monolito**. Eliminar enemigos da experiencia;
+poco equipo en la aldea de principiantes de **Cordon (`l01_escape`)**. La
+campaña avanza linealmente por Basura, Bar, Military, Radar, Pripyat, Stancia y
+Chernóbil. Eliminar enemigos da experiencia;
 subir de nivel (1–50) da puntos para **resistencias**, **huecos de artefacto**
 y **perks** de especialización con armas. Todo enemigo puede soltar **loot**
 (partes de armas, armas especiales). Las armas admiten más modificaciones que
@@ -46,13 +49,13 @@ Cuatro pilares:
 
 ### 3.1 Ámbito y campaña hacia Chernóbil
 
-- La run empieza en los **Pantanos**, cerca de la base de Clear Sky.
+- La run empieza en **Cordon**, en la aldea de principiantes.
 - El combate es **continuo por el mapa**: más enemigos apareciendo por la
   Zona, con la mezcla de facciones escalando según el nivel del jugador.
-- **Mapa abierto con minijefes**: todo el mapa está disponible, pero los
-  accesos a cada zona nueva están custodiados por un **minijefe** (un enemigo
-  más fuerte de lo común). Derribarlo desbloquea la exploración de esa zona.
-  Así el jugador decide su ruta, pero el progreso se gana combatiendo.
+- **Campaña lineal con mini-jefes fronterizos**: cada acceso a una zona nueva
+  está custodiado por un **mini-jefe** (un enemigo más fuerte de lo común).
+  Derribarlo desbloquea la siguiente frontera. El piloto previo de Pantanos se
+  retiró; no se modifica el contenido vanilla de ese mapa.
 - El objetivo final es **Chernóbil**, donde espera el final del modo:
   - una **horda grande de enemigos del monolito**;
   - un **jefe final**: un NPC vanilla potenciado al extremo (más vida y
@@ -68,8 +71,11 @@ Cuatro pilares:
 | 20–40         | Zombis + avanzadillas monolito  | Rifles de asalto, artefactos      |
 | 35–50         | Monolito (élite)                | Equipamiento de élite, loot raro  |
 
-- El spawner usa **smart terrains existentes** de los Pantanos y crea
-  poblaciones por oleadas; la mezcla se calcula con el PRNG de la run.
+> La tabla actual de facciones, grupos e intervalos por nivel está en
+> [REFERENCIAS_BALANCE.md](REFERENCIAS_BALANCE.md) y en `LEVEL_WAVES`.
+
+- El spawner usa **smart terrains existentes** de las zonas de la campaña y
+  crea poblaciones por oleadas; la mezcla se calcula con el PRNG de la run.
 - Los enemigos usan configs vanilla (sin NPCs nuevos): el mod cambia *quién
   aparece, con qué y con qué loot*, no sus modelos.
 
@@ -118,9 +124,9 @@ Cuatro pilares:
 - **Nivel máximo: 50.**
 - XP por eliminar enemigos (según facción y tier); posible bonus por
   headshots y por sobrevivir oleadas.
-- Curva propuesta: `xp(nivel) = 100 · nivel^1.5` (ajustable en LTX).
-  Nivel 50 ≈ 17.500 kills equivalentes de bajo nivel; el peso de enemigos
-  altos reduce el grind real.
+- Curva actual: crecimiento lineal por tramos inspirada en Vampire Survivors;
+  los valores implementados y las fuentes están en
+  [REFERENCIAS_BALANCE.md](REFERENCIAS_BALANCE.md). El metagame usa `50 × nivel`.
 - Al subir de nivel: mensaje en pantalla y **1 punto de mejora**.
 
 ### 5.2 Puntos de mejora (1 por nivel)
@@ -243,18 +249,18 @@ de Anomaly. Sin assets nuevos: los chips reutilizan iconos y texturas base.
 
 Al morir el jugador:
 
-1. Sube su **contador de intentos** de la run (ya implementado).
-2. El personaje **gana XP metagame** por todo lo conseguido en la run
-   (enemigos, niveles, distancia hacia Chernóbil): nada de lo vivido se
-   pierde del todo.
-3. La run termina: nivel, equipo y puntos de run se reinician.
-4. Con la XP acumulada, el jugador puede **desbloquear perks únicos en el
-   árbol de su personaje** y empezar una run nueva partiendo con ellos
-   (mejor arma inicial, stats base, etc.).
+1. Sube su **contador de intentos** y registra el progreso metagame.
+2. El nivel, la XP de run, los puntos y los perks de run vuelven a sus
+   valores iniciales; la semilla, la clase y el metagame se conservan.
+3. Se crea un **cadáver/stash persistente en el punto de muerte**. El equipo
+   no se borra: se clona en una caja `inv_backpack`, conservando condición,
+   munición, addons y chips. Una tarea normal del PDA señala el cadáver y el
+   stash no desaparece hasta que el jugador lo vacía.
+4. Los mini-jefes y el encuentro final se reinician, y el actor regresa a
+   **Cordon (`l01_escape`)** para comenzar otro intento desde el nivel 1.
 
-Este bucle "muero → mi personaje mejora → la siguiente run empieza más
-fuerte" es el corazón incremental del mod. La dificultad de los enemigos
-reinicia con la run; el progreso del personaje no.
+Este bucle "muero → pierdo la run → recupero mi equipo en el cadáver → empiezo
+de nuevo" mantiene el progreso metagame sin perder la recuperación del botín.
 
 ---
 
@@ -278,6 +284,11 @@ m_data.roguelike = {
     modifiers = {},           -- modificadores activos de la run
 }
 ```
+
+Los cadáveres se guardan aparte en `m_data.roguelike_corpse`: IDs de las
+cajas, orden, nivel y vértices de cada punto de muerte. Los objetos permanecen
+como hijos ALife de cada `inv_backpack`; los metadatos de chips se remapean a
+los nuevos IDs al clonar.
 
 Además, fuera de los guardados (persistencia metagame entre runs):
 
@@ -314,7 +325,12 @@ antiguos y actualizaciones del mod.
 | `roguelike_weapons.script`    | Sistema de chips (máx. 10 por arma) y stats       | planeado |
 | `roguelike_perks.script`      | Perks de run y perks únicos metagame              | planeado |
 | `roguelike_trade.script`      | Puntos de compra/venta y precios                  | planeado |
-| `roguelike_boss.script`       | Minijefes de zona, horda final y jefe de Chernóbil| planeado |
+| `roguelike_campaign.script`   | Minijefes fronterizos y desbloqueo de zonas       | ✅ hecho |
+| `roguelike_world.script`      | Protección del spawn de Cordon y puerta del mercader | ✅ hecho |
+| `roguelike_corpse.script`     | Cadáver persistente, clon de inventario y tarea PDA | ✅ implementado; prueba en juego pendiente |
+| `roguelike_endgame.script`    | Horda final y jefe de Chernóbil                   | ✅ implementado; prueba en juego pendiente |
+| `roguelike_mission.script`    | Misión Roguelike: fronterizos + jefe final        | ✅ implementado; prueba en juego pendiente |
+| `configs/misc/task/tm_roguelike.ltx` | Definición de la tarea storyline Roguelike | ✅ implementado; prueba en juego pendiente |
 | `roguelike_ui.script`         | Panel de personaje / nivel (y MCM si procede)     | planeado |
 
 Configs nuevos: `configs/roguelike/loot.ltx`, `progression.ltx`,
@@ -367,5 +383,5 @@ Configs nuevos: `configs/roguelike/loot.ltx`, `progression.ltx`,
 - **F5 — Armas**: sistema de chips (máx. 10 por arma).
 - **F6 — Spawner**: población continua y escalado de facciones.
 - **F7 — Mundo**: minijefes que desbloquean zonas y puntos de comercio.
-- **F8 — Endgame**: campaña a Chernóbil, horda de monolito y jefe final.
+- **F8 — Endgame**: campaña a Chernóbil, horda de monolito y jefe final — implementado en el repo; validación en juego pendiente.
 - **F9 — Pulido**: balance, UI final, empaquetado como addon instalable.

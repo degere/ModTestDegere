@@ -1,7 +1,8 @@
 --[[
     roguelike_progression.script
     Progresión del personaje en el modo roguelike: XP por eliminaciones,
-    niveles 1..50 y puntos de mejora.
+    niveles 1..50 y puntos de mejora. El costo de cada nivel es 1.5x;
+    la XP ganada por eliminaciones no se multiplica.
 
     - La XP se otorga al morir un NPC (callback npc_on_death_callback).
     - El nivel 50 es el tope; cada nivel otorga 1 punto de mejora.
@@ -16,24 +17,27 @@ local MAX_LEVEL = 50
 
 -- XP base por eliminar un NPC, según su comunidad (facción).
 -- Valores provisionales de F1; balance en fases posteriores.
+-- Balance de XP por faccion (ajustado por jugador):
+-- bandidos 10 (se mantiene), zombis 15, monolito 35 (enemigos dificiles).
+-- El resto sigue una escala por dificultad, en multiplos de 5.
 local XP_BY_COMMUNITY = {
-    bandit   = 10,
-    zombied  = 12,
-    monolith = 18,
-    stalker  = 10,
-    csky     = 10,
-    freedom  = 12,
-    dolg     = 12,
-    army     = 12,
-    killer   = 12,
-    renegade = 9,
-    greh     = 14,
-    isg      = 14,
+    bandit   = 10,  -- se mantiene (pedido)
+    renegade = 10,  -- se mantiene (pedido)
+    zombied  = 15,  -- se mantiene (pedido)
+    stalker  = 15,  -- era 10 (+5)
+    csky     = 15,  -- era 10 (+5)
+    freedom  = 20,  -- era 15 (+5)
+    dolg     = 20,  -- era 15 (+5)
+    army     = 25,  -- era 20 (+5)
+    killer   = 25,  -- era 20 (+5)
+    greh     = 30,  -- era 25 (+5)
+    isg      = 30,  -- era 25 (+5)
+    monolith = 40,  -- era 35 (+5)
 }
 
 -- Los zombis en Anomaly pueden llegar con comunidades variadas
 -- (cualquier facción zombificada); todo lo que contenga "zomb" es zombi.
-local ZOMBIE_XP = 12
+local ZOMBIE_XP = 15
 
 local function is_zombie(comm)
     return comm and string.find(comm, "zomb", 1, true) ~= nil
@@ -41,37 +45,95 @@ end
 
 -- XP por MUTANTE (los monstruos no tienen comunidad de facción: se detectan
 -- por clsid). Cifras provisionales de F1.
+-- Regla del jugador: +5 XP minimo sobre el valor anterior y redondeo HACIA
+-- ARRIBA al multiplo de 5: nuevo = ceil((actual + 5) / 5) * 5.
 local MUTANT_XP = {
-    rat          = 3,   -- pequeño
-    dog          = 6,   -- pequeño
-    cat          = 6,   -- pequeño
-    flesh        = 8,   -- pequeño
-    zombie       = 10,  -- zombi-monstruo (clsid, distinto del NPC zombificado)
-    boar         = 10,  -- pequeño
-    pseudodog    = 14,
-    snork        = 14,
-    fracture     = 16,
-    bloodsucker  = 25,
-    controller   = 25,
-    burer        = 28,
-    pseudogigant = 40,  -- grande
-    chimera      = 45,  -- grande
+    rat          = 10,  -- era 3
+    dog          = 15,  -- era 6 (luego 10 por ajuste previo)
+    cat          = 15,  -- era 6
+    flesh        = 15,  -- era 8
+    zombie       = 15,  -- era 10 (zombi-mutante, distinto del NPC zombificado)
+    boar         = 15,  -- era 10
+    pseudodog    = 20,  -- era 14
+    snork        = 20,  -- era 14
+    fracture     = 25,  -- era 16
+    bloodsucker  = 30,  -- era 25
+    controller   = 30,  -- era 25
+    burer        = 35,  -- era 28
+    pseudogigant = 45,  -- era 40
+    chimera      = 50,  -- era 45
 }
 
-local function mutant_xp(victim)
-    local c
+-- Respaldo por SECCION LTX: los nombres de seccion de creatures son estables
+-- (m_dog.ltx, m_chimera.ltx...) y funcionan con client Y server objects.
+-- Orden importante: pseudodog/pseudogigant antes que dog.
+local SECTION_MUTANTS = {
+    { p = "pseudogigant", k = "pseudogigant" },
+    { p = "pseudodog",    k = "pseudodog" },
+    { p = "chimera",      k = "chimera" },
+    { p = "bloodsucker",  k = "bloodsucker" },
+    { p = "krovosos",     k = "bloodsucker" },
+    { p = "controller",   k = "controller" },
+    { p = "fracture",     k = "fracture" },
+    { p = "burer",        k = "burer" },
+    { p = "snork",        k = "snork" },
+    { p = "zombie",       k = "zombie" },
+    { p = "flesh",        k = "flesh" },
+    { p = "boar",         k = "boar" },
+    { p = "dog",          k = "dog" },
+    { p = "rat",          k = "rat" },
+    { p = "cat",          k = "cat" },
+}
+
+-- Detecta el tipo de mutante de un victim (funciona con client y server
+-- object). Primero por clsid (probando clsid[key] y clsid._clsid[key], porque
+-- el engine tiene dos sistemas de clsid), y si falla por la seccion LTX.
+-- Exuesta para que roguelike_loot use la misma deteccion (partes de mutante).
+function mutant_key(victim)
+    if not victim then return nil end
+    local c = nil
     pcall(function() c = victim:clsid() end)
-    if not c then return nil end
-    for key, xp in pairs(MUTANT_XP) do
-        local ok, cls = pcall(function() return clsid[key] end)
-        if ok and cls and c == cls then return xp end
+    if c then
+        for key in pairs(MUTANT_XP) do
+            local cls = clsid[key]
+            if cls == nil then
+                pcall(function() cls = clsid._clsid and clsid._clsid[key] end)
+            end
+            if cls and c == cls then
+                roguelike_core.log("progression: mutante %s detectado por clsid", key)
+                return key
+            end
+        end
+    end
+    local sec = nil
+    pcall(function() sec = victim:section() end)
+    if not sec then pcall(function() sec = victim:section_name() end) end
+    if type(sec) == "string" then
+        for _, e in ipairs(SECTION_MUTANTS) do
+            if string.find(sec, e.p, 1, true) then
+                roguelike_core.log("progression: mutante %s detectado por seccion %s", e.k, sec)
+                return e.k
+            end
+        end
     end
     return nil
 end
 
+local function mutant_xp(victim)
+    local k = mutant_key(victim)
+    if k then return MUTANT_XP[k] end
+    return nil
+end
+
 local function xp_for_npc(victim)
-    local comm
-    pcall(function() comm = victim:character_community() end)
+    local comm = nil
+    local is_mut = false
+    pcall(function() is_mut = IsMonster and IsMonster(victim) or false end)
+    -- character_community solo existe en InventoryOwner: en mutantes lanza
+    -- error (el engine lo loggea aunque este en pcall), asi que no se llama ahi.
+    if not is_mut then
+        pcall(function() comm = victim:character_community() end)
+    end
 
     -- 1) NPC con facción conocida (incluidos zombificados "zomb*")
     if comm then
@@ -91,11 +153,45 @@ local function xp_for_npc(victim)
     return 10
 end
 
+-- Dificultad del enemigo para escalar su botín (1 = regular, 5 = élite).
+-- Usa la misma XP por facción/mutante para no crear una segunda tabla de balance.
+function difficulty_for_npc(victim)
+    local xp = xp_for_npc(victim) or 10
+    local d = 1
+    if xp >= 15 then d = 2 end
+    if xp >= 25 then d = 3 end
+    if xp >= 35 then d = 4 end
+    if xp >= 45 then d = 5 end
+
+    -- Las variantes más fuertes suman una dificultad, sin pasar de 5.
+    local sec = nil
+    pcall(function() sec = victim:section() end)
+    if not sec then pcall(function() sec = victim:section_name() end) end
+    if type(sec) == "string" and (
+        string.find(sec, "_elite", 1, true) or
+        string.find(sec, "_vet", 1, true) or
+        string.find(sec, "_strong", 1, true) or
+        string.find(sec, "_boss", 1, true)) then
+        d = d + 1
+    end
+    if d > 5 then d = 5 end
+    return d
+end
+
 -- XP necesaria para pasar de `level` a `level+1`.
--- Curva rápida de F1 (ajuste pedido por el jugador): los primeros niveles
--- suben en pocas muertes. Nivel 1->2: 30 XP (~3 bandidos).
+-- El costo de subir de nivel se multiplica por 1.5; la XP ganada por kill no cambia.
+local XP_LEVEL_REQUIREMENT_MULTIPLIER = 1.5
 local function xp_to_next(level)
-    return math.floor(30 * (level ^ 1.3))
+    level = math.max(1, math.floor(tonumber(level) or 1))
+    local required
+    if level < 20 then
+        required = 10 * level
+    elseif level < 40 then
+        required = 200 + 13 * (level - 20)
+    else
+        required = 460 + 16 * (level - 40)
+    end
+    return required * XP_LEVEL_REQUIREMENT_MULTIPLIER
 end
 
 -- Aviso tipo noticia (aparece arriba a la derecha, en el feed de noticias)

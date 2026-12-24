@@ -1,0 +1,449 @@
+-- Roguelike: perfil común de mercaderes y acceso directo desde Perks.
+-- Los precios y las excepciones de balas/chips están en
+-- configs/items/trade/trade_roguelike.ltx. El x2 es al COMPRAR armas al
+-- mercader; al VENDERlas se usa precio normal y, si la condicion es baja,
+-- un tope de 2000 tanto en la interfaz como en el pago real. Los objetos
+-- comprados al mercader tienen un recargo del 15% solo durante una run.
+-- Fuera de una run no se cambian los perfiles ni los precios.
+
+local PROFILE = "items\\trade\\trade_roguelike.ltx"
+local NEUTRAL_COMMUNITY = "trader"
+local FALLBACK_SECTION = "sim_default_stalker_trader"
+-- Saldo de trabajo para mercaderes durante una run; la interfaz no les descuenta este saldo.
+local MERCHANT_MONEY_FLOOR = 1000000000
+local LOW_CONDITION_CAP = 2000
+local LOW_CONDITION_MAX = 0.35
+-- Aumento moderado solo para objetos que el jugador compra a mercaderes.
+local MERCHANT_SELL_PRICE_MULTIPLIER = 1.15
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function()
+        roguelike_core.log("trade: " .. fmt, unpack(args))
+    end)
+end
+
+local function mode_active()
+    if not roguelike_core or type(roguelike_core.is_mode_active) ~= "function" then
+        return false
+    end
+    local ok, value = pcall(roguelike_core.is_mode_active)
+    return ok and value == true
+end
+
+local function is_weapon(obj)
+    if not obj then return false end
+    local ok, result = pcall(function() return obj:is_weapon() end)
+    if ok and result then return true end
+    local ok2, result2 = pcall(function() return IsWeapon(obj) end)
+    return ok2 and result2 == true
+end
+
+-- Tope para armas gastadas: el precio visible y el pago real deben coincidir.
+local function capped_weapon_offer(obj, calculated)
+    if not is_weapon(obj) or type(calculated) ~= "number" then return calculated end
+    local condition = 1
+    pcall(function() condition = obj:condition() or condition end)
+    if condition <= LOW_CONDITION_MAX then
+        return math.max(1, math.min(calculated, LOW_CONDITION_CAP))
+    end
+    return calculated
+end
+
+function on_get_item_cost(kind, obj, profile, calculated_cost, ret)
+    if not ret or not mode_active() or not obj or not profile then return end
+    if tonumber(profile.mode) ~= 1 or kind ~= "condition_based" then return end
+    if type(calculated_cost) ~= "number" then return end
+    local capped = capped_weapon_offer(obj, calculated_cost)
+    if capped ~= calculated_cost then ret.new_cost = capped end
+end
+
+local function server_section(se)
+    if not se then return nil end
+    local section
+    pcall(function() section = se:section_name() end)
+    if section then return section end
+    pcall(function() section = se:name() end)
+    return section
+end
+
+-- utils_obj.is_trader cubre CAI_Trader y stalkers con logica de comerciante.
+-- Los nombres son un respaldo para Sidorovich y NPC sin storage completo.
+function is_merchant(npc)
+    if not npc then return false end
+    local ok, result = pcall(function()
+        if utils_obj and type(utils_obj.is_trader) == "function" then
+            return utils_obj.is_trader(npc)
+        end
+        return false
+    end)
+    if ok and result then return true end
+
+    local community, section, name
+    pcall(function() community = npc:character_community() end)
+    pcall(function() section = npc:section() end)
+    pcall(function() name = npc:name() end)
+    if community == "trader" then return true end
+    if type(section) == "string" and string.find(section, "trader", 1, true) then return true end
+    if type(name) == "string" and string.find(name, "trader", 1, true) then return true end
+
+    local ok_story, story_id = pcall(function() return get_object_story_id(npc:id()) end)
+    if ok_story and type(story_id) == "string"
+        and string.find(story_id, "trader", 1, true) then return true end
+
+    local ok_native, native_result = pcall(function() return npc:is_trader() end)
+    return ok_native and native_result == true
+end
+
+-- El callback de descuento recibe un ID, no siempre un game_object online.
+local function is_merchant_id(npc_id)
+    if npc_id == nil then return false end
+    local npc
+    pcall(function() npc = level.object_by_id(npc_id) end)
+    if npc and is_merchant(npc) then return true end
+
+    local se
+    pcall(function() se = alife():object(npc_id) end)
+    if not se then return false end
+    local section = server_section(se)
+    if type(section) == "string" and string.find(section, "trader", 1, true) then
+        return true
+    end
+    local community
+    pcall(function() community = se.community end)
+    return community == NEUTRAL_COMMUNITY
+end
+
+-- Solo los mercaderes activados durante una run reciben este saldo de respaldo.
+-- Devuelve true cuando la interfaz debe tratar al NPC como dinero infinito.
+function ensure_merchant_money(npc)
+    if not npc or not mode_active() or not is_merchant(npc) then return false end
+    if db and db.actor then
+        local ok_actor, actor_id = pcall(function() return db.actor:id() end)
+        local ok_npc, npc_id = pcall(function() return npc:id() end)
+        if ok_actor and ok_npc and actor_id == npc_id then return false end
+    end
+    local ok, money = pcall(function() return npc:money() end)
+    if not ok or type(money) ~= "number" then return false end
+    if money < MERCHANT_MONEY_FLOOR then
+        local ok_give, err = pcall(function()
+            npc:give_money(MERCHANT_MONEY_FLOOR - money)
+        end)
+        if not ok_give then
+            log("no se pudo reponer el dinero del mercader %s: %s", tostring(npc:name()), tostring(err))
+            return false
+        end
+    end
+    return true
+end
+
+local function apply_profile(npc)
+    if not npc or not mode_active() then return end
+    if not trade_manager or type(trade_manager.trade_init) ~= "function" then return end
+    pcall(function()
+        trade_manager.trade_init(npc, PROFILE)
+        if type(trade_manager.update) == "function" then
+            trade_manager.update(npc, true)
+        end
+    end)
+end
+
+local function install_trade_wrapper()
+    if not trade_manager or type(trade_manager.trade_init) ~= "function" then return end
+    if trade_manager.__roguelike_trade_wrapper then return end
+    local old_init = trade_manager.trade_init
+    trade_manager.__roguelike_trade_wrapper = true
+    function trade_manager.trade_init(npc, cfg)
+        if mode_active() and is_merchant(npc) then cfg = PROFILE end
+        return old_init(npc, cfg)
+    end
+    log("wrapper de trade instalado para todos los mercaderes")
+end
+
+local function install_price_wrapper()
+    if not trade_manager or type(trade_manager.get_sell_discount) ~= "function" then return end
+    if trade_manager.__roguelike_price_wrapper then return end
+    local old_get_sell_discount = trade_manager.get_sell_discount
+    trade_manager.__roguelike_price_wrapper = true
+    trade_manager.__roguelike_old_sell_discount = old_get_sell_discount
+    function trade_manager.get_sell_discount(npc_id)
+        local factor = old_get_sell_discount(npc_id)
+        if mode_active() and is_merchant_id(npc_id) then
+            return factor * MERCHANT_SELL_PRICE_MULTIPLIER
+        end
+        return factor
+    end
+    log("multiplicador de precios de mercader instalado: %.2fx", MERCHANT_SELL_PRICE_MULTIPLIER)
+end
+
+-- ---------------------------------------------------------------------------
+-- Boton Tienda de Perks: mercader online mas cercano; si no hay, se activa uno
+-- offline del mismo mapa o se crea un comerciante neutral cerca del actor.
+-- ---------------------------------------------------------------------------
+local pending_shop_id = nil
+local pending_shop_attempts = 0
+local fallback_shop_id = nil
+local schedule_retry
+
+local function nearest_online_merchant()
+    if not db or not db.actor or not db.storage then return nil end
+    local actor_pos = db.actor:position()
+    local actor_id = db.actor:id()
+    local nearest, nearest_dist
+    for id, st in pairs(db.storage) do
+        local npc = st and st.object
+        if not npc then
+            local ok, obj = pcall(function() return level.object_by_id(id) end)
+            npc = ok and obj or nil
+        end
+        if npc and npc:id() ~= actor_id and is_merchant(npc) then
+            local ok_alive, alive = pcall(function() return npc:alive() end)
+            if ok_alive and alive then
+                local ok_dist, dist = pcall(function()
+                    return actor_pos:distance_to_sqr(npc:position())
+                end)
+                if ok_dist and dist and (not nearest_dist or dist < nearest_dist) then
+                    nearest, nearest_dist = npc, dist
+                end
+            end
+        end
+    end
+    return nearest, nearest_dist
+end
+
+function get_nearest_merchant()
+    return nearest_online_merchant()
+end
+
+local function server_is_merchant(se)
+    local section = server_section(se)
+    if type(section) == "string" and string.find(section, "trader", 1, true) then return true end
+    local community
+    pcall(function() community = se.community end)
+    return community == "trader"
+end
+
+local function same_level(se)
+    local ok, result = pcall(function()
+        return simulation_objects.is_on_the_same_level(alife():actor(), se)
+    end)
+    return ok and result == true
+end
+
+local function nearest_offline_merchant()
+    if not alife or not db or not db.actor then return nil end
+    local ok_objects, objects = pcall(function() return alife():objects() end)
+    if not ok_objects or type(objects) ~= "table" then return nil end
+    local nearest, nearest_dist
+    for _, se in pairs(objects) do
+        if se and server_is_merchant(se) and same_level(se) then
+            local ok_alive, alive = pcall(function() return se:alive() end)
+            if ok_alive and alive then
+                local ok_dist, dist = pcall(function()
+                    return se.position:distance_to_sqr(db.actor:position())
+                end)
+                if ok_dist and dist and (not nearest_dist or dist < nearest_dist) then
+                    nearest, nearest_dist = se, dist
+                end
+            end
+        end
+    end
+    return nearest
+end
+
+local function force_online(se)
+    if not se or not alife then return end
+    pcall(function() se.sim_forced_online = true end)
+    pcall(function() alife():set_switch_online(se.id, true) end)
+    pcall(function() alife():set_switch_offline(se.id, false) end)
+end
+
+local function announce_error()
+    pcall(function()
+        if db and db.actor then
+            local text = game.translate_string("roguelike_shop_error")
+            db.actor:give_game_news("Roguelike", text, "ui_iconsTotal", 0, 4000)
+        end
+    end)
+end
+
+function open_trade_with(npc)
+    if not npc or not mode_active() or not db or not db.actor then return false end
+    local ok_alive, alive = pcall(function() return npc:alive() end)
+    if not ok_alive or not alive then return false end
+    pcall(ensure_merchant_money, npc)
+    apply_profile(npc)
+    -- StartTrade no exige enable_trade; no cambiar el estado permanente del NPC.
+    pcall(function() hide_hud_pda() end)
+    local ok, err = pcall(function() npc:start_trade(db.actor) end)
+    if not ok then
+        log("no se pudo abrir el comercio con %s: %s", tostring(npc:name()), tostring(err))
+        return false
+    end
+    log("comercio PDA abierto con %s", tostring(npc:name()))
+    return true
+end
+
+local function prepare_fallback_npc(npc, id)
+    if fallback_shop_id == id then
+        pcall(function() npc:set_character_community(NEUTRAL_COMMUNITY, 0, 0) end)
+        fallback_shop_id = nil
+    end
+end
+
+local function retry_open_shop(id)
+    if pending_shop_id ~= id then return end
+    local ok, npc = pcall(function() return level.object_by_id(id) end)
+    if ok and npc then
+        local ok_alive, alive = pcall(function() return npc:alive() end)
+        if ok_alive and alive then
+            prepare_fallback_npc(npc, id)
+            pending_shop_id = nil
+            pending_shop_attempts = 0
+            open_trade_with(npc)
+            return
+        end
+    end
+    pending_shop_attempts = pending_shop_attempts + 1
+    if pending_shop_attempts < 10 then
+        pcall(function()
+            CreateTimeEvent(0, "roguelike_shop_retry", 1, retry_open_shop, id)
+        end)
+    else
+        pending_shop_id = nil
+        fallback_shop_id = nil
+        pending_shop_attempts = 0
+        log("no aparecio online el mercader %s", tostring(id))
+        announce_error()
+    end
+end
+
+schedule_retry = function(id)
+    pending_shop_id = id
+    pending_shop_attempts = 0
+    pcall(function()
+        CreateTimeEvent(0, "roguelike_shop_retry", 1, retry_open_shop, id)
+    end)
+end
+
+local function spawn_fallback_shop()
+    if pending_shop_id then return true end
+    if not alife or not db or not db.actor then return false end
+    local actor = db.actor
+    local pos = actor:position()
+    local spawn_pos = vector():set(pos)
+    pcall(function() spawn_pos:add(vector():set(2, 0, 2)) end)
+    local lvid = actor:level_vertex_id()
+    local gvid = actor:game_vertex_id()
+    pcall(function() lvid = level.vertex_id(spawn_pos) or lvid end)
+    local ok, se = pcall(function()
+        return alife_create(FALLBACK_SECTION, spawn_pos, lvid, gvid)
+    end)
+    if not ok or not se then
+        log("no se pudo crear el mercader de respaldo %s", FALLBACK_SECTION)
+        return false
+    end
+    fallback_shop_id = se.id
+    force_online(se)
+    schedule_retry(se.id)
+    log("mercader de respaldo creado; id=%s", tostring(se.id))
+    return true
+end
+
+function open_nearest_shop()
+    if not mode_active() then return false, "roguelike_shop_mode_off" end
+    if not db or not db.actor then return false, "roguelike_shop_error" end
+    install_trade_wrapper()
+    local npc = nearest_online_merchant()
+    if npc then
+        local ok = open_trade_with(npc)
+        if not ok then return false, "roguelike_shop_error" end
+        return true
+    end
+    local se = nearest_offline_merchant()
+    if se then
+        force_online(se)
+        schedule_retry(se.id)
+        return true
+    end
+    local ok = spawn_fallback_shop()
+    if not ok then return false, "roguelike_shop_error" end
+    return true
+end
+
+local function trade_partner(item)
+    local parent
+    pcall(function() parent = item:parent() end)
+    if parent and db and db.actor then
+        local ok, same = pcall(function() return parent:id() == db.actor:id() end)
+        if ok and not same then return parent end
+    end
+    local ok_menu, menu = pcall(function()
+        if GetActorMenu then return GetActorMenu() end
+        return nil
+    end)
+    if ok_menu and menu and type(menu.GetPartner) == "function" then
+        local ok_partner, partner = pcall(function() return menu:GetPartner() end)
+        if ok_partner then return partner end
+    end
+    return nil
+end
+
+-- El motor cobra primero el precio nativo. Si una arma gastada supera el tope,
+-- devolvemos el exceso al mercader; si no hay partner, se descuenta del actor.
+function on_actor_trade(item, sell_bye, money)
+    if not mode_active() or not item or type(money) ~= "number" then return end
+    local partner = trade_partner(item)
+    -- El callback ocurre después del pago nativo: repón el saldo del mercader.
+    if partner then pcall(ensure_merchant_money, partner) end
+    if sell_bye ~= true then return end
+    local desired = capped_weapon_offer(item, money)
+    if desired >= money then return end
+    local excess = math.floor(money - desired)
+    if excess <= 0 or not db or not db.actor then return end
+
+    local returned = 0
+    if partner then
+        local ok_before, before = pcall(function() return db.actor:money() end)
+        if ok_before and type(before) == "number" then
+            pcall(function() db.actor:transfer_money(excess, partner) end)
+            local ok_after, after = pcall(function() return db.actor:money() end)
+            if ok_after and type(after) == "number" then returned = math.max(0, before - after) end
+        end
+    end
+    if returned < excess then
+        pcall(function() db.actor:give_money(-(excess - returned)) end)
+    end
+    log("tope de arma gastada: pago nativo=%d, final=%d", money, desired)
+end
+
+local function on_npc_spawn(npc, server_obj)
+    install_trade_wrapper()
+    pcall(ensure_merchant_money, npc)
+    if pending_shop_id and npc and npc:id() == pending_shop_id then
+        prepare_fallback_npc(npc, npc:id())
+        pending_shop_id = nil
+        pending_shop_attempts = 0
+        pcall(open_trade_with, npc)
+    end
+end
+
+function on_game_start()
+    install_trade_wrapper()
+    install_price_wrapper()
+    pcall(function() RegisterScriptCallback("npc_on_net_spawn", on_npc_spawn) end)
+    pcall(function() RegisterScriptCallback("on_get_item_cost", on_get_item_cost) end)
+    pcall(function() RegisterScriptCallback("actor_on_trade", on_actor_trade) end)
+end
+
+function on_game_end()
+    pending_shop_id = nil
+    fallback_shop_id = nil
+    pending_shop_attempts = 0
+    pcall(function() UnregisterScriptCallback("npc_on_net_spawn", on_npc_spawn) end)
+    pcall(function() UnregisterScriptCallback("on_get_item_cost", on_get_item_cost) end)
+    pcall(function() UnregisterScriptCallback("actor_on_trade", on_actor_trade) end)
+end
+
+install_trade_wrapper()
+install_price_wrapper()

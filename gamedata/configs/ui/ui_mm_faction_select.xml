@@ -324,6 +324,9 @@
 			<btn_isg x="0" y="0" width="88" height="88" stretch="1">
 				<texture>ui_new_game_btn_isg</texture>
 			</btn_isg>
+		<btn_roguelike x="0" y="0" width="88" height="88" stretch="1">
+			<texture>ui_new_game_btn_csky</texture>
+		</btn_roguelike>
 		</popup_faction>
 		
 		<popup_icon>

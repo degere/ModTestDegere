@@ -1,0 +1,703 @@
+-- Cadáveres recuperables del modo Roguelike.
+--
+-- Al morir se crea un inv_backpack en el punto de muerte y se clonan los
+-- objetos del servidor dentro de él. No se usa transfer_item sobre el actor:
+-- en ese momento el motor ya puede estar destruyendo su objeto online.
+-- Los clones quedan registrados como hijos del stash y sobreviven offline,
+-- a los cambios de nivel y a los guardados.
+
+local TASK_ID = "roguelike_corpse_mission"
+local MAX_CLONE_DEPTH = 6
+
+-- Una entrada por cadáver. Se admiten varios si el jugador muere antes de
+-- recuperar el anterior; la tarea señala el más reciente.
+local corpses = {}
+local by_id = {}
+local next_order = 1
+local pending_saved = nil
+local map_ready = {}
+local last_update = 0
+local ensure_state
+
+local functors_installed = false
+local old_text_functor = nil
+local old_target_functor = nil
+local old_status_functor = nil
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function()
+        roguelike_core.log("corpse: " .. fmt, unpack(args))
+    end)
+end
+
+local function mode_active()
+    if not roguelike_core or type(roguelike_core.is_mode_active) ~= "function" then
+        return false
+    end
+    local ok, value = pcall(roguelike_core.is_mode_active)
+    return ok and value == true
+end
+
+local function now()
+    local ok, value = pcall(function() return time_global() end)
+    return ok and tonumber(value) or 0
+end
+
+local function server_section(se)
+    if not se then return nil end
+    local section
+    pcall(function() section = se:section_name() end)
+    if section then return section end
+    pcall(function() section = se:name() end)
+    return section
+end
+
+local function object_id(se)
+    if not se then return nil end
+    local ok, id = pcall(function() return se.id end)
+    if ok and id ~= nil then return id end
+    ok, id = pcall(function() return se:id() end)
+    return ok and id or nil
+end
+
+local function alife_object_safe(id)
+    if not alife or id == nil then return nil end
+    local ok, se = pcall(function() return alife_object(id) end)
+    return ok and se or nil
+end
+
+local function child_ids(se)
+    local ids = {}
+    if not alife or not se then return ids end
+    local ok, err = pcall(function()
+        for id in alife():get_children(se) do
+            table.insert(ids, id)
+        end
+    end)
+    if not ok then
+        log("no se pudieron leer los hijos de %s: %s", tostring(object_id(se)), tostring(err))
+    end
+    return ids
+end
+
+local function actor_root_ids(se_actor)
+    local ids = child_ids(se_actor)
+    local seen = {}
+    for _, id in ipairs(ids) do seen[id] = true end
+    -- get_children es la fuente CANÓNICA; el inventario online es un respaldo
+    -- para objetos equipados que el motor no haya publicado como hijos.
+    if db and db.actor then
+        pcall(function()
+            db.actor:iterate_inventory(function(_, item)
+                if item then
+                    local id = item:id()
+                    local se = alife_object_safe(id)
+                    if se and not seen[id] then
+                        seen[id] = true
+                        table.insert(ids, id)
+                    end
+                end
+            end)
+        end)
+    end
+    return ids
+end
+
+local function deep_copy(value, seen)
+    if type(value) ~= "table" then return value end
+    seen = seen or {}
+    if seen[value] then return seen[value] end
+    local result = {}
+    seen[value] = result
+    for k, v in pairs(value) do
+        result[deep_copy(k, seen)] = deep_copy(v, seen)
+    end
+    return result
+end
+
+local function should_clone(se)
+    if not se then return false end
+    local section = server_section(se)
+    if not section then return false end
+    local ok, exists = pcall(function() return ini_sys:section_exist(section) end)
+    if not ok or not exists then return false end
+
+    -- Los objetos de misión no deben quedar atrapados en un stash offline.
+    local quest = false
+    pcall(function()
+        local q = ini_sys:r_bool_ex(section, "quest_item", false)
+        quest = q == true or q == 1 or ini_sys:r_string_ex(section, "kind") == "i_quest"
+    end)
+    if quest then return false end
+
+    local anim = false
+    pcall(function() anim = IsItem and IsItem("anim", section) or false end)
+    if anim then return false end
+
+    if type(get_object_story_id) == "function" then
+        local story = false
+        pcall(function() story = get_object_story_id(object_id(se)) end)
+        if story then return false end
+    end
+    return true
+end
+
+-- Devuelve una tabla de packet y el tipo usado para restaurarla. El dispatcher
+-- genérico de utils_stpk no conoce todas las clases personalizadas del mod.
+local function snapshot_data(se)
+    if not utils_stpk then return nil, "none" end
+    local ok, data = pcall(function() return utils_stpk.get_object_data(se) end)
+    if ok and type(data) == "table" then return data, "object" end
+
+    local cls = nil
+    pcall(function() cls = se:clsid() end)
+    local is_weapon = false
+    local is_ammo = false
+    pcall(function()
+        is_weapon = IsWeapon and IsWeapon(nil, cls) or false
+        is_ammo = IsAmmo and IsAmmo(nil, cls) or false
+    end)
+    if is_weapon then
+        ok, data = pcall(function() return utils_stpk.get_weapon_data(se) end)
+        if ok and type(data) == "table" then return data, "weapon" end
+    elseif is_ammo then
+        ok, data = pcall(function() return utils_stpk.get_ammo_data(se) end)
+        if ok and type(data) == "table" then return data, "ammo" end
+    end
+
+    ok, data = pcall(function() return utils_stpk.get_item_data(se) end)
+    if ok and type(data) == "table" then return data, "item" end
+    return nil, "none"
+end
+
+local function copy_basic_fields(old_se, new_se)
+    -- Fallback para clases que el packet utility no conoce. No sustituye a la
+    -- copia completa, pero evita crear objetos vacíos de condición/munición.
+    for _, field in ipairs({"condition", "a_elapsed", "ammo_current", "ammo_type", "addon_flags"}) do
+        local ok, value = pcall(function() return old_se[field] end)
+        if ok and value ~= nil then
+            pcall(function() new_se[field] = value end)
+        end
+    end
+end
+
+local function restore_data(data, kind, old_se, new_se)
+    if not data then
+        copy_basic_fields(old_se, new_se)
+        log("clase sin packet completo; se copia el estado básico de %s", tostring(server_section(old_se)))
+        return true
+    end
+    local ok = false
+    if kind == "weapon" then
+        ok = pcall(function() utils_stpk.set_weapon_data(data, new_se) end)
+    elseif kind == "ammo" then
+        ok = pcall(function() utils_stpk.set_ammo_data(data, new_se) end)
+    elseif kind == "item" then
+        ok = pcall(function() utils_stpk.set_item_data(data, new_se) end)
+    else
+        ok = pcall(function() utils_stpk.set_object_data(data, new_se) end)
+    end
+    if not ok then
+        -- Intentar el dispatcher genérico como último recurso antes de dar por
+        -- fallida la clonación; el original se conserva si esto también falla.
+        ok = pcall(function() utils_stpk.set_object_data(data, new_se) end)
+    end
+    if not ok then return false end
+    copy_basic_fields(old_se, new_se)
+    return true
+end
+
+local function register_clone(se)
+    local registered = false
+    pcall(function() registered = alife():object(se.id) ~= nil end)
+    if not registered then
+        local ok, err = pcall(function() alife():register(se) end)
+        if not ok then
+            log("no se pudo registrar el clon %s: %s", tostring(se.id), tostring(err))
+            return false
+        end
+    end
+    return true
+end
+
+-- Clona un subárbol completo (arma + addons/ munición asociada, si los hay).
+-- created guarda IDs para limpiar el clon si algún hijo falla; pairs guarda
+-- origen/destino solo cuando la rama completa ha terminado correctamente.
+local function clone_subtree(old_se, parent_id, depth, created, pairs_out)
+    if not old_se or depth > MAX_CLONE_DEPTH then return false end
+    local section = server_section(old_se)
+    local old_id = object_id(old_se)
+    if not section or old_id == nil then return false end
+
+    local data, kind = snapshot_data(old_se)
+    local pos = nil
+    local lvid = nil
+    local gvid = nil
+    pcall(function()
+        pos = old_se.position
+        lvid = old_se.m_level_vertex_id
+        gvid = old_se.m_game_vertex_id
+    end)
+    if not pos then pcall(function() pos = old_se:position() end) end
+    if not lvid then pcall(function() lvid = old_se:level_vertex_id() end) end
+    if not gvid then pcall(function() gvid = old_se:game_vertex_id() end) end
+    if not pos or lvid == nil or gvid == nil then return false end
+
+    local new_se = nil
+    local ok, err = pcall(function()
+        new_se = alife_create(section, pos, lvid, gvid, parent_id, false)
+    end)
+    if not ok or not new_se then
+        log("fallo al crear clon de %s: %s", section, tostring(err))
+        return false
+    end
+    table.insert(created, new_se.id)
+
+    -- Algunos packets abstractos sí incluyen IDs y posición. No deben copiar
+    -- el padre/ID del original: el clon debe pertenecer a la caja nueva.
+    if type(data) == "table" then
+        data.parent_id = parent_id
+        data.object_id = new_se.id
+        data.game_vertex_id = gvid
+        data.level_vertex_id = lvid
+        data.position = pos
+    end
+    if not restore_data(data, kind, old_se, new_se) then
+        log("fallo al copiar el packet de %s", section)
+        return false
+    end
+    if not register_clone(new_se) then return false end
+
+    local children_ok = true
+    for _, child_id in ipairs(child_ids(old_se)) do
+        local child = alife_object_safe(child_id)
+        if child and should_clone(child) then
+            if not clone_subtree(child, new_se.id, depth + 1, created, pairs_out) then
+                children_ok = false
+            end
+        end
+    end
+    if not children_ok then return false end
+
+    table.insert(pairs_out, { old_id = old_id, new_id = new_se.id, old = old_se, new = new_se })
+    return true
+end
+
+local function release_ids(ids)
+    if not alife or not ids then return end
+    -- Los hijos se liberan antes que sus padres.
+    for i = #ids, 1, -1 do
+        local id = ids[i]
+        pcall(function()
+            local se = alife_object_safe(id)
+            if se then alife_release(se) end
+        end)
+    end
+end
+
+local function copy_object_state(old_se, new_se)
+    if not old_se or not new_se then return end
+    local old_id = object_id(old_se)
+    local new_id = object_id(new_se)
+    if old_id == nil or new_id == nil then return end
+
+    pcall(function()
+        local m_data = alife_storage_manager.get_state()
+        if m_data and m_data.se_object and m_data.se_object[old_id] then
+            if not m_data.se_object[new_id] then m_data.se_object[new_id] = {} end
+            local copied = deep_copy(m_data.se_object[old_id])
+            for k, v in pairs(copied) do m_data.se_object[new_id][k] = v end
+        end
+    end)
+    if type(item_parts) == "table" and type(item_parts.copy_parts_con) == "function" then
+        pcall(function() item_parts.copy_parts_con(old_id, new_id) end)
+    end
+    if roguelike_chips and type(roguelike_chips.remap_item_id) == "function" then
+        pcall(function() roguelike_chips.remap_item_id(old_id, new_id) end)
+    end
+end
+
+local function get_task_manager()
+    if not task_manager or type(task_manager.get_task_manager) ~= "function" then return nil end
+    local ok, tm = pcall(task_manager.get_task_manager)
+    return ok and tm or nil
+end
+
+local function latest_corpse()
+    local best = nil
+    for _, record in ipairs(corpses) do
+        if not best or (record.order or 0) > (best.order or 0) then best = record end
+    end
+    return best
+end
+
+local function remove_map_spots(id)
+    pcall(function() level.map_remove_object_spot(id, "treasure") end)
+    pcall(function() level.map_remove_object_spot(id, "ui_storyline_task_blink") end)
+end
+
+local function remove_record(id, release_box)
+    local record = by_id[id]
+    if not record then return end
+    by_id[id] = nil
+    for i = #corpses, 1, -1 do
+        if corpses[i].id == id then table.remove(corpses, i) end
+    end
+    map_ready[id] = nil
+    remove_map_spots(id)
+
+    local tm = get_task_manager()
+    local tsk = tm and tm.task_info and tm.task_info[TASK_ID]
+    if tsk and tsk.current_target == id then
+        tsk.current_target = nil
+        if tsk.t then pcall(function() tsk.t:remove_map_locations(false) end) end
+    end
+    if release_box then release_ids({id}) end
+end
+
+local function validate_corpses()
+    local changed = false
+    for i = #corpses, 1, -1 do
+        local record = corpses[i]
+        local se = alife_object_safe(record.id)
+        if not se then
+            -- ALife puede tardar unos frames en publicar los objetos al cargar.
+            -- No borramos el registro por un falso negativo transitorio.
+            if not record.missing_since then record.missing_since = now() end
+            if now() - record.missing_since > 10000 then
+                remove_record(record.id, false)
+                changed = true
+            end
+        else
+            record.missing_since = nil
+            -- Solo inspeccionamos cajas online. Una caja offline puede estar
+            -- temporalmente vacía durante la carga de ALife; no la borramos
+            -- hasta que el callback de saqueo la vacíe de verdad.
+            local online = nil
+            pcall(function() online = level.object_by_id(record.id) end)
+            if online then
+                local empty = false
+                local ok, result = pcall(function() return online:is_inv_box_empty() end)
+                if ok then empty = result == true end
+                if empty then
+                    remove_record(record.id, true)
+                    changed = true
+                end
+            end
+        end
+    end
+    return changed
+end
+
+local function ensure_map_spot(record)
+    if not record or map_ready[record.id] then return end
+    local ok = pcall(function()
+        level.map_add_object_spot_ser(record.id, "treasure", "Cadáver del Stalker")
+    end)
+    if ok then map_ready[record.id] = true end
+end
+
+local function text_functor(task_id, field, p, tsk)
+    if task_id ~= TASK_ID then return p end
+    if field == "title" then return "roguelike_corpse_task_name" end
+    return "roguelike_corpse_task_text"
+end
+
+local function target_functor(task_id, field, p, tsk)
+    if task_id ~= TASK_ID or field ~= "target" then return nil end
+    if not mode_active() then return nil end
+    ensure_state()
+    validate_corpses()
+    local record = latest_corpse()
+    if not record then return nil end
+    local se = alife_object_safe(record.id)
+    if not se then return nil end
+    pcall(function() se:visible_for_map(true) end)
+    ensure_map_spot(record)
+    return se.id
+end
+
+local function status_functor(tsk, task_id)
+    if task_id ~= TASK_ID then return nil end
+    if not mode_active() then return nil end
+    ensure_state()
+    validate_corpses()
+    if #corpses == 0 then return "complete" end
+    return nil
+end
+
+local function install_functors()
+    if type(task_functor) ~= "table" or type(task_status_functor) ~= "table" then return false end
+    if not functors_installed then
+        old_text_functor = task_functor.roguelike_corpse_text
+        old_target_functor = task_functor.roguelike_corpse_target
+        old_status_functor = task_status_functor.roguelike_corpse_status
+        functors_installed = true
+    end
+    task_functor.roguelike_corpse_text = text_functor
+    task_functor.roguelike_corpse_target = target_functor
+    task_status_functor.roguelike_corpse_status = status_functor
+    return true
+end
+
+local function restore_functors()
+    if not functors_installed then return end
+    if type(task_functor) == "table" then
+        if task_functor.roguelike_corpse_text == text_functor then
+            task_functor.roguelike_corpse_text = old_text_functor
+        end
+        if task_functor.roguelike_corpse_target == target_functor then
+            task_functor.roguelike_corpse_target = old_target_functor
+        end
+    end
+    if type(task_status_functor) == "table"
+        and task_status_functor.roguelike_corpse_status == status_functor then
+        task_status_functor.roguelike_corpse_status = old_status_functor
+    end
+    functors_installed = false
+    old_text_functor = nil
+    old_target_functor = nil
+    old_status_functor = nil
+end
+
+local function task_section_ready()
+    if not task_manager or not task_manager.task_ini then return false end
+    local ok, exists = pcall(function() return task_manager.task_ini:section_exist(TASK_ID) end)
+    return ok and (exists == true or exists == 1)
+end
+
+local function actor_task_in_process()
+    if not db or not db.actor then return false end
+    local ok, task = pcall(function() return db.actor:get_task(TASK_ID, true) end)
+    return ok and task ~= nil
+end
+
+local function ensure_task()
+    if not mode_active() or not db or not db.actor or #corpses == 0 then return end
+    if not install_functors() then return end
+    local tm = get_task_manager()
+    if not tm then return end
+    if tm.task_info and tm.task_info[TASK_ID] then return end
+    if actor_task_in_process() then return end
+    if not task_section_ready() then return end
+    local ok, err = pcall(function() tm:give_task(TASK_ID) end)
+    if not ok then log("no se pudo dar la tarea del cadáver: %s", tostring(err)) end
+end
+
+-- Crea el stash y clona el inventario antes de que roguelike_run cambie de
+-- nivel. Devuelve true si al menos una rama completa quedó en el stash.
+function begin_death(data)
+    if not mode_active() or not alife then return false end
+    ensure_state()
+    local se_actor = alife():actor()
+    if not se_actor then
+        log("no hay actor ALife; no se puede crear el cadáver")
+        return false
+    end
+
+    data = data or {}
+    local pos = data.pos
+    local lvid = data.lvid
+    local gvid = data.gvid
+    if not pos then
+        pcall(function()
+            pos = se_actor.position
+            lvid = se_actor.m_level_vertex_id
+            gvid = se_actor.m_game_vertex_id
+        end)
+    end
+    if type(pos) == "table" then
+        local values = pos
+        pcall(function() pos = vector():set(values.x, values.y, values.z) end)
+    end
+    if not pos or lvid == nil or gvid == nil then
+        log("faltan posición o vértices del cadáver")
+        return false
+    end
+
+    local box = nil
+    local ok, err = pcall(function()
+        box = alife_create("inv_backpack", pos, lvid, gvid)
+    end)
+    if not ok or not box then
+        log("no se pudo crear el stash del cadáver: %s", tostring(err))
+        return false
+    end
+
+    local current_level = nil
+    pcall(function() current_level = level.name() end)
+    local record = {
+        id = box.id,
+        order = next_order,
+        level = data.level or current_level,
+        lvid = lvid,
+        gvid = gvid,
+        x = pos.x,
+        y = pos.y,
+        z = pos.z,
+    }
+    next_order = next_order + 1
+    table.insert(corpses, record)
+    by_id[record.id] = record
+    ensure_map_spot(record)
+
+    local roots = actor_root_ids(se_actor)
+    local cloned_roots = 0
+    local failed_roots = 0
+    for _, root_id in ipairs(roots) do
+        local old_root = alife_object_safe(root_id)
+        if old_root and should_clone(old_root) then
+            local created = {}
+            local pairs_out = {}
+            local clone_ok = clone_subtree(old_root, box.id, 0, created, pairs_out)
+            if clone_ok and #pairs_out > 0 then
+                cloned_roots = cloned_roots + 1
+                -- Copiar metadatos solo después de que toda la rama haya
+                -- clonarse: si falla un hijo no se pierden los chips originales.
+                for _, pair in ipairs(pairs_out) do
+                    copy_object_state(pair.old, pair.new)
+                end
+                local old_ids = {}
+                for _, pair in ipairs(pairs_out) do table.insert(old_ids, pair.old_id) end
+                -- pairs_out está en orden hijos -> padre; liberamos en ese orden.
+                for i = 1, #old_ids do
+                    local id = old_ids[i]
+                    pcall(function()
+                        local old_se = alife_object_safe(id)
+                        if old_se then alife_release(old_se) end
+                    end)
+                end
+            else
+                failed_roots = failed_roots + 1
+                release_ids(created)
+                log("rama de %s no clonada completamente; se conserva el original",
+                    tostring(server_section(old_root)))
+            end
+        end
+    end
+
+    if cloned_roots == 0 then
+        remove_record(record.id, true)
+        log("no se clonó ningún objeto; no se crea una tarea vacía")
+        return false
+    end
+
+    if failed_roots > 0 then
+        log("advertencia: %d ramas del inventario no pudieron clonarse", failed_roots)
+    end
+    log("stash de cadáver creado id=%d objetos_raíz=%d", record.id, cloned_roots)
+    return true
+end
+
+local function actor_on_item_take_from_box(box, obj)
+    if not box then return end
+    local id = nil
+    pcall(function() id = box:id() end)
+    if id == nil or not by_id[id] then return end
+    local empty = false
+    local ok, result = pcall(function() return box:is_inv_box_empty() end)
+    if ok then empty = result == true end
+    if empty then remove_record(id, true) end
+end
+
+local function on_actor_update()
+    ensure_state()
+    local current = now()
+    if current - last_update < 500 then return end
+    last_update = current
+    install_functors()
+    validate_corpses()
+    if not mode_active() then return end
+    for _, record in ipairs(corpses) do ensure_map_spot(record) end
+    ensure_task()
+end
+
+local function save_state(m_data)
+    if not m_data then return end
+    ensure_state()
+    local list = {}
+    for _, record in ipairs(corpses) do
+        table.insert(list, {
+            id = record.id,
+            order = record.order,
+            level = record.level,
+            lvid = record.lvid,
+            gvid = record.gvid,
+            x = record.x,
+            y = record.y,
+            z = record.z,
+        })
+    end
+    m_data.roguelike_corpse = {
+        version = 1,
+        corpses = list,
+        next_order = next_order,
+    }
+end
+
+local function load_state(m_data)
+    -- Una save sin este bloque debe borrar los cadáveres de la sesión anterior.
+    pending_saved = m_data and m_data.roguelike_corpse or { version = 1, corpses = {}, next_order = 1 }
+end
+
+ensure_state = function()
+    if not pending_saved then return end
+    local saved = pending_saved
+    pending_saved = nil
+    corpses = {}
+    by_id = {}
+    map_ready = {}
+    next_order = tonumber(saved.next_order) or 1
+    for index, item in ipairs(saved.corpses or {}) do
+        local id = tonumber(item.id)
+        if id then
+            local record = {
+                id = id,
+                order = tonumber(item.order) or index,
+                level = item.level,
+                lvid = tonumber(item.lvid),
+                gvid = tonumber(item.gvid),
+                x = tonumber(item.x),
+                y = tonumber(item.y),
+                z = tonumber(item.z),
+            }
+            table.insert(corpses, record)
+            by_id[id] = record
+        end
+    end
+end
+
+local function register(name, fn)
+    pcall(function() RegisterScriptCallback(name, fn) end)
+end
+
+local function unregister(name, fn)
+    pcall(function() UnregisterScriptCallback(name, fn) end)
+end
+
+function on_game_start()
+    corpses = {}
+    by_id = {}
+    map_ready = {}
+    pending_saved = nil
+    next_order = 1
+    last_update = 0
+    install_functors()
+    register("save_state", save_state)
+    register("load_state", load_state)
+    register("actor_on_update", on_actor_update)
+    register("actor_on_item_take_from_box", actor_on_item_take_from_box)
+end
+
+function on_game_end()
+    unregister("save_state", save_state)
+    unregister("load_state", load_state)
+    unregister("actor_on_update", on_actor_update)
+    unregister("actor_on_item_take_from_box", actor_on_item_take_from_box)
+    restore_functors()
+    pending_saved = nil
+    corpses = {}
+    by_id = {}
+    map_ready = {}
+end

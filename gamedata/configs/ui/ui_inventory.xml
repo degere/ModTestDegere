@@ -552,6 +552,19 @@
 			</text_color>
 		</takeall_button>
 	
+		<!-- take matching: solo objetos identicos ya presentes en el inventario -->
+		<take_matching_button x="13" y="706" width="200" height="24" stretch="1" hint="roguelike_take_matching_hint">
+			<window_name>take_matching_button</window_name>
+			<texture>ui_inGame2_big_inventory_button</texture>
+			<text font="letterica16" align="c">roguelike_take_matching</text>
+			<text_color>
+				<e color ="ui_6"/>
+				<t color ="ui_black"/>
+				<d color ="ui_5"/>
+				<h color ="ui_black"/>
+			</text_color>
+		</take_matching_button>
+
 		<!-- trade info -->
 		<trade_delimiter x="0" y="226" width="341" height="163" stretch="1">
 			<texture>ui_inGame2_center_trade_devider</texture>

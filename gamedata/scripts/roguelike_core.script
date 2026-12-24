@@ -28,6 +28,7 @@ local state = {
     points      = 0,      -- puntos de mejora sin gastar
     modifiers   = {},     -- pila de modifiers aplicados (nombres)
     class       = nil,    -- clase del personaje del roster ("pistol"|"shotgun"|"rifle")
+    run_id      = "",     -- identificador único para localizar los saves de esta run
 }
 
 -- ---------------------------------------------------------------------------
@@ -90,10 +91,7 @@ end
 -- ---------------------------------------------------------------------------
 -- Semilla de run
 -- ---------------------------------------------------------------------------
-local function generate_seed()
-    if cfg.seed_mode == "fixed" then
-        return cfg.fixed_seed
-    end
+local function generate_random_seed()
     -- Defensivo: ninguna de las fuentes de entropía puede romper new_run
     local t = 0
     pcall(function()
@@ -106,12 +104,35 @@ local function generate_seed()
     return seed
 end
 
--- PRNG aritmético puro (compatible con el Lua 5.1 del motor, sin bitops):
--- LCG clásico; reproducible dada la semilla.
+local function generate_seed()
+    if cfg.seed_mode == "fixed" then
+        return cfg.fixed_seed
+    end
+    return generate_random_seed()
+end
+
+-- El seed puede repetirse (sobre todo en modo fixed). El ID identifica la run
+-- para borrar solamente sus saves al morir, sin tocar partidas de otros runs.
+local function generate_run_id()
+    local a, b, c = 0, 0, 0
+    pcall(function() a = generate_random_seed() end)
+    pcall(function() b = math.random(0, 2147483646) end)
+    pcall(function() c = tonumber(device():time_continual()) or 0 end)
+    return string.format("%d-%d-%d", a, b, c)
+end
+
+-- PRNG Park–Miller: reproducible y con producto dentro de la precisión exacta
+-- de los números de Lua 5.1 (el LCG anterior podía degradar la selección).
+local RNG_MODULUS = 2147483647
+local RNG_MULTIPLIER = 48271
 local rng_state = 1
 local function rng_next_pure()
-    rng_state = (rng_state * 1103515245 + 12345) % 2147483648
+    rng_state = (rng_state * RNG_MULTIPLIER) % RNG_MODULUS
+    if rng_state == 0 then rng_state = 1 end
     return rng_state
+end
+local function seed_rng(seed)
+    rng_state = (seed % 2147483646) + 1
 end
 
 function rng_int(min, max)
@@ -127,8 +148,42 @@ end
 -- ---------------------------------------------------------------------------
 -- API pública
 -- ---------------------------------------------------------------------------
+-- El API nativa add_weapon_recoil suma radians sin clamp. Estos setters de
+-- CWeapon permiten aplicar el delta de forma absoluta y evitar retroceso
+-- invertido cuando se acumulan chips y perks.
+local RECOIL_MIN = 0.000001
+local RECOIL_MAX = 2.0
+
+local function adjust_recoil(get_value, set_value, delta, minimum)
+    local ok, current = pcall(get_value)
+    if not ok or type(current) ~= "number" then return end
+    local target = math.max(minimum, math.min(RECOIL_MAX, current + delta))
+    -- No llamar al setter nativo si el valor ya esta dentro de los limites;
+    -- sync_weapon lo ejecuta periodicamente y delta=0 no debe tocar el arma.
+    if math.abs(target - current) > 0.000001 then
+        pcall(function() set_value(target) end)
+    end
+end
+
+function add_weapon_recoil_safe(obj, delta)
+    if not obj then return false end
+    local ok, weapon = pcall(function() return obj:cast_Weapon() end)
+    if not (ok and weapon) then return false end
+    delta = tonumber(delta) or 0
+    adjust_recoil(function() return weapon:GetCamDispersion() end,
+        function(value) weapon:SetCamDispersion(value) end, delta, RECOIL_MIN)
+    adjust_recoil(function() return weapon:GetCamDispersionInc() end,
+        function(value) weapon:SetCamDispersionInc(value) end, delta * 0.5, 0.0)
+    adjust_recoil(function() return weapon:GetZoomCamDispersion() end,
+        function(value) weapon:SetZoomCamDispersion(value) end, delta, RECOIL_MIN)
+    adjust_recoil(function() return weapon:GetZoomCamDispersionInc() end,
+        function(value) weapon:SetZoomCamDispersionInc(value) end, delta * 0.5, 0.0)
+    return true
+end
+
 function new_run(seed)
     state.seed      = seed or generate_seed()
+    state.run_id    = generate_run_id()
     state.attempt   = 0
     state.active    = true
     state.level     = 1
@@ -136,7 +191,7 @@ function new_run(seed)
     state.points    = 0
     state.modifiers = {}
     state.class     = nil -- roguelike_run.read_mode la fija tras leer la casilla
-    rng_state       = state.seed % 2147483647 + 1
+    seed_rng(state.seed)
     log("nueva run iniciada, semilla=%d", state.seed)
     return state.seed
 end
@@ -158,6 +213,57 @@ function register_death()
     return true
 end
 
+-- Reinicia ONLY la progresión de la run. La semilla, el intento, el modo y la
+-- clase del personaje se conservan: el metagame es persistente y la siguiente
+-- intención empieza en el nivel 1 sin perder el contador de muertes.
+function reset_after_death()
+    if not state.active then return false end
+    state.level = 1
+    state.xp = 0
+    state.points = 0
+    state.modifiers = {}
+    seed_rng(state.seed)
+    log("progresión de run reiniciada; intento=%d semilla=%d", state.attempt, state.seed)
+    return true
+end
+
+-- Reinicia la progresión después de mostrar el menú de muerte. La semilla y la
+-- clase se conservan salvo que se pida explícitamente otra semilla. Si la run
+-- había terminado por max_attempts, ambos botones permiten empezar de nuevo.
+function restart_after_death(new_seed)
+    local was_active = state.active
+    if new_seed == true then
+        local old_seed = state.seed
+        state.seed = generate_random_seed()
+        if state.seed == old_seed then
+            state.seed = (old_seed % 2147483646) + 1
+            if state.seed == 0 then state.seed = 12345 end
+        end
+    elseif type(new_seed) == "number" then
+        state.seed = math.floor(new_seed)
+        if state.seed <= 0 then state.seed = generate_random_seed() end
+    end
+
+    -- La muerte borra los saves de la run anterior. Un nuevo intento recibe
+    -- un ID nuevo aunque el jugador conserve la misma semilla.
+    state.run_id = generate_run_id()
+
+    -- Una semilla nueva es una run nueva; con la misma semilla se conserva el
+    -- contador de muertes, salvo que la run ya había terminado.
+    if new_seed == true or not was_active then
+        state.attempt = 0
+    end
+    state.active = true
+    state.level = 1
+    state.xp = 0
+    state.points = 0
+    state.modifiers = {}
+    seed_rng(state.seed)
+    log("run reiniciada desde el menú de muerte; intento=%d semilla=%d nueva_semilla=%s",
+        state.attempt, state.seed, tostring(new_seed == true))
+    return true
+end
+
 function add_modifier(name)
     state.modifiers[#state.modifiers + 1] = name
     log("modifier añadido: %s", name)
@@ -174,6 +280,7 @@ function get_state()
         points    = state.points,
         modifiers = state.modifiers,
         class     = state.class,
+        run_id    = state.run_id,
         version   = MOD_VERSION,
     }
 end
@@ -189,7 +296,9 @@ function set_state(s)
     state.points    = s.points or 0
     state.modifiers = s.modifiers or {}
     state.class     = s.class
-    rng_state       = state.seed % 2147483647 + 1
+    -- Los guardados antiguos no tienen run_id: se identifican por seed/clase.
+    state.run_id    = s.run_id or ""
+    seed_rng(state.seed)
 end
 
 -- Acceso directo al estado (solo para módulos internos del mod; evita

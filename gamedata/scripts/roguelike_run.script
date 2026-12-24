@@ -8,16 +8,22 @@
     motor serializa con Marshal dentro del .scoc del guardado. Guardamos bajo
     la clave "roguelike" (namespaced) para no colisionar con otros mods.
 
-    Detección de muerte: NO existe un callback "actor_on_death" en Anomaly.
-    Combinamos dos señales vanilla:
-      - npc_on_death_callback(victim, who): filtramos victim == actor
-      - actor_on_net_destroy(binder): el objeto del actor se destruye al morir
-        o al cambiar de nivel; on_before_level_changing desambigua.
-    (actor_on_before_death existe pero requiere los exes moddeados; si algún
-    día lo requerimos, se añade aquí como señal preferente.)
+    Detección de muerte: callbacks_gameobject expone actor_on_death desde el
+    callback.death del motor; es la señal primaria y más temprana. Como fallback
+    combinamos npc_on_death_callback(victim, who), filtrando victim == actor,
+    y actor_on_net_destroy(binder), distinguiendo el cambio de nivel con
+    on_before_level_changing.
 ]]
 
 local CORE = "roguelike_core"
+
+-- Punto de reaparición del personaje creado (rookie village, Cordon).
+local CORDON_LEVEL = "l01_escape"
+local CORDON_LVID = 34075
+local CORDON_GVID = 454
+local CORDON_X = -221.08256530762
+local CORDON_Y = -19.940866470337
+local CORDON_Z = -168.18203735352
 
 -- Estado de sesión (no persistente)
 local run_fresh            = false  -- load_state no encontró datos: nueva partida
@@ -25,6 +31,15 @@ local pending_announce     = nil    -- "new" | "restore": anunciar cuando haya d
 local level_change_pending = false  -- el actor se destruye por cambio de nivel
 local death_handled        = false  -- evita registrar la muerte dos veces
 local loadout_pending      = false  -- falta entregar el arma de clase (run nueva)
+local restart_pending      = false  -- death pendiente de reintentar el viaje a Cordon
+local restart_started      = false  -- ChangeLevel ya fue solicitado
+local arrival_pending      = false  -- esperar al actor nuevo para limpiar flags
+local reset_content_pending = false -- reset de contenido después de cambiar a Cordon
+local last_actor_data      = nil    -- última posición conocida, para el fallback de net_destroy
+local next_restart_at      = 0      -- backoff si ambos cambios de nivel fallan
+local death_menu_visible   = false  -- el jugador aún no eligió cómo reiniciar
+local death_restore_pending = false -- la save guardó la muerte antes de elegir
+local death_save_cleanup_done = false -- los saves de esta run ya se eliminaron
 
 local function log(fmt, ...)
     pcall(roguelike_core.log, fmt, ...)
@@ -38,12 +53,244 @@ local function announce(title, text)
     end)
 end
 
+local function current_level_name()
+    if not level or type(level.name) ~= "function" then return nil end
+    local ok, name = pcall(function() return level.name() end)
+    return ok and name or nil
+end
+
+-- Guarda datos planos, no userdata: el fallback de actor_on_net_destroy puede
+-- ejecutarse cuando db.actor ya no es seguro de usar. El cache se actualiza
+-- como máximo cada 250 ms; al morir se fuerza una lectura inmediata.
+local last_actor_remember_at = 0
+local actor_remember_frame = 0
+local last_actor_remember_frame = 0
+local function remember_actor(force)
+    if not db or not db.actor then return end
+    actor_remember_frame = actor_remember_frame + 1
+    local now = 0
+    pcall(function() now = tonumber(time_global()) or 0 end)
+    if not force then
+        if now > 0 then
+            if now - last_actor_remember_at < 250 then return end
+        elseif last_actor_remember_frame > 0
+           and actor_remember_frame - last_actor_remember_frame < 15 then
+            -- Si time_global no está disponible, no leer el actor en cada frame.
+            return
+        end
+    end
+    last_actor_remember_at = now
+    last_actor_remember_frame = actor_remember_frame
+    pcall(function()
+        local p = db.actor:position()
+        last_actor_data = {
+            id = db.actor:id(),
+            pos = { x = p.x, y = p.y, z = p.z },
+            lvid = db.actor:level_vertex_id(),
+            gvid = db.actor:game_vertex_id(),
+            level = current_level_name(),
+        }
+    end)
+end
+
+local function restart_clock()
+    local ok, value = pcall(function() return time_global() end)
+    return ok and tonumber(value) or 0
+end
+
+-- ChangeLevel usa db.actor para cerrar conversaciones. Si el actor ya fue
+-- destruido al morir, enviamos el mismo paquete M_CHANGE_LEVEL directamente.
+local function send_change_level_direct(pos, angle)
+    if not level or type(net_packet) ~= "function" then return false end
+    local packet = net_packet()
+    packet:w_begin(13) -- M_CHANGE_LEVEL
+    packet:w_u16(CORDON_GVID)
+    packet:w_u32(CORDON_LVID)
+    packet:w_vec3(pos)
+    packet:w_vec3(angle)
+    level.send(packet, true)
+    return true
+end
+
+-- ChangeLevel guarda el estado del actor en el autosave. Reactivar solamente
+-- la salud cliente no basta: el servidor también debe perder el estado de
+-- cadáver; si no, el nuevo nivel vuelve a spawnear un actor muerto.
+local function revive_actor_for_restart()
+    local actor_id = last_actor_data and last_actor_data.id or nil
+    local revived = false
+    if db and db.actor then
+        local client_alive = false
+        local ok_alive, alive_err = pcall(function() client_alive = db.actor:alive() end)
+        if not ok_alive then
+            log("no se pudo comprobar el estado cliente del actor: %s", tostring(alive_err))
+            return false
+        end
+        if not client_alive then
+            local ok, err = pcall(function() db.actor:revive_for_roguelike() end)
+            if not ok then
+                log("no se pudo reactivar el actor cliente: %s", tostring(err))
+                return false
+            end
+            revived = true
+        end
+        local ok_id, id_err = pcall(function() actor_id = db.actor:id() end)
+        if not ok_id then
+            log("no se pudo obtener el id del actor: %s", tostring(id_err))
+            return false
+        end
+    end
+    if not alife or actor_id == nil then
+        log("no hay actor ALife disponible para reactivar la run")
+        return false
+    end
+    local ok_server, server_err = pcall(function()
+        local se = alife():object(actor_id)
+        if not se then error("actor ALife no encontrado") end
+        local server_alive = false
+        pcall(function() server_alive = se:alive() end)
+        if not server_alive then
+            se:revive_for_roguelike()
+            revived = true
+        end
+    end)
+    if not ok_server then
+        log("no se pudo reactivar el actor ALife: %s", tostring(server_err))
+        return false
+    end
+    if revived then log("actor reactivado para la nueva run") end
+    return true
+end
+
+local function restart_at_cordon()
+    if restart_started then return false end
+    if restart_clock() < next_restart_at then return false end
+    if not revive_actor_for_restart() then
+        -- No hacer ChangeLevel con un cadáver: el autosave lo conservaría.
+        -- Volvemos al diálogo para que el jugador pueda reintentar.
+        restart_started = false
+        arrival_pending = false
+        restart_pending = false
+        level_change_pending = false
+        reset_content_pending = false
+        death_menu_visible = true
+        local s = roguelike_core.get_state()
+        pcall(function() roguelike_death_ui.show(s.attempt or 0, s.seed or 0) end)
+        return false
+    end
+    restart_started = true
+    arrival_pending = true
+    restart_pending = false
+    -- El flag evita que el net_destroy de la transición se interprete otra vez
+    -- como una muerte.
+    level_change_pending = true
+    announce("Roguelike", "Regreso a Cordon. El nivel de la run vuelve a 1.")
+    local pos = vector():set(CORDON_X, CORDON_Y, CORDON_Z)
+    local angle = VEC_ZERO or vector():set(0, 0, 0)
+    local ok, result = false, nil
+    if db and db.actor then
+        ok, result = pcall(function()
+            return ChangeLevel(pos, CORDON_LVID, CORDON_GVID, angle)
+        end)
+    end
+    if not ok or result == false then
+        log("ChangeLevel a Cordon no está disponible: %s", tostring(result))
+        -- El stash ya está clonado y registrado. Este fallback también funciona
+        -- cuando el menú de muerte se abre después de destruir el actor.
+        local sent, send_result = pcall(function()
+            return send_change_level_direct(pos, angle)
+        end)
+        if not sent or send_result == false then
+            restart_started = false
+            arrival_pending = false
+            level_change_pending = false
+            restart_pending = true
+            next_restart_at = restart_clock() + 2000
+            return false
+        end
+    end
+    return true
+end
+
+local function reset_run_content()
+    pcall(function() roguelike_perks.set_run_levels({}) end)
+    if roguelike_campaign and type(roguelike_campaign.reset_run) == "function" then
+        pcall(function() roguelike_campaign.reset_run() end)
+    end
+    if roguelike_endgame and type(roguelike_endgame.reset_run) == "function" then
+        pcall(function() roguelike_endgame.reset_run() end)
+    end
+end
+
+-- Llamada exclusivamente por los dos botones del diálogo de muerte.
+function confirm_new_run(new_seed)
+    if not death_menu_visible then return false end
+    death_menu_visible = false
+    death_restore_pending = false
+    death_save_cleanup_done = false
+    pcall(function() roguelike_death_ui.hide() end)
+
+    local wants_new_seed = new_seed == true
+    local reset_ok, reset_err = pcall(function()
+        return roguelike_core.restart_after_death(wants_new_seed)
+    end)
+    if not reset_ok then
+        log("error reiniciando la run: %s", tostring(reset_err))
+    end
+
+    -- Los resets de campaña/endgame liberan objetos ALife. Hacerlo antes de
+    -- ChangeLevel recorre objetos que el motor está destruyendo y puede causar
+    -- un pure virtual call. Se ejecuta al llegar a Cordon, con el nivel nuevo.
+    reset_content_pending = true
+    loadout_pending = true
+    restart_pending = true
+    restart_started = false
+    arrival_pending = false
+    next_restart_at = 0
+    level_change_pending = false
+    restart_at_cordon()
+    return true
+end
+
+-- Escape puede llegar después de pulsar un botón y fallar el cambio de nivel.
+-- El input global del motor consulta esta función para no perder las opciones.
+function is_death_pending()
+    return death_menu_visible or death_restore_pending or restart_pending
+        or restart_started or arrival_pending or reset_content_pending
+end
+
+local function show_death_menu()
+    -- Volvemos a la UI regular de Game Over. No mostramos el diálogo
+    -- Roguelike ni ejecutamos confirm_new_run desde la muerte.
+    death_menu_visible = false
+    death_restore_pending = false
+    pcall(function() roguelike_death_ui.hide() end)
+    return true
+end
+
+local function restore_death_menu_if_needed()
+    if not death_restore_pending then return end
+    death_restore_pending = false
+    death_handled = true
+    show_death_menu()
+end
+
 -- ---------------------------------------------------------------------------
 -- Ciclo de vida
 -- ---------------------------------------------------------------------------
 
 -- Conservada para pruebas manuales e integración futura
 function on_new_game()
+    restart_pending = false
+    restart_started = false
+    arrival_pending = false
+    reset_content_pending = false
+    next_restart_at = 0
+    death_handled = false
+    death_menu_visible = false
+    death_restore_pending = false
+    death_save_cleanup_done = false
+    level_change_pending = false
+    pcall(function() roguelike_death_ui.hide() end)
     roguelike_core.new_run(nil)
     pcall(function() roguelike_perks.set_run_levels({}) end)
     read_mode()
@@ -70,18 +317,33 @@ function save_state(m_data)
             xp        = s.xp or 0,
             points    = s.points or 0,
             class     = s.class,
+            run_id    = s.run_id,
             modifiers = s.modifiers or {},
             run_perks = roguelike_perks.get_run_levels(),
             loadout_given = not loadout_pending,
             chips     = roguelike_chips.get_chips_state(),
             chip_bases = roguelike_chips.get_bases_state(),
+            restart_pending = (restart_pending or restart_started or arrival_pending or reset_content_pending) and true or false,
+            reset_content_pending = reset_content_pending == true,
+            death_pending = (death_menu_visible or death_restore_pending) and true or false,
         }
         log("estado guardado: seed=%d attempt=%d level=%d active=%s",
             s.seed or 0, s.attempt or 0, s.level or 1, tostring(s.active))
     end)
 end
 
+-- Mantiene la UI vanilla de Game Over; el diálogo experimental queda desactivado.
+function sync_engine_death_menu()
+    -- El menú regular de muerte debe usar la UI vanilla; no activamos el
+    -- diálogo experimental de Roguelike.
+    log("engine death menu flag: regular")
+    pcall(function()
+        exec_console_cmd("roguelike_death_menu 0")
+    end)
+end
+
 function load_state(m_data)
+    death_save_cleanup_done = false
     pcall(function()
         local saved = m_data and m_data.roguelike
         -- seed > 0: datos válidos (los guardados creados antes de new_run
@@ -96,6 +358,7 @@ function load_state(m_data)
                 xp        = saved.xp or 0,
                 points    = saved.points or 0,
                 class     = saved.class,
+                run_id    = saved.run_id,
                 modifiers = saved.modifiers or {},
             })
             pcall(function() roguelike_perks.set_run_levels(saved.run_perks) end)
@@ -103,6 +366,15 @@ function load_state(m_data)
                 roguelike_chips.set_chips_state(saved.chips or {})
                 roguelike_chips.set_bases_state(saved.chip_bases or {})
             end)
+            -- No heredar el restart experimental de saves anteriores: con el
+            -- menú regular no debe provocar otro ChangeLevel al cargar.
+            restart_pending = false
+            reset_content_pending = false
+            death_restore_pending = false
+            death_handled = false
+            restart_started = false
+            arrival_pending = false
+            next_restart_at = 0
             -- Si el arma de clase no se entregó nunca (guardado muy temprano
             -- o antes de que existiera el sistema), entregarla ahora
             loadout_pending = not saved.loadout_given
@@ -117,11 +389,15 @@ function load_state(m_data)
             -- también, porque el autosave inicial puede crearse antes de que
             -- el motor dispare on_game_load.
             run_fresh = true
+            death_restore_pending = false
+            death_handled = false
+            reset_content_pending = false
             read_mode()
             log("sin datos de run: se iniciará una nueva (modo: %s)",
                 tostring(roguelike_core.is_mode_active()))
         end
     end)
+    sync_engine_death_menu()
 end
 
 -- Lee las casillas "Modo Roguelike" y "clase" escritas por la UI de nueva partida
@@ -146,15 +422,27 @@ function read_mode()
     raw.mode  = active and "roguelike" or nil
     raw.class = active and class or nil
     log("modo roguelike activo: %s (clase: %s)", tostring(active), tostring(class))
+    sync_engine_death_menu()
     return active
 end
 
 -- Se dispara tras load_state, con los datos ya restaurados y sin db.actor
 function on_game_load()
-    death_handled = false
+    sync_engine_death_menu()
+    death_save_cleanup_done = false
+    death_handled = death_restore_pending == true
+    death_menu_visible = false
     level_change_pending = false
+    pcall(function() roguelike_death_ui.hide() end)
     if run_fresh then
         run_fresh = false
+        death_restore_pending = false
+        death_handled = false
+        restart_pending = false
+        restart_started = false
+        arrival_pending = false
+        reset_content_pending = false
+        next_restart_at = 0
         roguelike_core.new_run(nil)
         pcall(function() roguelike_perks.set_run_levels({}) end)
         read_mode() -- DESPUÉS de new_run: fija mode y class sobre el estado nuevo
@@ -168,7 +456,39 @@ end
 
 -- Primer tick con db.actor disponible: sitio seguro para avisar al jugador
 function actor_on_first_update()
-    death_handled = false
+    if not death_restore_pending then
+        death_handled = false
+    end
+    -- No limpiar level_change_pending aquí: puede ser la transición que está
+    -- a punto de destruir el actor anterior.
+    remember_actor()
+    restore_death_menu_if_needed()
+
+    -- Si el motor recreó al actor antes de completar el viaje, reintentamos.
+    -- Al llegar a Cordon limpiamos los flags de la transición.
+    if arrival_pending then
+        if current_level_name() == CORDON_LEVEL then
+            arrival_pending = false
+            restart_started = false
+            restart_pending = false
+            next_restart_at = 0
+            level_change_pending = false
+            if reset_content_pending then
+                reset_content_pending = false
+                -- Ya estamos en Cordon: los objetos ALife del nivel anterior
+                -- no se están destruyendo durante este reset.
+                reset_run_content()
+            end
+        else
+            arrival_pending = false
+            restart_started = false
+            restart_pending = true
+        end
+    end
+    if restart_pending and not restart_started then
+        restart_at_cordon()
+    end
+
     local lvl = 1
     pcall(function() lvl = roguelike_progression.get_level() end)
     if pending_announce == "new" then
@@ -194,6 +514,100 @@ function actor_on_first_update()
     end
 end
 
+-- Mantiene una posición válida para el fallback de net_destroy y reintenta un
+-- regreso a Cordon si el actor nuevo apareció antes que el cambio de nivel.
+function actor_on_update()
+    remember_actor()
+    restore_death_menu_if_needed()
+    if reset_content_pending and current_level_name() == CORDON_LEVEL then
+        reset_content_pending = false
+        reset_run_content()
+    end
+    if restart_pending and not restart_started then
+        restart_at_cordon()
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Borrado de saves al morir (comportamiento tipo Ironman)
+-- ---------------------------------------------------------------------------
+
+local function save_belongs_to_run(saved, run_id, seed, class)
+    if type(saved) ~= "table" then return false end
+    if run_id and run_id ~= "" then
+        return saved.run_id == run_id
+    end
+    -- Compatibilidad con saves creados antes de existir run_id.
+    return not saved.run_id and saved.seed == seed and saved.class == class
+end
+
+local function delete_save_if_match(fs, file, run_id, seed, class)
+    local full_name = file:NameFull()
+    local file_name = string.sub(full_name, 0, string.len(full_name) - string.len(".scoc"))
+    local path = fs:update_path("$game_saves$", "") .. file_name .. ".scoc"
+    local f = io.open(path, "rb")
+    if not f then return false end
+    local data = f:read("*all")
+    f:close()
+    if not data then return false end
+
+    local decoded = alife_storage_manager.decode(data)
+    local saved = decoded and decoded.roguelike
+    if not save_belongs_to_run(saved, run_id, seed, class) then return false end
+
+    -- Elimina el par .scop/.dds/.scoc. Se usa la función vanilla cuando está
+    -- cargada; el respaldo directo evita depender de la carga perezosa de UI.
+    if ui_load_dialog and type(ui_load_dialog.delete_save_game) == "function" then
+        ui_load_dialog.delete_save_game(file_name)
+    else
+        fs:file_delete("$game_saves$", file_name .. ".scop")
+        fs:file_delete("$game_saves$", file_name .. ".dds")
+        fs:file_delete("$game_saves$", file_name .. ".scoc")
+    end
+    return true
+end
+
+local function delete_death_saves()
+    if death_save_cleanup_done then return end
+    if not roguelike_core.is_mode_active() then return end
+
+    local raw = roguelike_core.get_raw_state()
+    local run_id = raw.run_id
+    local seed = raw.seed
+    local class = raw.class
+    local deleted = 0
+    local failed = false
+
+    local ok, err = pcall(function()
+        local fs = getFS()
+        local flist = fs:file_list_open_ex("$game_saves$",
+            bit_or(FS.FS_ListFiles, FS.FS_RootOnly), "*.scoc")
+        local count = flist:Size()
+        for i = 0, count - 1 do
+            local file_ok, result = pcall(delete_save_if_match,
+                fs, flist:GetAt(i), run_id, seed, class)
+            if not file_ok then
+                failed = true
+                log("no se pudo revisar un save al morir: %s", tostring(result))
+            elseif result then
+                deleted = deleted + 1
+            end
+        end
+    end)
+    if not ok then
+        log("no se pudieron borrar los saves de la muerte: %s", tostring(err))
+        return
+    end
+
+    -- Si no había saves que borrar, el fallback de net_destroy puede reintentar.
+    if not failed and deleted > 0 then
+        death_save_cleanup_done = true
+    end
+    if deleted > 0 then
+        log("saves de la run eliminados al morir: %d", deleted)
+    end
+end
+
 -- ---------------------------------------------------------------------------
 -- Muerte del actor
 -- ---------------------------------------------------------------------------
@@ -204,37 +618,60 @@ function on_before_level_changing()
 end
 
 -- Muerte de una entidad; filtramos hasta quedarnos solo con el actor.
--- Devuelve true si la run continúa (second wind / reinicio de intento),
--- false si la run terminó definitivamente.
+-- Devuelve false cuando la run espera la decisión del menú de muerte.
 function on_actor_death(victim, who)
-    if death_handled then return true end
+    if not roguelike_core.is_mode_active() then return true end
+    -- Solo el actor (o el fallback sin victim) puede borrar saves. Los NPC no.
+    if not victim or (db.actor and victim:id() == db.actor:id()) then
+        delete_death_saves()
+    end
+    if death_handled then
+        -- No reabrir el menú ni reiniciar dos veces por npc_on_death_callback
+        -- y actor_on_net_destroy.
+        if death_menu_visible then return false end
+        if restart_pending and not restart_started then restart_at_cordon() end
+        return true
+    end
     if victim and db.actor and victim:id() ~= db.actor:id() then
         return true -- era un NPC, no el actor
     end
     death_handled = true
+    remember_actor(true)
 
+    local old_level = roguelike_core.get_raw_state().level or 1
     local ok, cont = pcall(roguelike_core.register_death)
+    if not ok then
+        log("error registrando la muerte: %s", tostring(cont))
+    elseif cont == false then
+        announce("Roguelike", "Run perdida. Podrás empezar otra desde el menú.")
+    end
     pcall(function()
         roguelike_meta.register_death(
             roguelike_core.get_raw_state().class,
-            roguelike_core.get_raw_state().level)
+            old_level)
     end)
-    if not ok then return false end
 
-    if not cont then
-        -- Run perdida: marcada para pantalla de fin de run en integración UI
-        announce("Roguelike", "Run perdida. Fin del intento.")
-        return false
+    -- El clonado del stash es síncrono y debe ejecutarse antes de cualquier cambio
+    -- de nivel. No reiniciamos la progresión todavía: el jugador debe elegir.
+    if roguelike_corpse and type(roguelike_corpse.begin_death) == "function" then
+        local ok_corpse, result = pcall(function()
+            return roguelike_corpse.begin_death(last_actor_data)
+        end)
+        if not ok_corpse then
+            log("error creando el cadáver: %s", tostring(result))
+        end
     end
 
     announce("Roguelike", "Muerte " .. tostring(roguelike_core.get_state().attempt)
         .. ". El Zone reclama su tributo.")
-    return true
+    show_death_menu()
+    return false
 end
 
 -- El objeto del actor se destruye: por muerte o por cambio de nivel
 function actor_on_net_destroy()
-    if level_change_pending then
+    if death_menu_visible then return end
+    if level_change_pending or restart_started or arrival_pending then
         level_change_pending = false
         return
     end

@@ -2,6 +2,9 @@
     roguelike_debug.script
     Utilidades de prueba (solo con modo roguelike activo):
       F8 — spawn de 3 bandidos delante del actor (para testear XP/niveles).
+      F10 — spawn de una oleada completa (mezcla segun nivel actual;
+           ver roguelike_spawner.spawn_test_wave). Tambien por consola con run_string.
+           (F9 recarga el ultimo save en vanilla, por eso se usa F10.)
 
     Se registrará on_key_press desde roguelike_bootstrap. Se elimina o
     desactiva cuando exista el spawner real de F6.
@@ -26,13 +29,24 @@ local function spawn_squad(section, n)
     end)
 end
 
--- key: código DIK (ver lua_help.script). F8 = DIK_keys.DIK_F8
+-- key: código DIK (ver lua_help.script). F8 = DIK_keys.DIK_F8, F9 = DIK_keys.DIK_F9
 function on_key_press(key)
-    if key ~= DIK_keys.DIK_F8 then return end
-    roguelike_core.log("F8 detectado (modo activo: %s, actor: %s)",
-        tostring(roguelike_core.is_mode_active()),
-        tostring(db.actor ~= nil))
-    if not roguelike_core.is_mode_active() then return end
-    if not (db.actor and db.actor:alive()) then return end
-    spawn_squad("sim_default_bandit_1", 3)
+    if key == DIK_keys.DIK_F8 then
+        roguelike_core.log("F8 detectado (modo activo: %s, actor: %s)",
+            tostring(roguelike_core.is_mode_active()),
+            tostring(db.actor ~= nil))
+        if not roguelike_core.is_mode_active() then return end
+        if not (db.actor and db.actor:alive()) then return end
+        spawn_squad("sim_default_bandit_1", 3)
+        return
+    end
+    -- F10: spawnear una oleada completa (mezcla segun nivel actual).
+    -- (F9 esta binded en vanilla como recargar el ultimo save; por eso F10.)
+    -- Tambien disponible desde la consola: run_string roguelike_spawner.spawn_test_wave()
+    if key == DIK_keys.DIK_F10 then
+        if not roguelike_core.is_mode_active() then return end
+        if not (db.actor and db.actor:alive()) then return end
+        roguelike_spawner.spawn_test_wave()
+        return
+    end
 end

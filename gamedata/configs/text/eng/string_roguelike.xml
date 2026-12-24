@@ -47,7 +47,7 @@
     <text>Damage Chip T1</text>
   </string>
   <string id="roguelike_chip_dmg_description">
-    <text>Weapon chip: increases bullet impulse and velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 1)</text>
+    <text>Weapon chip: increases bullet damage (hit_power), not projectile velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 1)</text>
   </string>
   <string id="roguelike_chip_rof">
     <text>Fire rate Chip T1</text>
@@ -79,6 +79,15 @@
   <string id="roguelike_chip_dur_description">
     <text>Polyvalent chip (weapon or armor): slowly regenerates condition of the item with an installed chip. Drag it onto the item. (Max 10 chips per item) (Tier 1)</text>
   </string>
+  <string id="roguelike_chip_armor">
+    <text>Boss defensive chip</text>
+  </string>
+  <string id="roguelike_chip_armor_description">
+    <text>Exclusive chip for boss armor: reduces incoming damage. Cannot be installed manually on your equipment.</text>
+  </string>
+  <string id="roguelike_chip_armor_effect">
+    <text>reduces incoming damage</text>
+  </string>
   <string id="roguelike_chip_fia">
     <text>Reliability Chip T1</text>
   </string>
@@ -99,6 +108,9 @@
   </string>
   <string id="roguelike_perks_info">
     <text>Run points: $RUN$ | Class points ($CLASE$): $CLS$</text>
+  </string>
+  <string id="roguelike_wave_start">
+    <text>Nueva oleada de enemigos</text>
   </string>
   <string id="roguelike_perks_hint">
     <text>Click a perk in the list to see its details, then press Buy.</text>
@@ -211,6 +223,90 @@
   <string id="roguelike_perk_cls_r_shock_desc">
     <text>+10% electric shock immunity per level (rifle meta tree)</text>
   </string>
+  <string id="roguelike_perk_cls_p_damage">
+    <text>Hollow Points (Pistol)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_damage_desc">
+    <text>+8% damage with pistols per level (metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_acc">
+    <text>Quick Aim (Pistol)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_acc_desc">
+    <text>-0.15° dispersion with pistols per level (metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_rof">
+    <text>Fast Finger (Pistol)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_rof_desc">
+    <text>+6% fire rate with pistols per level (metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_mag">
+    <text>Extended Magazine (Pistol)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_mag_desc">
+    <text>+1 round in pistol magazines per level (metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_damage">
+    <text>Devastating Shells (Shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_damage_desc">
+    <text>+12% damage with shotguns per level (metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_mag">
+    <text>Extended Shell Loader (Shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_mag_desc">
+    <text>+1 round in shotgun magazines per level (metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_ctrl">
+    <text>Recoil Control (Shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_ctrl_desc">
+    <text>-0.03 recoil with shotguns per level (metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_fia">
+    <text>Reliable Action (Shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_fia_desc">
+    <text>-20% jam probability with shotguns per level (metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_speed">
+    <text>Close Quarters (Shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_speed_desc">
+    <text>+0.05 run speed coefficient per level (shotgun metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_damage">
+    <text>Penetration (Rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_damage_desc">
+    <text>+10% damage with rifles per level (metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_acc">
+    <text>Precision Shot (Rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_acc_desc">
+    <text>-0.20° dispersion with rifles per level (metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_ctrl">
+    <text>Stabilizer (Rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_ctrl_desc">
+    <text>-0.025 recoil with rifles per level (metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_fia">
+    <text>Reliable Ammunition (Rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_fia_desc">
+    <text>-15% jam probability with rifles per level (metagame)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_velocity">
+    <text>High-Velocity Rounds (Rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_velocity_desc">
+    <text>+10% bullet speed with rifles per level (metagame)</text>
+  </string>
   <string id="roguelike_perk_run_maintain">
     <text>Maintenance (weapon)</text>
   </string>
@@ -284,25 +380,25 @@
     <text>Damage Chip T2</text>
   </string>
   <string id="roguelike_chip_dmg_t2_description">
-    <text>Weapon chip: increases bullet impulse and velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 2)</text>
+    <text>Weapon chip: increases bullet damage (hit_power), not projectile velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 2)</text>
   </string>
   <string id="roguelike_chip_dmg_t3">
     <text>Damage Chip T3</text>
   </string>
   <string id="roguelike_chip_dmg_t3_description">
-    <text>Weapon chip: increases bullet impulse and velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 3)</text>
+    <text>Weapon chip: increases bullet damage (hit_power), not projectile velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 3)</text>
   </string>
   <string id="roguelike_chip_dmg_t4">
     <text>Damage Chip T4</text>
   </string>
   <string id="roguelike_chip_dmg_t4_description">
-    <text>Weapon chip: increases bullet impulse and velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 4)</text>
+    <text>Weapon chip: increases bullet damage (hit_power), not projectile velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 4)</text>
   </string>
   <string id="roguelike_chip_dmg_t5">
     <text>Damage Chip T5</text>
   </string>
   <string id="roguelike_chip_dmg_t5_description">
-    <text>Weapon chip: increases bullet impulse and velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 5)</text>
+    <text>Weapon chip: increases bullet damage (hit_power), not projectile velocity. Drag it onto a weapon to install. (Max 10 chips per weapon) (Tier 5)</text>
   </string>
   <string id="roguelike_chip_rof_t2">
     <text>Fire rate Chip T2</text>
@@ -463,6 +559,9 @@
   <string id="roguelike_open_workshop">
     <text>Workshop / Craft</text>
   </string>
+  <string id="roguelike_open_workshop_short">
+    <text>Workshop</text>
+  </string>
   <string id="roguelike_chip_wpnheal">
     <text>CHIP_WPNHEAL T1</text>
   </string>
@@ -500,6 +599,36 @@
     <text>Repair with chip</text>
   </string>
 
+  <string id="roguelike_chips_equipped">
+    <text>Equipped chips:</text>
+  </string>
+  <string id="roguelike_chip_effects">
+    <text>Chip effects:</text>
+  </string>
+  <string id="roguelike_chip_stat_dmg">
+    <text>Damage</text>
+  </string>
+  <string id="roguelike_chip_stat_rof">
+    <text>Fire rate</text>
+  </string>
+  <string id="roguelike_chip_stat_acc">
+    <text>Dispersion</text>
+  </string>
+  <string id="roguelike_chip_stat_ctrl">
+    <text>Recoil</text>
+  </string>
+  <string id="roguelike_chip_stat_mag">
+    <text>Magazine</text>
+  </string>
+  <string id="roguelike_chip_stat_fia">
+    <text>Reliability</text>
+  </string>
+  <string id="roguelike_chip_stat_dur">
+    <text>Durability</text>
+  </string>
+  <string id="roguelike_chip_stat_armor">
+    <text>Boss defense</text>
+  </string>
   <string id="roguelike_chip_use_hint">
     <text>Este chip no se instala: usalo desde el inventario (click derecho -&gt; Usar) para reparar tu equipo dañado.</text>
   </string>
@@ -511,5 +640,92 @@
   </string>
   <string id="roguelike_chip_heal_used">
     <text>Equipo reparado con el chip de curacion.</text>
+  </string>
+  <string id="roguelike_take_matching">
+    <text>Loot matching</text>
+  </string>
+  <string id="roguelike_take_matching_hint">
+    <text>Take only exact items already in your inventory. Weapons are not taken.</text>
+  </string>
+  <string id="st_faction_roguelike">
+    <text>Roguelike</text>
+  </string>
+  <string id="st_faction_roguelike_desc">
+    <text>Playable faction exclusive to Roguelike mode. Starts in Cordon.</text>
+  </string>
+  <string id="st_roguelike_border_locked">
+    <text>Defeat the zone mini-boss to open the border.</text>
+  </string>
+  <string id="roguelike_mode_task_name">
+    <text>Roguelike</text>
+  </string>
+  <string id="roguelike_mode_task_text">
+    <text>Defeat the border mini-bosses. Eliminated: $DONE$/$TOTAL$. Target: $TARGET$</text>
+  </string>
+  <string id="roguelike_mode_task_final_text">
+    <text>Kill the final Monolith boss in Chernobyl.</text>
+  </string>
+  <string id="roguelike_mode_task_loading">
+    <text>Loading the Roguelike mission...</text>
+  </string>
+  <string id="roguelike_mode_task_all_done">
+    <text>Objective complete</text>
+  </string>
+  <string id="roguelike_mode_task_complete_text">
+    <text>Roguelike complete: you eliminated the border mini-bosses and the final boss.</text>
+  </string>
+  <string id="roguelike_final_boss">
+    <text>Final Monolith boss</text>
+  </string>
+  <string id="roguelike_zone_garbage">
+    <text>Garbage</text>
+  </string>
+  <string id="roguelike_zone_bar">
+    <text>Bar</text>
+  </string>
+  <string id="roguelike_zone_military">
+    <text>Military</text>
+  </string>
+  <string id="roguelike_zone_radar">
+    <text>Radar</text>
+  </string>
+  <string id="roguelike_zone_pripyat">
+    <text>Pripyat</text>
+  </string>
+  <string id="roguelike_zone_stancia">
+    <text>Stancia</text>
+  </string>
+  <string id="roguelike_zone_stancia_2">
+    <text>Chernobyl</text>
+  </string>
+  <string id="roguelike_shop_open">
+    <text>Shop</text>
+  </string>
+  <string id="roguelike_shop_opening">
+    <text>Finding a merchant and opening trade...</text>
+  </string>
+  <string id="roguelike_shop_mode_off">
+    <text>The Roguelike shop is only available during a run.</text>
+  </string>
+  <string id="roguelike_shop_error">
+    <text>Could not open trade. Please try again.</text>
+  </string>
+  <string id="roguelike_corpse_task_name">
+    <text>Stalker's Corpse</text>
+  </string>
+  <string id="roguelike_corpse_task_text">
+    <text>Recover your gear from the corpse marked on the map. The stash will not despawn until emptied.</text>
+  </string>
+  <string id="roguelike_death_menu_title">
+    <text>You died</text>
+  </string>
+  <string id="roguelike_death_menu_text">
+    <text>Death $ATTEMPT$. Current seed: $SEED$. Your gear is in the corpse.</text>
+  </string>
+  <string id="roguelike_death_new_same">
+    <text>New run</text>
+  </string>
+  <string id="roguelike_death_new_seed">
+    <text>New run with another seed</text>
   </string>
 </string_table>

@@ -50,6 +50,14 @@ local E_RELEASE = ui_events.WINDOW_KEY_RELEASED
 local in_actor_inv = utils_item.in_actor_inv
 local in_npc_inv = utils_item.in_npc_inv
 
+local function has_infinite_merchant_money(npc)
+	if not npc or not roguelike_trade or type(roguelike_trade.ensure_merchant_money) ~= "function" then
+		return false
+	end
+	local ok, result = pcall(function() return roguelike_trade.ensure_merchant_money(npc) end)
+	return ok and result == true
+end
+
 function keybind_pass()
 	-- I added this to prevent inventory closing after starting because of release keybind
 	if (K_Timer and (time_global() > K_Timer + 200)) or (not K_Timer) then
@@ -343,6 +351,8 @@ function UIInventory:InitControls()
 	self.npc_weight_max           = xml:InitTextWnd("npc:weight_max", self.npc_dialog)
 	self.npc_takeall 		      = xml:Init3tButton("npc:takeall_button", self.npc_dialog)
 	self:Register(self.npc_takeall, "take_all")
+	self.npc_take_matching        = xml:Init3tButton("npc:take_matching_button", self.npc_dialog)
+	self:Register(self.npc_take_matching, "take_matching")
 	self.npc_trade  		      = xml:InitStatic("npc:trade_delimiter", self.npc_dialog)
 	self.npc_trade_cap            = xml:InitStatic("npc:trade_delimiter:trade_caption", self.npc_trade)
 	self.npc_trade_price          = xml:InitTextWnd("npc:trade_delimiter:trade_price", self.npc_trade)
@@ -486,6 +496,7 @@ function UIInventory:InitCallbacks()
 	self:AddCallback("buy"  , ui_events.BUTTON_CLICKED, self.TMode_Buy, self)
 	self:AddCallback("put_all"  , ui_events.BUTTON_CLICKED, self.LMode_PutAll, self)
 	self:AddCallback("take_all"  , ui_events.BUTTON_CLICKED, self.LMode_TakeAll, self)
+	self:AddCallback("take_matching", ui_events.BUTTON_CLICKED, self.LMode_TakeMatching, self)
 	self:AddCallback("repair"  , ui_events.BUTTON_CLICKED, self.RMode_OnRepair, self)
 	self:AddCallback("mbr", ui_events.MESSAGE_BOX_YES_CLICKED, self.RMode_RepairYes, self)
 	self:AddCallback("mbr", ui_events.MESSAGE_BOX_NO_CLICKED, self.Discard, self)
@@ -533,6 +544,7 @@ function UIInventory:Reset(obj)
 	self.player_trade:Show( mT )
 	self.player_putall:Show( mL )
 	self.npc_takeall:Show( mL )
+	self.npc_take_matching:Show( mL )
 	self.npc_trade:Show( mT )
 	self.npc_money:Show( mT )
 	self.npc_weight_max:Show( self.npc_is_companion and mL )
@@ -1366,9 +1378,15 @@ function UIInventory:UpdateCharacter()
 	-- NPC
 	local npc = self:GetPartner()
 	if npc and (not self.npc_is_box) then
-		-- in case of rich NPCs
-		local npc_money = npc:money()
-		npc_money = npc_money > 500000 and "..." or npc_money
+		-- Los mercaderes Roguelike muestran dinero infinito, como en la UI nativa.
+		local npc_money
+		if has_infinite_merchant_money(npc) then
+			npc_money = "---"
+		else
+			-- in case of rich NPCs
+			npc_money = npc:money()
+			npc_money = npc_money > 500000 and "..." or npc_money
+		end
 		
 		if (self.mode == "repair") then
 			self.npc_up_name:SetText( npc:character_name() )
@@ -2279,6 +2297,51 @@ function UIInventory:LMode_TakeAll()
 	self.update_info = true
 end
 
+-- Loot solo objetos identicos que ya estan en el inventario del actor.
+function UIInventory:LMode_TakeMatching()
+	self:Print(nil, "LMode_TakeMatching")
+
+	local npc = self:GetPartner()
+	if (not npc) or (not db.actor) then
+		return
+	end
+
+	local cc = self.CC["npc_bag"]
+	if (not cc) then
+		return
+	end
+
+	-- Comparar por section exacta: un chip T1 no coincide con uno T2.
+	local actor_sections = {}
+	db.actor:iterate_inventory(function(_, obj)
+		if obj and (not IsWeapon(obj)) then
+			actor_sections[obj:section()] = true
+		end
+		return false
+	end, db.actor)
+
+	-- Guardar primero los ids: Action_Move actualiza las celdas del UI.
+	local matching_ids = {}
+	for id, idx in pairs(cc.indx_id) do
+		local ci = cc:GetCell_ID(id)
+		if ci then
+			local obj = level.object_by_id(id)
+			if obj and (not IsWeapon(obj)) and actor_sections[obj:section()] then
+				table.insert(matching_ids, id)
+			end
+		end
+	end
+
+	for _, id in ipairs(matching_ids) do
+		local obj = level.object_by_id(id)
+		if obj and self:Cond_Move(obj, "npc_bag") then
+			self:Action_Move(obj, "npc_bag")
+		end
+	end
+
+	self.update_info = true
+end
+
 function UIInventory:LMode_TransferInfo(npc)
 	-- Only for dead stalkers
 	if not (npc and IsStalker(npc) and (not npc:alive())) then
@@ -2487,9 +2550,10 @@ function UIInventory:TMode_Sell()
 		tot_cost = tot_cost + cc:GetCellCost(ci)
 	end
 	tot_cost = math.floor(tot_cost)
+	local infinite_merchant = has_infinite_merchant_money(npc)
 	
 	-- Don't processed if NPC doesn't have enough money
-	if npc:money() < tot_cost then
+	if not infinite_merchant and npc:money() < tot_cost then
 		self.message_box:InitMessageBox("message_box_ok")
 		self.message_box:SetText( game.translate_string("not_enough_money_partner") )
 		self.message_box:ShowDialog(true)
@@ -2504,9 +2568,11 @@ function UIInventory:TMode_Sell()
 		end
 	end
 	
-	-- Transfer money
+	-- Transfer money; los mercaderes infinitos no pierden saldo al comprar.
 	db.actor:give_money(tot_cost)
-	npc:give_money(-tot_cost)
+	if not infinite_merchant then
+		npc:give_money(-tot_cost)
+	end
 	
 	-- Update UI
 	self.update_info = true

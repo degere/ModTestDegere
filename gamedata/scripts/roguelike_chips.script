@@ -2,10 +2,11 @@
     roguelike_chips.script
     F5: chips funcionales con API nativa del engine (xrGame parcheado).
 
-    REQUIERE el engine OpenXRay compilado con el parche "script API de stats
-    de arma" (metodos add_hit_power, set_weapon_rpm, add_weapon_dispersion,
+    REQUIERE el engine OpenXRay/Anomaly compilado con el parche "script API de
+    stats de arma" (metodos add_hit_power, set_weapon_rpm, add_weapon_dispersion,
     add_weapon_recoil, set_weapon_misfire, get_weapon_misfire,
-    add_weapon_mag_size, add_weapon_bullet_speed en game_object).
+    add_weapon_mag_size, add_weapon_bullet_speed en game_object). Si Anomaly
+    expone get/set_weapon_mag_size, el cargador se fija de forma absoluta.
 
     - INSTALAR: arrastrar el chip sobre el arma (o armadura para dur) en el
       inventario -> registrar el chip en el estado del mod + aplicar el efecto
@@ -27,20 +28,22 @@ end
 local TYPES = {
     dmg = true, rof = true, acc = true, ctrl = true,
     mag = true, fia = true, dur = true, wpnheal = true,
+    armor = true, -- chip especial de jefes: reduccion de dano entrante
 }
 
 local MAX_CHIPS = 10
 
 -- Balance (ajustable) — valores ALTOS: los chips deben permitir sobrevivir
 -- a hordas de enemigos OP. Max. 10 chips por item.
-local DMG_PER_TIER   = 0.08   -- hit_power aditivo por tier (~+8% vida de arma base c/u)
-local ROF_PER_TIER   = 0.10   -- fraccion de rpm extra por tier (+10% c/u)
-local ACC_PER_TIER   = 0.08   -- fraccion de dispersion base menos por tier (min 10% base)
-local CTRL_PER_TIER  = 0.04   -- recoil menos por tier (aditivo)
-local FIA_PER_TIER   = 0.15   -- fraccion de misfire menos por tier (min 5% base)
-local DUR_REGEN      = 0.003  -- condicion por segundo por tier dur
-local HEAL_REGEN     = 0.008  -- condicion por segundo por tier wpnheal (ya no aplica: wpnheal es consumible)
-local CURE_PER_TIER  = 0.05   -- CHIP_WPNHEAL: cura 5% de condicion por tier al USARLO (T1=5% ... T5=25%)
+local DMG_PCT_PER_POWER = 0.1125 -- T1=11.25%, T5=180%; los chips se suman linealmente
+local ROF_PER_TIER   = 0.10   -- fraccion de rpm extra por potencia (+10% en T1)
+local ACC_PER_TIER   = 0.08   -- fraccion de dispersion base menos por potencia
+local CTRL_PER_TIER  = 0.04   -- grados de recoil menos por potencia (aditivo)
+local DEG_TO_RAD     = math.pi / 180
+local FIA_PER_TIER   = 0.15   -- fraccion de misfire menos por potencia (min 5% base)
+local DUR_REGEN      = 0.003  -- condicion por segundo por potencia dur
+local HEAL_REGEN     = 0.008  -- condicion por segundo por potencia wpnheal (no aplica: es consumible)
+local CURE_PER_TIER  = 0.05   -- CHIP_WPNHEAL: 5% en T1 ... 80% en T5 al USARLO
 
 -- ---------------------------------------------------------------------------
 -- Estado persistido: installed_chips[object_id] = { "sec_chip_1", ... }
@@ -48,11 +51,82 @@ local CURE_PER_TIER  = 0.05   -- CHIP_WPNHEAL: cura 5% de condicion por tier al 
 -- ---------------------------------------------------------------------------
 local installed_chips = {}
 local chip_bases      = {}
+local chips_load_pending = false
+local applied_lv = {} -- declarado aquí para poder remapearlo al clonar items
 
 function get_chips_state()  return installed_chips end
-function set_chips_state(t) installed_chips = t or {} end
+function set_chips_state(t)
+    installed_chips = t or {}
+    chips_load_pending = true
+end
 function get_bases_state()  return chip_bases end
 function set_bases_state(t) chip_bases = t or {} end
+
+-- Marshal puede serializar las claves numeradas como strings. Buscamos tanto
+-- el id numerico como su representacion textual para no perder chips al cargar.
+local function state_get(state, id)
+    if type(state) ~= "table" or id == nil then return nil end
+    local value = state[id]
+    if value == nil then value = state[tostring(id)] end
+    if value == nil then
+        for key, entry in pairs(state) do
+            if tostring(key) == tostring(id) then
+                value = entry
+                break
+            end
+        end
+    end
+    return value
+end
+
+-- Cuando el cadáver clona un item del servidor recibe un ID nuevo. Los chips
+-- se guardan por ID, así que hay que mover también su estado al clon; si no,
+-- el arma recuperada parecería desnuda aunque conservara los chips instalados.
+local function remap_state(state, old_id, new_id, strip_boss_armor)
+    if type(state) ~= "table" or old_id == nil or new_id == nil then return end
+    local value = state_get(state, old_id)
+    if value == nil then return end
+    if strip_boss_armor and type(value) == "table" then
+        -- El chip de jefe es exclusivo de la armadura del NPC. No debe
+        -- transferirse al clon del cadáver y quedar en el equipo del jugador.
+        local filtered = {}
+        for _, sec in ipairs(value) do
+            if sec ~= "roguelike_chip_armor" then
+                filtered[#filtered + 1] = sec
+            end
+        end
+        if #filtered > 0 then state[new_id] = filtered else state[new_id] = nil end
+    else
+        state[new_id] = value
+    end
+    state[old_id] = nil
+    for key in pairs(state) do
+        if tostring(key) == tostring(old_id) and key ~= old_id then
+            state[key] = nil
+        end
+    end
+end
+
+function remap_item_id(old_id, new_id)
+    remap_state(installed_chips, old_id, new_id, true)
+    remap_state(chip_bases, old_id, new_id)
+    remap_state(applied_lv, old_id, new_id)
+end
+
+local function chips_for(obj)
+    return obj and state_get(installed_chips, obj:id()) or nil
+end
+
+local function base_for(obj, create)
+    if not obj then return nil end
+    local id = obj:id()
+    local base = state_get(chip_bases, id)
+    if not base and create then
+        base = {}
+        chip_bases[id] = base
+    end
+    return base
+end
 
 -- Parsea "roguelike_chip_dmg" -> dmg,1  |  "roguelike_chip_dmg_t3" -> dmg,3
 local function parse_chip(sec)
@@ -84,12 +158,30 @@ local function is_outfit(obj)
     return r
 end
 
--- Suma de tiers de un tipo en la lista de chips instalados de un item
+-- Potencia exponencial de un chip: T1=1, T2=2, T3=4, T4=8, T5=16.
+-- Todos los efectos usan esta potencia, no el tier lineal.
+local function tier_power(tier)
+    tier = tonumber(tier) or 1
+    if tier <= 0 then return 0 end
+    return 2 ^ (tier - 1)
+end
+
+-- Delta porcentual de dano sobre la base del arma. Cada chip aporta su
+-- porcentaje y se suma linealmente: T5 + T4 suman 180% + 90% = 270%.
+local function dmg_delta_for(base_dmg, total_tiers)
+    if base_dmg and base_dmg > 0 then
+        return base_dmg * DMG_PCT_PER_POWER * total_tiers
+    end
+    -- Fallback para el API nativo sin getter; en el camino normal base_dmg existe.
+    return DMG_PCT_PER_POWER * total_tiers
+end
+
+-- Suma la POTENCIA exponencial de un tipo en la lista de chips instalados.
 local function sum_tiers(list, kind)
     local n = 0
     for _, sec in ipairs(list or {}) do
         local typ, tier = parse_chip(sec)
-        if typ == kind then n = n + tier end
+        if typ == kind then n = n + tier_power(tier) end
     end
     return n
 end
@@ -101,20 +193,67 @@ local function list_has(list, sec)
     return false
 end
 
+-- Consultas publicas para efectos que no se aplican como estadistica nativa,
+-- como la defensa de la armadura especial de los jefes.
+function get_object_chip_power(obj, kind)
+    local list = chips_for(obj)
+    if not list then return 0 end
+    return sum_tiers(list, kind)
+end
+
+function has_object_chip(obj, sec)
+    return list_has(chips_for(obj), sec)
+end
+
 -- ---------------------------------------------------------------------------
 -- Aplicacion de efectos nativos
 -- ---------------------------------------------------------------------------
 
--- Chip de dano: hit_power aditivo nativo
-local function apply_dmg(obj, tier)
-    pcall(function() obj:add_hit_power(DMG_PER_TIER * tier) end)
+applied_lv = {} -- [wpn_id] = { acc=n, mag_pct=n, ctrl=n, dmg=n }
+
+local function get_hit_power(obj)
+    local value = nil
+    pcall(function() value = obj:get_hit_power() end)
+    return value
+end
+
+local function configured_hit_power(obj)
+    local value = nil
+    pcall(function() value = ini_sys:r_float_ex(obj:section(), "hit_power") end)
+    if not value then pcall(function() value = ini_sys:r_float(obj:section(), "hit_power") end) end
+    return value
+end
+
+-- Chip de dano: recalcula el delta contra el valor base guardado.
+local function apply_dmg(obj, total_tiers)
+    local base = base_for(obj, true)
+    local current = get_hit_power(obj)
+    if base.dmg == nil and current then base.dmg = current end
+    if base.dmg == nil then base.dmg = configured_hit_power(obj) end
+    if base.dmg and current then
+        local target = base.dmg + dmg_delta_for(base.dmg, total_tiers)
+        local delta = target - current
+        if math.abs(delta) > 0.0001 then
+            pcall(function() obj:add_hit_power(delta) end)
+        end
+        return
+    end
+    -- Fallback si el engine no expone get_hit_power.
+    local st = applied_lv[obj:id()] or { acc = 0, mag_pct = 0, ctrl = 0, dmg = 0 }
+    applied_lv[obj:id()] = st
+    local prev = st.dmg or 0
+    if total_tiers ~= prev then
+        local previous_delta = dmg_delta_for(base.dmg, prev)
+        local new_delta = dmg_delta_for(base.dmg, total_tiers)
+        pcall(function() obj:add_hit_power(new_delta - previous_delta) end)
+        st.dmg = total_tiers
+    end
 end
 
 -- Chip de cadencia: rpm relativo a la base guardada
 local function apply_rof(obj, total_tiers)
     local id = obj:id()
-    local base = chip_bases[id] or {}
-    chip_bases[id] = base
+    local base = base_for(obj, true)
     if base.rpm == nil then
         local rpm = 600
         pcall(function() rpm = obj:get_weapon_rpm() end)
@@ -123,16 +262,23 @@ local function apply_rof(obj, total_tiers)
     pcall(function() obj:set_weapon_rpm(base.rpm * (1 + ROF_PER_TIER * total_tiers)) end)
 end
 
--- Chip de precision: dispersion menos en grados (API aditiva nativa).
--- NOTA: el engine solo expone add_weapon_dispersion (SIN getter/setter), asi
--- que el ajuste es PLANO por tier en vez de proporcional a la base.
--- applied_lv es VOLATIL (no se serializa): cuenta el total ya sumado por arma
--- para no doble-contar al instalar otro chip; se resetea en reapply_all_chips.
+-- Chip de precision: dispersion menos en grados. Anomaly permite leer y
+-- fijar la dispersion; si no, se usa el delta acumulado como fallback.
 local ACC_DEG_PER_TIER = 0.10
-local applied_lv = {} -- [wpn_id] = { acc=n, mag=n }
 local function apply_acc(obj, total_tiers)
     local id = obj:id()
-    local st = applied_lv[id] or { acc = 0, mag = 0 }
+    local base = base_for(obj, true)
+    local current = nil
+    pcall(function() current = obj:get_weapon_dispersion() end)
+    if base.acc == nil and current then base.acc = current end
+    if base.acc and current then
+        local target = math.max(0.01, base.acc - ACC_DEG_PER_TIER * total_tiers)
+        if math.abs(current - target) > 0.0001 then
+            pcall(function() obj:set_weapon_dispersion(target) end)
+        end
+        return
+    end
+    local st = applied_lv[id] or { acc = 0, mag_pct = 0, ctrl = 0, dmg = 0 }
     applied_lv[id] = st
     local prev = st.acc or 0
     if total_tiers ~= prev then
@@ -141,57 +287,297 @@ local function apply_acc(obj, total_tiers)
     end
 end
 
--- Chip de control: recoil menos
-local function apply_ctrl(obj, tier)
-    pcall(function() obj:add_weapon_recoil(-CTRL_PER_TIER * tier) end)
-end
-
--- Chip de cargador: balas agregadas por tier (API aditiva nativa entera).
--- NOTA: el engine solo expone add_weapon_mag_size (SIN getter/setter), asi
--- que el ajuste es PLANO por tier en vez de proporcional a la base.
-local MAG_BALAS_PER_TIER = 2
-local function apply_mag(obj, total_tiers)
+-- Chip de control: recoil menos en grados. El helper central convierte a
+-- radians y aplica un clamp absoluto; acumulamos para no duplicar el efecto.
+local function apply_ctrl(obj, total_tiers)
     local id = obj:id()
-    local st = applied_lv[id] or { acc = 0, mag = 0 }
+    local st = applied_lv[id] or { acc = 0, mag_pct = 0, ctrl = 0, dmg = 0 }
     applied_lv[id] = st
-    local prev = st.mag or 0
+    local prev = st.ctrl or 0
     if total_tiers ~= prev then
-        pcall(function() obj:add_weapon_mag_size(MAG_BALAS_PER_TIER * (total_tiers - prev)) end)
-        st.mag = total_tiers
+        roguelike_core.add_weapon_recoil_safe(obj, -CTRL_PER_TIER * (total_tiers - prev) * DEG_TO_RAD)
+        st.ctrl = total_tiers
     end
 end
 
--- Chip de fiabilidad: probabilidad de atasco proporcional a la base guardada.
--- API real del engine: get_weapon_misfire() + set_weapon_misfire(prob) con
--- probabilidad UNICA [0..1] (absoluta). base.mis se guarda la primera vez
--- (valor vanilla) en chip_bases, que SI se serializa en el guardado: al
--- cargar, las stats vuelven a vanilla = base.mis y se reaplica con factor.
-local function apply_fia(obj, total_tiers)
+-- Chip de cargador (magazine): aumento PORCENTUAL exponencial del cargador base.
+-- T1=+10%, T2=+20%, T3=+40%, T4=+80%, T5=+160%.
+-- LOS CHIPS SE SUMAN entre si: se suma el porcentaje exponencial de cada chip.
+-- El tamano base se lee del LTX del arma (ammo_mag_size) y se aplica el DELTA
+-- porcentual entre lo ya aplicado y el nuevo total.
+local MAG_BASE_PCT = 0.10
+local function mag_pct_of_tier(tier)
+    if tier <= 0 then return 0 end
+    return MAG_BASE_PCT * tier_power(tier)
+end
+
+-- Suma el porcentaje de TODOS los chips magazine de la lista.
+local function sum_mag_pct(list)
+    local total = 0
+    for _, sec in ipairs(list) do
+        local typ, tier = parse_chip(sec)
+        if typ == "mag" and tier then
+            total = total + mag_pct_of_tier(tier)
+        end
+    end
+    return total
+end
+
+local function read_base_mag(obj)
+    local sec = obj:section()
+    local v = nil
+    pcall(function() v = ini_sys:r_s32(sec, "ammo_mag_size") end)
+    if not v then pcall(function() v = tonumber(ini_sys:r_string(sec, "ammo_mag_size")) end) end
+    if not v then pcall(function() v = ini_sys:r_float(sec, "ammo_mag_size") end) end
+    if v and v > 0 then return v end
+    return nil
+end
+
+local function get_native_mag_size(obj)
+    local value = nil
+    pcall(function() value = obj:get_weapon_mag_size() end)
+    return value
+end
+
+local function set_native_mag_size(obj, value)
+    local ok = false
+    pcall(function()
+        obj:set_weapon_mag_size(value)
+        ok = true
+    end)
+    return ok
+end
+
+local function apply_mag(obj, total_pct)
     local id = obj:id()
-    local base = chip_bases[id] or {}
-    chip_bases[id] = base
-    if base.mis == nil then
-        local mis = 0.1
-        pcall(function() mis = obj:get_weapon_misfire() end)
-        base.mis = mis
+    local st = applied_lv[id] or { acc = 0, mag_pct = 0 }
+    applied_lv[id] = st
+    local prev_pct = st.mag_pct or 0
+
+    local base_mag = nil
+    pcall(function() base_mag = read_base_mag(obj) end)
+    local current = get_native_mag_size(obj)
+
+    -- Anomaly expone getter/setter absolutos. Si estan disponibles, fijamos
+    -- el objetivo desde la base LTX: el engine no serializa iMagazineSize y
+    -- al cargar/restaurar el arma puede volver al valor vanilla.
+    if base_mag and current then
+        local target = base_mag + math.floor(base_mag * total_pct + 0.5)
+        if current == target then
+            st.mag_pct = total_pct
+            return
+        end
+        if set_native_mag_size(obj, target) then
+            st.mag_pct = total_pct
+            log("chip mag: tamaño absoluto -> %d (base %d, +%d%%)",
+                target, base_mag, math.floor(total_pct * 100))
+            return
+        end
+    end
+
+    -- Fallback para engines sin getter/setter: delta sobre lo ya aplicado.
+    local delta_pct = total_pct - prev_pct
+    local delta = 0
+    if base_mag then
+        delta = math.floor(base_mag * delta_pct + 0.5)
+    else
+        -- fallback plano si el arma no declara ammo_mag_size: 20 balas por 100%
+        delta = math.floor(20 * delta_pct + 0.5)
+    end
+    if delta > 0 then
+        pcall(function() obj:add_weapon_mag_size(delta) end)
+    end
+    st.mag_pct = total_pct
+    log("chip mag: +%d%% acumulado -> +%d balas (base %s)", math.floor(total_pct * 100), delta, tostring(base_mag))
+end
+
+-- Chip de fiabilidad: Anomaly usa misfire start/end, no una probabilidad única.
+local function read_misfire(obj)
+    local start_v, end_v = nil, nil
+    pcall(function() start_v = obj:get_weapon_misfire_start() end)
+    pcall(function() end_v = obj:get_weapon_misfire_end() end)
+    if start_v and end_v then return start_v, end_v end
+    local single = nil
+    pcall(function() single = obj:get_weapon_misfire() end)
+    if single then return single, single end
+    return nil, nil
+end
+
+local function write_misfire(obj, start_v, end_v)
+    local ok = false
+    if end_v ~= nil then
+        pcall(function()
+            obj:set_weapon_misfire(start_v, end_v)
+            ok = true
+        end)
+    end
+    if not ok then
+        pcall(function()
+            obj:set_weapon_misfire(start_v)
+            ok = true
+        end)
+    end
+    return ok
+end
+
+local function apply_fia(obj, total_tiers)
+    local base = base_for(obj, true)
+    if base.mis_start == nil or base.mis_end == nil then
+        if base.mis then
+            base.mis_start = base.mis
+            base.mis_end = base.mis
+        else
+            local start_v, end_v = read_misfire(obj)
+            if start_v and end_v then
+                base.mis_start = start_v
+                base.mis_end = end_v
+            end
+        end
     end
     local factor = math.max(0.05, 1 - FIA_PER_TIER * total_tiers)
-    pcall(function() obj:set_weapon_misfire(base.mis * factor) end)
+    if base.mis_start and base.mis_end then
+        write_misfire(obj, base.mis_start * factor, base.mis_end * factor)
+    elseif base.mis then
+        pcall(function() obj:set_weapon_misfire(base.mis * factor) end)
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Barras de stats del inventory (utils_ui).
+-- Las funciones vanilla leen LTX para RPM/cargador y no ven los chips. Estos
+-- wrappers calculan el valor visible con la misma base y los deltas exponentiales.
+-- ---------------------------------------------------------------------------
+
+local ui_orig_damage, ui_orig_accuracy, ui_orig_handling, ui_orig_rpm
+local ui_funcs_wrapped = false
+local ui_mag_wrapped = false
+
+local function ui_chip_power(obj, kind)
+    local list = chips_for(obj)
+    if not list then return 0 end
+    return sum_tiers(list, kind)
+end
+
+local function ui_ammo_multiplier(obj, sec, hit_power)
+    local ammo_list = {}
+    pcall(function() ammo_list = utils_item.get_ammo(sec, obj:id()) end)
+    if ammo_list[1] then
+        local k_hit = 1
+        pcall(function() k_hit = ini_sys:r_float_ex(ammo_list[1], "k_hit") or 1 end)
+        return (hit_power ~= 0) and (k_hit * hit_power) or k_hit
+    end
+    return hit_power
+end
+
+local function install_ui_stat_wrappers()
+    if not utils_ui then return end
+
+    if not ui_funcs_wrapped and utils_ui.prop_damage
+       and utils_ui.prop_accuracry and utils_ui.prop_handling and utils_ui.prop_rpm then
+        ui_orig_damage = utils_ui.prop_damage
+        ui_orig_accuracy = utils_ui.prop_accuracry
+        ui_orig_handling = utils_ui.prop_handling
+        ui_orig_rpm = utils_ui.prop_rpm
+
+        utils_ui.prop_damage = function(obj, sec)
+            local ok, result = pcall(function()
+                local power = ui_chip_power(obj, "dmg")
+                local base = base_for(obj, false)
+                local base_dmg = base and base.dmg
+                if power > 0 and not base_dmg then base_dmg = configured_hit_power(obj) end
+                local hit = nil
+                if power > 0 and base_dmg then
+                    hit = base_dmg + dmg_delta_for(base_dmg, power)
+                else
+                    hit = get_hit_power(obj)
+                end
+                if not hit then return nil end
+                hit = ui_ammo_multiplier(obj, sec, hit)
+                return normalize(hit, 0, 1.5)
+            end)
+            if ok and result ~= nil then return result end
+            return ui_orig_damage(obj, sec)
+        end
+
+        utils_ui.prop_accuracry = function(obj, sec)
+            local ok, result = pcall(function()
+                local power = ui_chip_power(obj, "acc")
+                local base = base_for(obj, false)
+                if power > 0 and base and base.acc then
+                    local target = math.max(0.01, base.acc - ACC_DEG_PER_TIER * power)
+                    return normalize(target, 1.5, 0)
+                end
+                local current = nil
+                pcall(function() current = obj:get_weapon_dispersion() end)
+                if current then return normalize(current, 1.5, 0) end
+                return nil
+            end)
+            if ok and result ~= nil then return result end
+            return ui_orig_accuracy(obj, sec)
+        end
+
+        utils_ui.prop_handling = function(obj, sec)
+            local ok, result = pcall(function()
+                local power = ui_chip_power(obj, "ctrl")
+                if power <= 0 then return nil end
+                local pdm = utils_item.get_wpn_param(obj, sec, "PDM_disp_base", 0)
+                local control = utils_item.get_wpn_param(obj, sec, "control_inertion_factor", 0)
+                control = math.max(0.1, control - CTRL_PER_TIER * power)
+                return (normalize(pdm, 2.1, 0) + normalize(control, 3, 1)) / 2
+            end)
+            if ok and result ~= nil then return result end
+            return ui_orig_handling(obj, sec)
+        end
+
+        utils_ui.prop_rpm = function(obj, sec)
+            local ok, result = pcall(function()
+                if ui_chip_power(obj, "rof") <= 0 then return nil end
+                local rpm = nil
+                pcall(function() rpm = obj:get_weapon_rpm() end)
+                if rpm then return normalize(rpm, 0, 1000) end
+                return nil
+            end)
+            if ok and result ~= nil then return result end
+            return ui_orig_rpm(obj, sec)
+        end
+
+        ui_funcs_wrapped = true
+        log("wrappers de barras de stats instalados")
+    end
+
+    pcall(function() utils_ui.prepare_stats_table() end)
+    if not ui_mag_wrapped and utils_ui.stats_table
+       and utils_ui.stats_table.weapon
+       and utils_ui.stats_table.weapon.ammo_mag_size then
+        utils_ui.prop_mag_size = function(obj, sec)
+            if not obj then return nil end
+            -- Si el getter nativo no existe, nil hace que utils_ui use su
+            -- cálculo vanilla con las upgrades instaladas.
+            return get_native_mag_size(obj)
+        end
+        utils_ui.stats_table.weapon.ammo_mag_size.value_functor = {"utils_ui", "prop_mag_size"}
+        ui_mag_wrapped = true
+        log("stats de cargador conectados a la UI")
+    end
 end
 
 -- Reaplicar TODOS los chips guardados de un item (al cargar partida)
 local function reapply_item_chips(obj)
-    local list = installed_chips[obj:id()]
+    local list = chips_for(obj)
     if not list or #list == 0 then return end
+    log("reaplicando %d chips en %s id=%s", #list, tostring(obj:section()), tostring(obj:id()))
+    local dmg_total = sum_tiers(list, "dmg")
+    local ctrl_total = sum_tiers(list, "ctrl")
     local rof_total = sum_tiers(list, "rof")
     local acc_total = sum_tiers(list, "acc")
     local fia_total = sum_tiers(list, "fia")
-    local mag_total = sum_tiers(list, "mag")
+    local mag_total = sum_mag_pct(list)
+    local dmg_done, ctrl_done = false, false
     local rof_done, acc_done, fia_done, mag_done = false, false, false, false
     for _, sec in ipairs(list) do
-        local typ, tier = parse_chip(sec)
-        if typ == "dmg" then apply_dmg(obj, tier)
-        elseif typ == "ctrl" then apply_ctrl(obj, tier)
+        local typ = parse_chip(sec)
+        if typ == "dmg" and not dmg_done then apply_dmg(obj, dmg_total); dmg_done = true
+        elseif typ == "ctrl" and not ctrl_done then apply_ctrl(obj, ctrl_total); ctrl_done = true
         elseif typ == "mag" and not mag_done then apply_mag(obj, mag_total); mag_done = true
         elseif typ == "rof" and not rof_done then apply_rof(obj, rof_total); rof_done = true
         elseif typ == "acc" and not acc_done then apply_acc(obj, acc_total); acc_done = true
@@ -200,12 +586,23 @@ local function reapply_item_chips(obj)
     end
 end
 
+-- API para otros sistemas (por ejemplo, armas de enemigos al spawnear).
+function reapply_object_chips(obj)
+    if not obj then return false end
+    reapply_item_chips(obj)
+    return true
+end
+
 -- Reaplicar chips de todo el inventory del actor (primer tick tras cargar)
 function reapply_all_chips()
     if not db.actor then return end
-    applied_lv = {} -- stats de arma vuelven a base al cargar: recount desde 0
+    install_ui_stat_wrappers()
+    if chips_load_pending then
+        applied_lv = {} -- al cargar, las stats vuelven a base: recount desde 0
+        chips_load_pending = false
+    end
     pcall(function()
-        db.actor:iterate_inventory(function(obj)
+        db.actor:iterate_inventory(function(_, obj)
             if obj then reapply_item_chips(obj) end
             return false
         end, db.actor)
@@ -213,60 +610,89 @@ function reapply_all_chips()
     log("chips reaplicados al cargar")
 end
 
+-- El engine puede recrear/restaurar el arma y perder iMagazineSize sin cambiar
+-- el ID del item. Verificamos solo el chip de cargador cada segundo para
+-- reponer el tamaño absoluto sin duplicar los demás efectos.
+local function reapply_mag_chips()
+    if not db.actor then return end
+    pcall(function()
+        db.actor:iterate_inventory(function(_, obj)
+            if obj and is_weapon(obj) then
+                local list = chips_for(obj)
+                if list and #list > 0 then
+                    local pct = sum_mag_pct(list)
+                    if pct > 0 then apply_mag(obj, pct) end
+                end
+            end
+            return false
+        end, db.actor)
+    end)
+end
+
 -- ---------------------------------------------------------------------------
 -- Instalacion por arrastrar chip sobre el item
 -- ---------------------------------------------------------------------------
 
-function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
-    if not (obj_1 and obj_2) then return end
-    local sec = obj_1:section()
-    local typ, tier = parse_chip(sec)
-    if not typ then return end -- no es un chip: seguir con otros handlers
-
-    -- CHIP_WPNHEAL es consumible: no se instala por arrastre.
-    -- Se usa desde el inventario (click derecho -> Usar) para curar el arma equipada.
+-- Instalación pública, sin consumir un item. El arrastre del inventario usa la
+-- misma función y consume el chip solamente cuando la instalación tuvo éxito.
+-- `silent` evita mensajes para armas de NPC; el estado queda registrado igual.
+function install_chip_on_object(obj, sec, opts)
+    opts = opts or {}
+    if not obj or not sec then return false end
+    local typ = parse_chip(sec)
+    if not typ then return false end
     if typ == "wpnheal" then
-        msg("roguelike_chip_use_hint")
-        return
+        if not opts.silent then msg("roguelike_chip_use_hint") end
+        return false
     end
 
-    local target_ok = is_weapon(obj_2) or (typ == "dur" and is_outfit(obj_2))
-    if not target_ok then return end
+    -- El chip de armadura es exclusivo de los jefes: no se puede instalar
+    -- manualmente en el inventario del jugador ni consumirse al arrastrarlo.
+    if typ == "armor" and not opts.boss then return false end
+    local target_ok = is_weapon(obj)
+        or ((typ == "dur" or typ == "armor") and is_outfit(obj))
+    if not target_ok then return false end
 
-    local id = obj_2:id()
-    local list = installed_chips[id]
+    local id = obj:id()
+    local list = chips_for(obj)
     if not list then list = {} installed_chips[id] = list end
-
     if #list >= MAX_CHIPS then
-        msg("roguelike_chip_max")
-        return
+        if not opts.silent then msg("roguelike_chip_max") end
+        return false
     end
     if list_has(list, sec) then
-        msg("roguelike_chip_duplicate")
-        return
+        if not opts.silent then msg("roguelike_chip_duplicate") end
+        return false
     end
 
-    -- Registrar y aplicar efecto
     list[#list + 1] = sec
-
-    if typ == "dmg" then apply_dmg(obj_2, tier)
-    elseif typ == "rof" then apply_rof(obj_2, sum_tiers(list, "rof"))
-    elseif typ == "acc" then apply_acc(obj_2, sum_tiers(list, "acc"))
-    elseif typ == "ctrl" then apply_ctrl(obj_2, tier)
-    elseif typ == "mag" then apply_mag(obj_2, sum_tiers(list, "mag"))
-    elseif typ == "fia" then apply_fia(obj_2, sum_tiers(list, "fia"))
+    if typ == "dmg" then apply_dmg(obj, sum_tiers(list, "dmg"))
+    elseif typ == "rof" then apply_rof(obj, sum_tiers(list, "rof"))
+    elseif typ == "acc" then apply_acc(obj, sum_tiers(list, "acc"))
+    elseif typ == "ctrl" then apply_ctrl(obj, sum_tiers(list, "ctrl"))
+    elseif typ == "mag" then apply_mag(obj, sum_mag_pct(list))
+    elseif typ == "fia" then apply_fia(obj, sum_tiers(list, "fia"))
     end
     -- dur: solo registro; la regeneracion la hace on_frame_update
 
-    pcall(function() alife_release(obj_1) end)
-    msg("roguelike_chip_installed")
-    log("instalado %s en %s (total %d chips)", sec, obj_2:section(), #list)
+    if not opts.silent then msg("roguelike_chip_installed") end
+    log("instalado %s en %s (total %d chips)", sec, obj:section(), #list)
+    return true
+end
+
+function on_drag_drop(obj_1, obj_2, slot_from, slot_to)
+    if not (obj_1 and obj_2) then return end
+    local sec = obj_1:section()
+    if not parse_chip(sec) then return end -- no es un chip: otros handlers
+    if install_chip_on_object(obj_2, sec) then
+        pcall(function() alife_release(obj_1) end)
+    end
 end
 
 -- ---------------------------------------------------------------------------
 -- CHIP_WPNHEAL: item consumible (class II_FOOD). Al USARLO (inventario -> Usar)
 -- se dispara actor_on_item_before_use: veto el "eat" vanilla, curamos el arma
--- equipada actual en 5% por tier y consumimos el chip manualmente.
+-- equipada actual con potencia exponencial (5% en T1 ... 80% en T5) y consumimos el chip.
 -- ---------------------------------------------------------------------------
 function on_item_before_use(obj, flags)
     if not obj or not flags then return end
@@ -302,7 +728,7 @@ function on_item_before_use(obj, flags)
         return
     end
     local cond = target_cond
-    local amount = CURE_PER_TIER * tier
+    local amount = CURE_PER_TIER * tier_power(tier)
     local new_cond = math.min(1, cond + amount)
     pcall(function() target:set_condition(new_cond) end)
     pcall(function() alife_release(obj) end) -- consumir chip
@@ -322,10 +748,13 @@ function on_frame_update()
     if now - last_dur_tick < 1000 then return end
     last_dur_tick = now
 
+    install_ui_stat_wrappers()
+    reapply_mag_chips()
+
     pcall(function()
-        db.actor:iterate_inventory(function(obj)
+        db.actor:iterate_inventory(function(_, obj)
             if not obj then return false end
-            local list = installed_chips[obj:id()]
+            local list = chips_for(obj)
             if list and #list > 0 then
                 local rate = DUR_REGEN * sum_tiers(list, "dur")
                 if rate > 0 then
@@ -338,4 +767,116 @@ function on_frame_update()
             return false
         end, db.actor)
     end)
+end
+
+-- ---------------------------------------------------------------------------
+-- Info del arma en el inventory: lista de chips equipados en la descripcion
+-- del Item Info box. ui_item.get_obj_desc es llamada POR EL ENGINE para
+-- poblar ese panel (ver ui_item.script), asi que hacer wrapper aqui es el
+-- punto oficial de extension. Funciona con saves: los chips instalads se
+-- leen de installed_chips (persistente en m_data).
+-- ---------------------------------------------------------------------------
+
+local function chip_tr(id, fallback)
+    local ok, value = pcall(function() return game.translate_string(id) end)
+    if ok and type(value) == "string" and value ~= "" and value ~= id then
+        return value
+    end
+    return fallback
+end
+
+-- Resumen numérico de los efectos que los chips ya aplicaron al arma.
+local function chip_effects_text(obj, list)
+    local effects = {}
+    local function add(kind, text)
+        effects[#effects + 1] = chip_tr("roguelike_chip_stat_" .. kind, kind)
+            .. ": " .. text
+    end
+
+    local dmg = sum_tiers(list, "dmg")
+    if dmg > 0 then
+        -- El texto muestra el porcentaje lineal total, no una multiplicacion.
+        local pct = DMG_PCT_PER_POWER * dmg
+        add("dmg", string.format("+%.0f%%", pct * 100))
+    end
+
+    local rof = sum_tiers(list, "rof")
+    if rof > 0 then
+        add("rof", string.format("+%.0f%%", ROF_PER_TIER * rof * 100))
+    end
+
+    local acc = sum_tiers(list, "acc")
+    if acc > 0 then
+        add("acc", string.format("-%.2f°", ACC_DEG_PER_TIER * acc))
+    end
+
+    local ctrl = sum_tiers(list, "ctrl")
+    if ctrl > 0 then
+        -- Mostramos el delta en grados aplicado por el helper seguro.
+        add("ctrl", string.format("-%.2f°", CTRL_PER_TIER * ctrl))
+    end
+
+    local mag = sum_mag_pct(list)
+    if mag > 0 then
+        add("mag", string.format("+%.0f%%", mag * 100))
+    end
+
+    local fia = sum_tiers(list, "fia")
+    if fia > 0 then
+        local reduction = math.min(0.95, FIA_PER_TIER * fia)
+        add("fia", string.format("+%.0f%%", reduction * 100))
+    end
+
+    local dur = sum_tiers(list, "dur")
+    if dur > 0 then
+        add("dur", string.format("+%.1f%%/s", DUR_REGEN * dur * 100))
+    end
+
+    local armor = sum_tiers(list, "armor")
+    if armor > 0 then
+        add("armor", chip_tr("roguelike_chip_armor_effect", "reduce incoming damage"))
+    end
+
+    if #effects == 0 then return "" end
+    return chip_tr("roguelike_chip_effects", "Chip effects:")
+        .. " " .. table.concat(effects, " | ")
+end
+
+function chips_info_text(obj)
+    if not obj then return "" end
+    local list = chips_for(obj)
+    if not (list and #list > 0) then return "" end
+    local names = {}
+    for _, sec in ipairs(list) do
+        names[#names + 1] = game.translate_string(sec)
+    end
+    local text = chip_tr("roguelike_chips_equipped", "Equipped chips:")
+        .. " " .. table.concat(names, ", ")
+    local effects = ""
+    pcall(function() effects = chip_effects_text(obj, list) end)
+    if effects ~= "" then text = text .. "\n" .. effects end
+    return text
+end
+
+local desc_wrapped = false
+local function install_desc_wrapper()
+    if desc_wrapped then return end
+    if not (ui_item and ui_item.get_obj_desc) then return end
+    local orig = ui_item.get_obj_desc
+    ui_item.get_obj_desc = function(obj)
+        local d = orig(obj)
+        local extra = nil
+        pcall(function() extra = chips_info_text(obj) end)
+        if extra and extra ~= "" then
+            d = (d and d ~= "" and (d .. "\n\n") or "") .. extra
+        end
+        return d
+    end
+    desc_wrapped = true
+    log("wrapper get_obj_desc instalado")
+end
+
+function on_game_start()
+    install_desc_wrapper()
+    install_ui_stat_wrappers()
 end

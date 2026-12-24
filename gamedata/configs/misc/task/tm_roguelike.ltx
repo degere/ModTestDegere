@@ -1,0 +1,31 @@
+; Misión principal del modo Roguelike.
+; Se incluye automáticamente mediante #include "tm_*.ltx" de task_manager.ltx.
+; No coincide con los patrones de tareas aleatorias de NPCs.
+
+[roguelike_mode_mission]
+
+icon = ui_inGame2_PD_Otmecheniy_zonoy
+storyline = true
+prior = 100
+
+title = roguelike_mode_task_name
+descr = roguelike_mode_task_text
+title_functor = roguelike_mode_text
+descr_functor = roguelike_mode_text
+target_functor = roguelike_mode_target
+status_functor = roguelike_mode_status
+
+; Cadáver recuperable creado al morir en Roguelike.
+; La tarea se entrega automáticamente mientras exista al menos un stash.
+[roguelike_corpse_mission]
+
+icon = ui_inGame2_PD_Otmecheniy_zonoy
+storyline = true
+prior = 90
+
+title = roguelike_corpse_task_name
+descr = roguelike_corpse_task_text
+title_functor = roguelike_corpse_text
+descr_functor = roguelike_corpse_text
+target_functor = roguelike_corpse_target
+status_functor = roguelike_corpse_status

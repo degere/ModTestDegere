@@ -26,6 +26,7 @@ local faction_psi_off = {
 
 local faction_no_story = {
 	["zombied"] = true,
+	["roguelike"] = true,
 	--["renegade"] = true,
 	--["greh"] = true,
 	--["isg"] = true,
@@ -40,6 +41,39 @@ local faction_limited_playthrough = {
 -- Callbacks
 ----------------------------------------------------------------------
 local spawn_path, start_pos, saved_bolt
+
+-- Roguelike no debe depender de que el menú haya generado una lista completa.
+-- Añade solamente los objetos base que falten, conservando la selección del jugador.
+local function with_roguelike_base_loadout(loadout)
+	local items = (loadout and loadout ~= "") and str_explode(loadout, ",") or {}
+	local present = {}
+	for _, sec in ipairs(items) do
+		present[sec] = true
+	end
+	-- Roguelike siempre empieza con el cuchillo máximo; no conserva uno previo.
+	for i = #items, 1, -1 do
+		if items[i] ~= "wpn_knife5" and string.find(items[i], "wpn_knife", 1, true) then
+			present[items[i]] = nil
+			table.remove(items, i)
+		end
+	end
+	local base = {
+		{ "cash", 1 }, { "device_pda_1", 1 }, { "device_flashlight", 1 },
+		{ "itm_backpack", 1 }, { "box_matches", 1 }, { "flask", 1 },
+		{ "helm_resp", 1 }, { "novice_outfit", 1 }, { "wpn_knife5", 1 },
+		{ "stalker_patch", 1 }, { "bolt", 1 }, { "bread", 2 },
+		{ "vodka", 1 }, { "antirad", 1 },
+	}
+	for _, entry in ipairs(base) do
+		if not present[entry[1]] then
+			for i = 1, entry[2] do
+				table.insert(items, entry[1])
+			end
+		end
+	end
+	return table.concat(items, ",")
+end
+
 local function on_game_load(binder)
 	local config = axr_main.config
 	if not (config) then
@@ -306,6 +340,9 @@ local function on_game_load(binder)
 		-- Loadout
 		local sim = alife()
 		local loadout = config:r_value("character_creation","new_game_loadout",3)
+		if faction == "roguelike" then
+			loadout = with_roguelike_base_loadout(loadout)
+		end
 		local ammo_to_spawn = {}
 		if loadout and loadout ~= "" then
 			local t = str_explode(loadout,",")
@@ -456,6 +493,12 @@ function UINewGame:__init(owner) super()
 	if cfg:r_value("unlocked_factions","isg",1) == true then
 		self.table_faction["isg"] = true
 	end
+
+	-- Lista vanilla que se restaura al desactivar Modo Roguelike.
+	self.table_faction_base = {}
+	for k,v in pairs(self.table_faction) do
+		self.table_faction_base[k] = v
+	end
 	
 	self.table_icon = {}
 	self.table_map = {}
@@ -529,6 +572,7 @@ function UINewGame:__init(owner) super()
 		["greh"] 							= { row = 4 , col = 2},
 		["isg"] 							= { row = 4 , col = 3},
 	}
+	self.faction_cell["roguelike"] = { row = 1, col = 1 }
 
 	-- Main
 	self:Main_Controls()
@@ -744,6 +788,7 @@ function UINewGame:Main_Controls()
 	
 	-- Update info
 	self:UpdateAll(false)
+	self:RefreshRoguelikeFaction()
 	
 	-- Hint Window
 	self.hint_wnd = utils_ui.UIHint(self)
@@ -869,6 +914,10 @@ end
 function UINewGame:OnFactionSelect(faction)
 	self.selected_faction = faction
 	self:UpdateAll(false, self.selected_faction)
+	if faction == "roguelike" then
+		self.selected_map = "rookie_village"
+		self.list_map:SetText(game.translate_string("ui_st_rookie_village"))
+	end
 	self:PopupFaction_Show(false)
 	if faction_no_story[faction] then
 		self.ck_story:SetCheck(false)
@@ -913,6 +962,9 @@ function UINewGame:OnFaction_greh()
 end
 function UINewGame:OnFaction_isg()
 	self:OnFactionSelect("isg")
+end
+function UINewGame:OnFaction_roguelike()
+	self:OnFactionSelect("roguelike")
 end
 function UINewGame:OnFaction_zombied()
 	self:OnFactionSelect("zombied")
@@ -1368,7 +1420,7 @@ function UINewGame:OnFactionClicked()
 	if (not self.access) then
 		return
 	end
-	
+	self:RefreshRoguelikeFaction()
 	self:PopupFaction_Show(true)
 end
 
@@ -1505,12 +1557,41 @@ function UINewGame:OnCheckResetList()
 	self:LoadLoadout()
 end
 
+function UINewGame:RefreshRoguelikeFaction()
+	if not self.ck_roguelike then return end
+	local active = self.ck_roguelike:GetCheck()
+	if active then
+		-- En Roguelike solo se ofrece la facción propia; las clases se conservan.
+		self.table_faction = { ["roguelike"] = true }
+		self.ck_story:SetCheck(false)
+		if self.selected_faction ~= "roguelike" then
+			self.selected_faction = "roguelike"
+			self:UpdateAll(false, "roguelike")
+		end
+		self.selected_map = "rookie_village"
+		if self.list_map then
+			self.list_map:SetText(game.translate_string("ui_st_rookie_village"))
+		end
+	else
+		self.table_faction = {}
+		for k,v in pairs(self.table_faction_base) do
+			self.table_faction[k] = v
+		end
+		if self.selected_faction == "roguelike" then
+			self.selected_faction = "stalker"
+			self:UpdateAll(false, "stalker")
+		end
+	end
+end
+
 function UINewGame:OnCheckSetRoguelike()
-	if not (self.ck_roguelike) then return end
-	self.ck_warfare:SetCheck(false)
-	self.ck_azazel_mode:SetCheck(false)
-	self.ck_hardcore:SetCheck(false)
-	self.ck_roguelike:SetCheck(true)
+	if not self.ck_roguelike then return end
+	if self.ck_roguelike:GetCheck() then
+		self.ck_warfare:SetCheck(false)
+		self.ck_azazel_mode:SetCheck(false)
+		self.ck_hardcore:SetCheck(false)
+	end
+	self:RefreshRoguelikeFaction()
 end
 
 -- Roguelike mod: desplegable de clase del roster (mismo patrón que LoadTimer)
@@ -1548,7 +1629,8 @@ function UINewGame:UpdateAll (rand, faction)
 end
 
 function UINewGame:UpdateFaction()
-	self.box_faction:InitTexture("ui_new_game_flair_" .. self.selected_faction)
+	local texture = self.selected_faction == "roguelike" and "ui_new_game_flair_csky" or "ui_new_game_flair_" .. self.selected_faction
+	self.box_faction:InitTexture(texture)
 	self.box_faction:SetStretchTexture(true)
 	self.box_faction:SetWndSize(vector2():set(self.box_faction:GetWidth(),self.box_faction:GetHeight()))
 end
@@ -1721,6 +1803,13 @@ function UINewGame:OnStartGame()
 		return
 	end
 	
+	self:RefreshRoguelikeFaction()
+	local roguelike_active = self.ck_roguelike and self.ck_roguelike:GetCheck()
+	if roguelike_active then
+		self.selected_faction = "roguelike"
+		self.selected_map = "rookie_village"
+	end
+
 	-- check name
 	local character_name = self.character_name:GetText()
 	if (character_name == "") then
@@ -1729,7 +1818,7 @@ function UINewGame:OnStartGame()
 	end
 	
 	-- check location
-	if (self.selected_map == nil or self.selected_map == "" or self.selected_map == "random_location" or self.list_map:CurrentID() < 0) then
+	if (not roguelike_active) and (self.selected_map == nil or self.selected_map == "" or self.selected_map == "random_location" or self.list_map:CurrentID() < 0) then
 		local index = math.random(2,#self.table_map)
 		self.selected_map = self.table_map[index]
 	end
@@ -1773,7 +1862,7 @@ function UINewGame:OnStartGame()
 	local econ = self.selected_economy:gsub("st_econ_","")
 	econ = tonumber(econ) or 1
 	
-	if (self.ck_warfare and self.ck_warfare:GetCheck()) and (warfare_options.options.random_starting_locations) then
+	if (not roguelike_active) and (self.ck_warfare and self.ck_warfare:GetCheck()) and (warfare_options.options.random_starting_locations) then
 		self.selected_map = warfare_options.get_random_start_location()	
 	end	
 	

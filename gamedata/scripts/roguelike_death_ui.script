@@ -1,0 +1,114 @@
+-- Menú de muerte de Roguelike.
+-- El diálogo es independiente del motor: los botones tienen sus propios textos
+-- y llaman a roguelike_run.confirm_new_run para decidir la semilla.
+
+local SINGLETON = nil
+local visible_requested = false
+local last_attempt = 0
+local last_seed = 0
+
+class "roguelike_death_dialog" (CUIScriptWnd)
+
+function roguelike_death_dialog:__init()
+    super()
+    self:SetWndRect(Frect():set(0, 0, 1024, 768))
+    -- La muerte puede dejar el juego en pausa; el menú debe seguir respondiendo.
+    self:AllowWorkInPause(true)
+    self:AllowCenterCursor(false)
+
+    local xml = CScriptXmlInit()
+    xml:ParseFile("ui_roguelike_death.xml")
+    self.dialog = xml:InitStatic("death_dialog", self)
+    self.title = xml:InitTextWnd("death_dialog:title", self.dialog)
+    self.message = xml:InitTextWnd("death_dialog:message_text", self.dialog)
+    self.button_same = xml:Init3tButton("death_dialog:btn_same", self.dialog)
+    self.button_new_seed = xml:Init3tButton("death_dialog:btn_new_seed", self.dialog)
+
+    self:Register(self.button_same, "roguelike_btn_same")
+    self:Register(self.button_new_seed, "roguelike_btn_new_seed")
+    self:AddCallback("roguelike_btn_same", ui_events.BUTTON_CLICKED, self.OnSameSeed, self)
+    self:AddCallback("roguelike_btn_new_seed", ui_events.BUTTON_CLICKED, self.OnNewSeed, self)
+end
+
+function roguelike_death_dialog:OnSameSeed()
+    roguelike_death_ui.hide()
+    return roguelike_run.confirm_new_run(false)
+end
+
+function roguelike_death_dialog:OnNewSeed()
+    roguelike_death_ui.hide()
+    return roguelike_run.confirm_new_run(true)
+end
+
+function roguelike_death_dialog:OnKeyboard(dik, keyboard_action)
+    local res = CUIScriptWnd.OnKeyboard(self, dik, keyboard_action)
+    if keyboard_action == ui_events.WINDOW_KEY_PRESSED
+       and dik == DIK_keys.DIK_ESCAPE then
+        -- Escape no debe cerrar el diálogo y dejar el Game Over vanilla.
+        -- Reabrirlo conserva los dos botones de nueva run.
+        roguelike_core.log("death UI: Escape interceptado; se conservan las opciones")
+        pcall(function() self:Enable(true) end)
+        self:ShowDialog(true)
+        return true
+    end
+    return res
+end
+
+function show(attempt, seed)
+    visible_requested = true
+    last_attempt = attempt or 0
+    last_seed = seed or 0
+    if not SINGLETON then
+        SINGLETON = roguelike_death_dialog()
+    end
+    local text = game.translate_string("roguelike_death_menu_text")
+    text = text:gsub("%$ATTEMPT%$", tostring(attempt or 0))
+    text = text:gsub("%$SEED%$", tostring(seed or 0))
+    SINGLETON.message:SetText(text)
+    -- HideDialog desactiva el window; reactivarlo permite reutilizar el mismo
+    -- diálogo después de una recarga o de otra muerte.
+    pcall(function() SINGLETON:Enable(true) end)
+    SINGLETON:ShowDialog(true)
+    pcall(function()
+        roguelike_core.log("death UI: ShowDialog ejecutado; visible=%s",
+            tostring(SINGLETON:IsShown()))
+    end)
+    return true
+end
+
+function hide()
+    visible_requested = false
+    if SINGLETON and SINGLETON:IsShown() then
+        SINGLETON:HideDialog()
+    end
+    return true
+end
+
+function on_key_press(key)
+    local escape_key = DIK_keys and DIK_keys.DIK_ESCAPE or 1
+    if key ~= escape_key then return false end
+
+    local pending = visible_requested
+    if not pending and roguelike_run
+       and type(roguelike_run.is_death_pending) == "function" then
+        local ok, value = pcall(roguelike_run.is_death_pending)
+        pending = ok and value == true
+    end
+    if not pending then return false end
+
+    local attempt, seed = last_attempt, last_seed
+    pcall(function()
+        local state = roguelike_core.get_state()
+        attempt = state.attempt or attempt
+        seed = state.seed or seed
+    end)
+    -- show también marca visible_requested: si el botón ya cerró el diálogo,
+    -- el siguiente Escape seguirá interceptado.
+    show(attempt, seed)
+    return true
+end
+
+function on_game_end()
+    roguelike_death_ui.hide()
+    SINGLETON = nil
+end

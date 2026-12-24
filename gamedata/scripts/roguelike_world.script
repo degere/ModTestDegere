@@ -1,0 +1,131 @@
+-- Utilidades de mundo que permanecen en Cordon.
+--
+-- El antiguo piloto de Pantanos se eliminó: la campaña Roguelike empieza en
+-- l01_escape y los mini-jefes fronterizos los gestiona roguelike_campaign.
+-- Aquí solo queda la protección temporal del spawn y el acceso a la puerta del
+-- mercader; no se toca ningún contenido vanilla de Pantanos.
+
+local SPAWN_SAFE_LEVEL = "l01_escape"
+local SPAWN_SAFE_CENTER = { x = -221.08256530762, z = -168.18203735352 }
+local SPAWN_SAFE_RADIUS = 35
+local SPAWN_SAFE_COMMUNITY = "actor"
+local ROGUELIKE_COMMUNITY = "actor_roguelike"
+
+local spawn_safe_active = false
+local last_safe_update = 0
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function()
+        roguelike_core.log("world: " .. fmt, unpack(args))
+    end)
+end
+
+local function mode_active()
+    if not roguelike_core or type(roguelike_core.is_mode_active) ~= "function" then
+        return false
+    end
+    local ok, value = pcall(roguelike_core.is_mode_active)
+    return ok and value == true
+end
+
+local function install_trader_door_condition()
+    if not xr_conditions then return end
+    xr_conditions.roguelike_trader_door_allowed = function(obj, npc, p)
+        local community
+        pcall(function() community = db.actor:character_community() end)
+        if community == ROGUELIKE_COMMUNITY then return true end
+        local ok, enemy = pcall(function()
+            return xr_conditions.is_actor_enemy_to_faction(obj, npc, {"stalker"})
+        end)
+        if ok then return not enemy end
+        return false
+    end
+end
+
+install_trader_door_condition()
+
+local function set_actor_community(community)
+    if not db or not db.actor then return false end
+    local ok = pcall(function()
+        db.actor:set_character_community(community, 0, 0)
+    end)
+    return ok
+end
+
+local function actor_community()
+    if not db or not db.actor then return nil end
+    local ok, community = pcall(function() return db.actor:character_community() end)
+    return ok and community or nil
+end
+
+local function restore_spawn_community()
+    if not db or not db.actor then return end
+    if not spawn_safe_active and actor_community() ~= SPAWN_SAFE_COMMUNITY then return end
+    if set_actor_community(ROGUELIKE_COMMUNITY) then
+        spawn_safe_active = false
+        log("proteccion del spawn desactivada")
+    end
+end
+
+local function update_spawn_safe_zone()
+    if not db or not db.actor then return end
+    local level_ok, level_name = pcall(function() return level.name() end)
+    local inside = false
+    if level_ok and level_name == SPAWN_SAFE_LEVEL then
+        local pos_ok, pos = pcall(function() return db.actor:position() end)
+        if pos_ok and pos then
+            local center = vector():set(SPAWN_SAFE_CENTER.x, pos.y, SPAWN_SAFE_CENTER.z)
+            inside = pos:distance_to_sqr(center) <= SPAWN_SAFE_RADIUS * SPAWN_SAFE_RADIUS
+        end
+    end
+    if inside then
+        if actor_community() ~= SPAWN_SAFE_COMMUNITY then
+            if set_actor_community(SPAWN_SAFE_COMMUNITY) then
+                spawn_safe_active = true
+                log("proteccion temporal del spawn activada")
+            end
+        else
+            spawn_safe_active = true
+        end
+    else
+        restore_spawn_community()
+    end
+end
+
+local function now()
+    local ok, value = pcall(function() return time_global() end)
+    return ok and tonumber(value) or 0
+end
+
+local function on_actor_update()
+    if not mode_active() then
+        if spawn_safe_active then restore_spawn_community() end
+        return
+    end
+    local current = now()
+    if current - last_safe_update < 250 then return end
+    last_safe_update = current
+    update_spawn_safe_zone()
+end
+
+local function register(name, fn)
+    pcall(function() RegisterScriptCallback(name, fn) end)
+end
+
+local function unregister(name, fn)
+    pcall(function() UnregisterScriptCallback(name, fn) end)
+end
+
+function on_game_start()
+    spawn_safe_active = false
+    last_safe_update = 0
+    install_trader_door_condition()
+    register("actor_on_update", on_actor_update)
+end
+
+function on_game_end()
+    if spawn_safe_active then restore_spawn_community() end
+    unregister("actor_on_update", on_actor_update)
+    spawn_safe_active = false
+end

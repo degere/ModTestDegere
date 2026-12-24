@@ -19,9 +19,10 @@
 └─────────────────────────────────────────────┘
 ```
 
-**Regla de dependencia:** `bootstrap → run → core`. El `core` no conoce APIs del
-juego (solo logging), de modo que la lógica roguelike se puede unit-testear
-fuera del juego con cualquier intérprete de Lua.
+**Regla de dependencia:** `bootstrap → run → core`; `run` llama de forma perezosa
+a `corpse`, `campaign` y `endgame`. El `core` no conoce APIs del juego (solo
+logging), de modo que la lógica roguelike se puede unit-testear fuera del juego
+con cualquier intérprete de Lua.
 
 ## Decisiones de diseño
 
@@ -33,9 +34,10 @@ misma run, también entre máquinas. La semilla se persiste en el netpacket del
 guardado (`save_packet`/`load_packet` con magic `rglk`).
 
 ### Muerte y attempts
-`roguelike_core.register_death()` es el único punto que decide si la run
-continúa. Permite implementar "second wind" o límite de intentos tocando solo
-el LTX.
+`roguelike_core.register_death()` registra el intento y `reset_after_death()`
+reinicia solo la progresión de la run. `roguelike_run` centraliza el reset de
+campaña, la clonación del cadáver en `roguelike_corpse` y el regreso a Cordon;
+la cola temporal de Lua no se usa para perder objetos durante el viaje.
 
 ### Configuración en LTX propio
 `configs/mods/roguelike_mod.ltx` se lee con `ini_file`, el formato nativo del

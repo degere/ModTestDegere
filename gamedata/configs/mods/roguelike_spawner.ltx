@@ -1,0 +1,31 @@
+; roguelike_spawner.ltx — F6: oleadas de smart terrain y marcadores de enemigos.
+; Ubicacion instalada: <Anomaly>/gamedata/configs/mods/roguelike_spawner.ltx
+
+[spawner]
+; Modulacion de oleadas activada (requiere modo roguelike activo)
+enabled = true
+
+; La progresión por nivel (facciones, grupos e intervalo) está en LEVEL_WAVES,
+; dentro de gamedata/scripts/roguelike_spawner.script.
+; Probabilidad (0..1) de que una oleada hostil vanilla sea sustituida.
+replace_chance = 0.45
+
+; Intervalo de fallback si un nivel no tiene valor propio en la tabla.
+; No espera a que mueran los NPC: las oleadas pueden solaparse.
+wave_cooldown_ms = 240000
+
+; Grupos de fallback y distancias alrededor del actor.
+wave_groups = 3
+wave_min_distance = 16
+wave_distance_step = 4
+
+; Protección de performance: el spawneo se reintenta si ya hay este número de NPC tracked.
+max_active_npcs = 80
+
+; Marcadores de enemigos en el minimapa (spots warfare_* por faccion,
+; se agregan al spawnear y se quitan al morir)
+mark_enemies = true
+
+; Aviso en pantalla ("Nueva oleada de enemigos") al spawnear una oleada hostil
+wave_notice = true
+

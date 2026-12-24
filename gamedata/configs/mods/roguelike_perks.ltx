@@ -151,13 +151,131 @@ max    = 3
 effect = ShockImmunity
 
 ; ---------------------------------------------------------------------------
+; Arboles de CLASE ampliados (metagame). Los perks Weapon* de clase solo se
+; aplican a las armas de su especialidad: pistol=w_pistol, shotgun=w_shotgun,
+; rifle=w_rifle/assault_rifle/sniper_rifle. Los valores son por nivel.
+; ---------------------------------------------------------------------------
+
+[cls_p_damage]
+type   = class
+class  = pistol
+name   = roguelike_perk_cls_p_damage
+value  = 0.08
+max    = 3
+effect = WeaponDamage
+
+[cls_p_acc]
+type   = class
+class  = pistol
+name   = roguelike_perk_cls_p_acc
+value  = -0.15
+max    = 3
+effect = WeaponAcc
+
+[cls_p_rof]
+type   = class
+class  = pistol
+name   = roguelike_perk_cls_p_rof
+value  = 0.06
+max    = 3
+effect = WeaponRof
+
+[cls_p_mag]
+type   = class
+class  = pistol
+name   = roguelike_perk_cls_p_mag
+value  = 1
+max    = 2
+effect = WeaponMag
+
+[cls_s_damage]
+type   = class
+class  = shotgun
+name   = roguelike_perk_cls_s_damage
+value  = 0.12
+max    = 3
+effect = WeaponDamage
+
+[cls_s_mag]
+type   = class
+class  = shotgun
+name   = roguelike_perk_cls_s_mag
+value  = 1
+max    = 2
+effect = WeaponMag
+
+[cls_s_ctrl]
+type   = class
+class  = shotgun
+name   = roguelike_perk_cls_s_ctrl
+value  = -0.03
+max    = 3
+effect = WeaponCtrl
+
+[cls_s_fia]
+type   = class
+class  = shotgun
+name   = roguelike_perk_cls_s_fia
+value  = 0.20
+max    = 2
+effect = WeaponFia
+
+[cls_s_speed]
+type   = class
+class  = shotgun
+name   = roguelike_perk_cls_s_speed
+value  = 0.05
+max    = 2
+effect = MoveRun
+
+[cls_r_damage]
+type   = class
+class  = rifle
+name   = roguelike_perk_cls_r_damage
+value  = 0.10
+max    = 3
+effect = WeaponDamage
+
+[cls_r_acc]
+type   = class
+class  = rifle
+name   = roguelike_perk_cls_r_acc
+value  = -0.20
+max    = 3
+effect = WeaponAcc
+
+[cls_r_ctrl]
+type   = class
+class  = rifle
+name   = roguelike_perk_cls_r_ctrl
+value  = -0.025
+max    = 3
+effect = WeaponCtrl
+
+[cls_r_fia]
+type   = class
+class  = rifle
+name   = roguelike_perk_cls_r_fia
+value  = 0.15
+max    = 2
+effect = WeaponFia
+
+[cls_r_velocity]
+type   = class
+class  = rifle
+name   = roguelike_perk_cls_r_velocity
+value  = 0.10
+max    = 3
+effect = WeaponBulletSpeed
+
+; ---------------------------------------------------------------------------
 ; Perks de COMBATE con arma (run). Requieren la API nativa de stats de arma
 ; (add_hit_power, add_weapon_dispersion, add_weapon_recoil, set_weapon_rpm,
 ; set_weapon_misfire, add_weapon_mag_size). Se reaplican sobre TODAS las armas
 ; del inventory con snapshot de valores base por arma (ver roguelike_perks).
 ;   WeaponDamage: value = fraccion del dano base sumada por nivel (0.10 = +10%)
 ;   WeaponAcc   : value = grados de dispersion restados por nivel (negativo)
-;   WeaponCtrl  : value = delta de recoil sumado por nivel (negativo)
+;   WeaponCtrl  : value = grados de recoil restados por nivel (negativo)
 ;   WeaponRof   : value = fraccion del RPM base sumada por nivel (0.08 = +8%)
 ;   WeaponFia   : value = fraccion de la prob. de atasco restada por nivel
 ;   WeaponMag   : value = balas agregadas al cargador por nivel (entero)

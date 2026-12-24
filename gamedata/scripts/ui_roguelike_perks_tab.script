@@ -41,14 +41,17 @@ function ui_roguelike_perks_tab:__init() super()
     self.list_class = xml:InitListBox("list_class", self)
     self.btn_buy    = xml:Init3tButton("btn_buy", self)
     self.btn_craft  = xml:Init3tButton("btn_craft", self)
+    self.btn_shop   = xml:Init3tButton("btn_shop", self)
     self:Register(self.list_run, "list_run")
     self:Register(self.list_class, "list_class")
     self:Register(self.btn_buy, "btn_buy")
     self:Register(self.btn_craft, "btn_craft")
+    self:Register(self.btn_shop, "btn_shop")
     self:AddCallback("list_run", ui_events.LIST_ITEM_SELECT, self.OnSelectRun, self)
     self:AddCallback("list_class", ui_events.LIST_ITEM_SELECT, self.OnSelectClass, self)
     self:AddCallback("btn_buy", ui_events.BUTTON_CLICKED, self.OnBuy, self)
     self:AddCallback("btn_craft", ui_events.BUTTON_CLICKED, self.OnOpenWorkshop, self)
+    self:AddCallback("btn_shop", ui_events.BUTTON_CLICKED, self.OnOpenShop, self)
 end
 
 -- Abrir el taller de crafteo desde el PDA (F5).
@@ -63,6 +66,23 @@ end
 
 local function tr(id)
     return game.translate_string(id)
+end
+
+-- Abrir el comercio del mercader mas cercano desde la pestaña Perks.
+function ui_roguelike_perks_tab:OnOpenShop()
+    local call_ok, opened, msg = pcall(function()
+        if not roguelike_core or not roguelike_core.is_mode_active()
+            or not roguelike_core.is_mode_active() then
+            return false, "roguelike_shop_mode_off"
+        end
+        return roguelike_trade.open_nearest_shop()
+    end)
+    if not call_ok or not opened then
+        local id = (call_ok and msg) or "roguelike_shop_error"
+        pcall(function() self.perks_msg:SetText(tr(id)) end)
+        return
+    end
+    pcall(function() self.perks_msg:SetText(tr("roguelike_shop_opening")) end)
 end
 
 local function fill_list(list, entries)

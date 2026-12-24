@@ -1,0 +1,453 @@
+-- Roguelike F8: encuentro final de Monolito en Chernobyl NPP Norte.
+-- El jefe y la horda solo aparecen cuando la campaña está desbloqueada.
+-- El estado pertenece a la run y se guarda sin IDs de objetos.
+
+local FINAL_LEVEL = "l12_stancia_2"
+local FINAL_BOSS_SECTION = "rl_final_boss_monolith"
+local FINAL_CAMP_NAME = "aes2_monolith_camp1"
+
+-- Ocho monolitas: cuatro regulares y cuatro elitarias. El jefe final se crea
+-- solamente si todo el grupo pudo crearse, igual que en los mini-jefes.
+local HORDE_SECTIONS = {
+    "rl_final_horde_monolith_0", "rl_final_horde_monolith_0",
+    "rl_final_horde_monolith_0", "rl_final_horde_monolith_0",
+    "rl_final_horde_monolith_elite", "rl_final_horde_monolith_elite",
+    "rl_final_horde_monolith_elite", "rl_final_horde_monolith_elite",
+}
+local FINAL_HORDE_SECTION_SET = {}
+for _, section in ipairs(HORDE_SECTIONS) do
+    FINAL_HORDE_SECTION_SET[section] = true
+end
+local HORDE_RADIUS = 5.0
+local FALLBACK_DISTANCE = 22.0
+
+local state = {
+    seed = 0,
+    initialized = false,
+    spawned = false,
+    dead = false,
+}
+local pending_saved = nil
+local resetting = false
+local last_update = 0
+local next_spawn_at = 0
+local group_ids = {}
+
+local function log(fmt, ...)
+    local args = {...}
+    pcall(function()
+        roguelike_core.log("endgame: " .. fmt, unpack(args))
+    end)
+end
+
+local function mode_active()
+    if not roguelike_core or type(roguelike_core.is_mode_active) ~= "function" then
+        return false
+    end
+    local ok, value = pcall(roguelike_core.is_mode_active)
+    return ok and value == true
+end
+
+local function core_seed()
+    if not roguelike_core or type(roguelike_core.get_state) ~= "function" then
+        return 0
+    end
+    local ok, value = pcall(roguelike_core.get_state)
+    if ok and type(value) == "table" then
+        return tonumber(value.seed) or 0
+    end
+    return 0
+end
+
+local function now()
+    local ok, value = pcall(function() return time_global() end)
+    return ok and tonumber(value) or 0
+end
+
+local function server_section(se)
+    if not se then return nil end
+    local section
+    pcall(function() section = se:section_name() end)
+    if section then return section end
+    pcall(function() section = se:name() end)
+    return section
+end
+
+local function object_section(obj)
+    if not obj then return nil end
+    local section
+    pcall(function() section = obj:section() end)
+    if section then return section end
+    pcall(function() section = obj:name() end)
+    return section
+end
+
+local function alife_objects()
+    if not alife then return nil end
+    local ok, objects = pcall(function() return alife():objects() end)
+    if ok and type(objects) == "table" then return objects end
+    return nil
+end
+
+local function announce(text)
+    pcall(function()
+        if db.actor then
+            db.actor:give_game_news("Roguelike", text, "ui_iconsTotal", 0, 6000)
+        end
+    end)
+end
+
+local function release_ids(ids)
+    if not alife or not ids then return end
+    for _, id in ipairs(ids) do
+        pcall(function()
+            local se = alife():object(id, true)
+            if se then alife():release(se, true) end
+        end)
+    end
+end
+
+local function release_group()
+    release_ids(group_ids)
+    group_ids = {}
+end
+
+local function release_final_objects()
+    -- group_ids contiene al jefe y a toda la horda. No hacer otro scan de
+    -- alife():objects(): puede incluir punteros destruidos durante ChangeLevel.
+    release_group()
+end
+
+local function reset_state(seed, release_old)
+    resetting = true
+    state.seed = tonumber(seed) or 0
+    state.initialized = state.seed > 0
+    state.spawned = false
+    state.dead = false
+    next_spawn_at = 0
+    if release_old then pcall(release_final_objects) end
+    group_ids = {}
+    -- El siguiente find_final_boss espera a que ALife termine la transición.
+    last_update = now()
+    resetting = false
+end
+
+local function ensure_state()
+    local seed = core_seed()
+    if pending_saved then
+        if seed <= 0 then return end
+        local saved_seed = tonumber(pending_saved.seed) or 0
+        if saved_seed == seed then
+            if not state.initialized or state.seed ~= seed then
+                state.seed = seed
+                state.initialized = true
+                state.spawned = pending_saved.spawned == true
+                state.dead = pending_saved.dead == true
+                next_spawn_at = 0
+            end
+            pending_saved = nil
+            return
+        end
+        -- Una save de otra run no hereda el encuentro ni la victoria.
+        pending_saved = nil
+    end
+    if seed <= 0 then return end
+    if not state.initialized or state.seed ~= seed then
+        reset_state(seed, true)
+    end
+end
+
+local function final_zone_unlocked()
+    if not mode_active() then return false end
+    if not roguelike_campaign or type(roguelike_campaign.is_level_locked) ~= "function" then
+        return false
+    end
+    local ok, locked = pcall(roguelike_campaign.is_level_locked, FINAL_LEVEL)
+    return ok and locked == false
+end
+
+local function current_level()
+    if not level or type(level.name) ~= "function" then return nil end
+    local ok, name = pcall(function() return level.name() end)
+    return ok and name or nil
+end
+
+local function find_final_boss()
+    local result = { found = false, alive = false, object = nil }
+    for _, se in pairs(alife_objects() or {}) do
+        if server_section(se) == FINAL_BOSS_SECTION then
+            result.found = true
+            result.object = se
+            local alive = false
+            pcall(function() alive = se:alive() end)
+            if alive then
+                result.alive = true
+                return result
+            end
+        end
+    end
+    return result
+end
+
+local function valid_point(pos, lvid, gvid)
+    return pos and lvid ~= nil and gvid ~= nil
+end
+
+local function camp_point()
+    -- El campamento es un objeto real del nivel; no hace falta fijar coordenadas.
+    if db and db.storage then
+        for _, st in pairs(db.storage) do
+            local obj = st and st.object
+            if obj then
+                local name, section
+                pcall(function() name = obj:name() end)
+                pcall(function() section = obj:section() end)
+                if name == FINAL_CAMP_NAME or section == FINAL_CAMP_NAME then
+                    local ok, pos, lvid, gvid = pcall(function()
+                        return obj:position(), obj:level_vertex_id(), obj:game_vertex_id()
+                    end)
+                    if ok and valid_point(pos, lvid, gvid) then
+                        log("punto final por campamento; camp=%s", tostring(name))
+                        return pos, lvid, gvid
+                    end
+                end
+            end
+        end
+    end
+
+    -- Respaldo si el smart terrain todavía no está en storage: 22 m delante
+    -- del actor, usando una vertex valida del nivel y no una coordenada fija.
+    if not db or not db.actor then return nil end
+    local ok, pos, lvid, gvid = pcall(function()
+        return db.actor:position(), db.actor:level_vertex_id(), db.actor:game_vertex_id()
+    end)
+    if not ok or not valid_point(pos, lvid, gvid) then return nil end
+    local dir_ok, dir = pcall(function() return db.actor:direction() end)
+    if not dir_ok or not dir then dir = vector():set(0, 0, 1) end
+    local vertex_ok, spawn_lvid = pcall(function()
+        return level.vertex_in_direction(lvid, dir, FALLBACK_DISTANCE)
+    end)
+    if vertex_ok and spawn_lvid and spawn_lvid < 4294967295 then
+        local position_ok, spawn_pos = pcall(function()
+            return level.vertex_position(spawn_lvid)
+        end)
+        if position_ok and spawn_pos then
+            log("punto final de respaldo; distancia=%.1f", FALLBACK_DISTANCE)
+            return spawn_pos, spawn_lvid, gvid
+        end
+    end
+    return pos, lvid, gvid
+end
+
+local function offset_point(center_pos, center_lvid, center_gvid, index, count)
+    local angle = (index - 1) * (2 * math.pi / count)
+    local offset = vector():set(math.cos(angle) * HORDE_RADIUS, 0, math.sin(angle) * HORDE_RADIUS)
+    local pos = vector():set(center_pos)
+    pos:add(offset)
+    local lvid = center_lvid
+    pcall(function()
+        local found = level.vertex_id(pos)
+        if found and found < 4294967295 then lvid = found end
+    end)
+    return pos, lvid, center_gvid
+end
+
+local function force_group_online(ids)
+    if not alife or not ids then return end
+    for _, id in ipairs(ids) do
+        pcall(function()
+            local se = alife():object(id)
+            if se then se.sim_forced_online = true end
+            alife():set_switch_online(id, true)
+            alife():set_switch_offline(id, false)
+        end)
+    end
+end
+
+local function spawn_final_group()
+    if not db.actor then return false end
+    local spawn_ok, pos, lvid, gvid = pcall(camp_point)
+    if not spawn_ok or not valid_point(pos, lvid, gvid) then
+        log("no se pudo obtener el punto del encuentro final")
+        return false
+    end
+
+    local ids = {}
+    for i = 1, #HORDE_SECTIONS do
+        local guard_pos, guard_lvid, guard_gvid = offset_point(
+            pos, lvid, gvid, i, #HORDE_SECTIONS)
+        local ok, guard = pcall(function()
+            return alife_create(HORDE_SECTIONS[i], guard_pos, guard_lvid, guard_gvid)
+        end)
+        if not ok or not guard then
+            release_ids(ids)
+            log("fallo al crear la horda; indice=%d; se cancela el grupo", i)
+            return false
+        end
+        table.insert(ids, guard.id)
+    end
+
+    local ok, boss = pcall(function()
+        return alife_create(FINAL_BOSS_SECTION, pos, lvid, gvid)
+    end)
+    if not ok or not boss then
+        release_ids(ids)
+        log("fallo al crear %s; se cancela la horda", FINAL_BOSS_SECTION)
+        return false
+    end
+    table.insert(ids, boss.id)
+    group_ids = ids
+    state.spawned = true
+    force_group_online(group_ids)
+    next_spawn_at = 0
+    announce("La horda de Monolito ha aparecido en Chernóbil. Derrota a su líder.")
+    log("encuentro final spawneado; jefe_id=%s; monolitas=%d; camp=%s",
+        tostring(boss.id), #HORDE_SECTIONS, tostring(FINAL_CAMP_NAME))
+    return true
+end
+
+local function mark_final_dead()
+    if resetting or not mode_active() or state.dead then return end
+    ensure_state()
+    if state.dead then return end
+    state.dead = true
+    state.spawned = true
+    announce("Victoria. Has derrotado al líder de Monolito en Chernóbil.")
+    pcall(function()
+        if actor_menu and type(actor_menu.set_msg) == "function" then
+            actor_menu.set_msg(1, "Roguelike completado: Chernóbil liberado", 10)
+        end
+    end)
+    log("victoria final registrada; semilla=%d", state.seed)
+end
+
+local function update_final(current)
+    if not mode_active() then return end
+    ensure_state()
+    if state.dead then return end
+
+    local unlocked = final_zone_unlocked()
+    local boss = find_final_boss()
+    if unlocked and boss.found then
+        state.spawned = true
+        if not boss.alive then mark_final_dead() end
+        return
+    end
+
+    if current_level() ~= FINAL_LEVEL or not unlocked then return end
+
+    -- Si el grupo fue creado antes y el objeto ya no existe, la run guardada
+    -- no debe generar una segunda horda ni dejar el final sin resolver.
+    if state.spawned then
+        -- Durante el spawn en-runtime group_ids todavía contiene el grupo y
+        -- hay que esperar a que ALife lo publique. Tras cargar una save, si el
+        -- grupo ya no existe, el encuentro previo se da por resuelto.
+        if #group_ids == 0 then mark_final_dead() end
+        return
+    end
+    if current < next_spawn_at then return end
+    if not spawn_final_group() then
+        next_spawn_at = current + 2000
+    end
+end
+
+local function on_death(victim, who)
+    if object_section(victim) == FINAL_BOSS_SECTION then
+        mark_final_dead()
+    end
+    -- El reset del actor lo hace roguelike_run.reset_run(), una sola vez.
+end
+
+local function on_squad_death(squad, se_npc, se_killer)
+    if server_section(se_npc) == FINAL_BOSS_SECTION then
+        mark_final_dead()
+    end
+end
+
+local function on_actor_update()
+    if not mode_active() then return end
+    ensure_state()
+    local current = now()
+    if current - last_update < 1000 then return end
+    last_update = current
+    update_final(current)
+end
+
+-- Metadatos para la misión principal. El objetivo final solo se selecciona
+-- después de los 7 mini-jefes fronterizos; el estado real sigue aquí.
+function get_final_boss_target()
+    return {
+        section = FINAL_BOSS_SECTION,
+        name = "Jefe final de Monolito",
+        name_id = "roguelike_final_boss",
+        boss_level = FINAL_LEVEL,
+        level = FINAL_LEVEL,
+        final = true,
+        border_sections = {
+            FINAL_CAMP_NAME,
+            "aes_level_changer_to_aes2",
+            "aes_space_restrictor_to_aes2",
+        },
+    }
+end
+
+function is_final_boss_dead()
+    if not mode_active() then return false end
+    ensure_state()
+    return state.dead == true
+end
+
+-- Reset público para el ciclo de muerte centralizado en roguelike_run.
+function reset_run()
+    local seed = core_seed()
+    if seed <= 0 then seed = state.seed end
+    reset_state(seed, true)
+    announce("El encuentro final se reinicia al morir.")
+    log("encuentro final reiniciado desde el ciclo de muerte")
+end
+
+local function save_state(m_data)
+    if not m_data or not mode_active() then return end
+    ensure_state()
+    m_data.roguelike_endgame = {
+        seed = state.seed,
+        spawned = state.spawned == true,
+        dead = state.dead == true,
+    }
+end
+
+local function load_state(m_data)
+    pending_saved = m_data and m_data.roguelike_endgame or nil
+end
+
+local function register(name, fn)
+    pcall(function() RegisterScriptCallback(name, fn) end)
+end
+
+local function unregister(name, fn)
+    pcall(function() UnregisterScriptCallback(name, fn) end)
+end
+
+function on_game_start()
+    reset_state(0, false)
+    pending_saved = nil
+    last_update = 0
+    next_spawn_at = 0
+    register("save_state", save_state)
+    register("load_state", load_state)
+    register("actor_on_update", on_actor_update)
+    register("npc_on_death_callback", on_death)
+    register("monster_on_death_callback", on_death)
+    register("squad_on_npc_death", on_squad_death)
+end
+
+function on_game_end()
+    unregister("save_state", save_state)
+    unregister("load_state", load_state)
+    unregister("actor_on_update", on_actor_update)
+    unregister("npc_on_death_callback", on_death)
+    unregister("monster_on_death_callback", on_death)
+    unregister("squad_on_npc_death", on_squad_death)
+    pending_saved = nil
+    state.initialized = false
+end

@@ -28,8 +28,12 @@ morir → la siguiente run de esa clase lo tiene de base.
 ## Perks y cifras (editable en `configs/mods/roguelike_perks.ltx`)
 
 Run (común): run_rad, run_psi, run_burn, run_expl, run_carry, run_wound,
-run_maintain. Clase: 3 por clase (p_stamina/p_carry/p_rad,
-s_wound/s_hp/s_burn, r_psi/r_expl/r_shock).
+run_maintain y los perks de combate/movimiento. Clase: 7 perks de pistola,
+8 de escopeta y 8 de rifle. Además de las resistencias originales, los árboles
+incluyen daño, precisión, cadencia, cargador, control, fiabilidad, movilidad y
+velocidad de bala según la especialidad. Los perks Weapon* de clase solo se
+aplican a las armas de su tipo; los perks comunes de run siguen afectando a
+todas las armas.
 
 ## Efectos (verificado contra código del engine OpenXRay)
 
@@ -44,9 +48,15 @@ s_wound/s_hp/s_burn, r_psi/r_expl/r_shock).
 - **Desgaste de arma** (`run_maintain`): el engine no permite frenar el
   desgaste → regeneración lenta de condición del arma equipada
   (`condition()` es 0..1 y `SetCondition` fija valor absoluto: seguro).
-- **Precisión/daño de arma**: NO implementable por Lua — el engine solo
-  expone getters (`GetBaseDispersion`, `GetHitPower`), sin setters.
-  Quedó fuera a pedido del jugador.
+- **Estadísticas de arma**: el engine parcheado expone `add_hit_power`,
+  `get/set_weapon_dispersion`, `add_weapon_recoil`, `set_weapon_rpm`,
+  `set_weapon_misfire` (start/end), `add_weapon_mag_size` y
+  `get/set_weapon_bullet_speed`. Los perks aplican deltas para no pisar los
+  chips ni otros perks; la precisión y los atascos usan los APIs absolutos
+  reales de Anomaly. El control de retroceso usa grados en el LTX y se
+  convierte a radians en Lua; `roguelike_core.add_weapon_recoil_safe` usa
+  `cast_Weapon()` y los setters absolutos de CWeapon para limitar la
+  dispersión a valores no negativos, también al cargar guardados.
 
 ## Bugs encontrados y corregidos en F4
 
@@ -64,8 +74,8 @@ s_wound/s_hp/s_burn, r_psi/r_expl/r_shock).
 **Verificado por el jugador en juego**: pestaña PDA, compra de perks,
 peso, resistencias y persistencia entre runs.
 
-**F4 NO SE CIERRA**: el jugador quiere añadir más perks luego. Para
-expandir, agregar la sección en roguelike_perks.ltx + entrada en PERKS
-(en roguelike_perks.script) + strings eng/spa. Los efectos disponibles
-son los Boost* de CActorCondition y setters directos de peso/condición.
-Precision/daño de arma sigue siendo limitation del engine (sin setters).
+**F4 ampliada**: los árboles de clase ya incluyen perks de combate específicos
+por arma. Para añadir otro perk, agregar la sección en roguelike_perks.ltx +
+entrada en PERKS (en roguelike_perks.script) + strings eng/spa. Los efectos
+disponibles son los Boost* de CActorCondition, setters directos de peso/condición
+y las APIs nativas de estadísticas de arma verificadas arriba.

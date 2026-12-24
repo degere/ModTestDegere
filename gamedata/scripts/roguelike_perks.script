@@ -50,18 +50,32 @@ local PERKS = {
     { id = "run_speed",  kind = "run", effect = "MoveRun",   value = 0.10, max_level = 3 },
     { id = "run_sprint", kind = "run", effect = "MoveSprint", value = 0.10, max_level = 3 },
     { id = "run_jump",   kind = "run", effect = "MoveJump",  value = 0.15, max_level = 3 },
-    -- arbol de pistola (metagame)
+    -- arbol de pistola (metagame): velocidad, precision y capacidad de fuego
     { id = "cls_p_stamina", kind = "class", class = "pistol",  effect = "PowerRestore",     value = 0.15, max_level = 3 },
     { id = "cls_p_carry",   kind = "class", class = "pistol",  effect = "MaxWeight",        value = 10,   max_level = 3 },
     { id = "cls_p_rad",     kind = "class", class = "pistol",  effect = "RadiationImmunity", value = 0.08, max_level = 3 },
-    -- arbol de escopeta (metagame)
+    { id = "cls_p_damage",  kind = "class", class = "pistol",  effect = "WeaponDamage",     value = 0.08, max_level = 3 },
+    { id = "cls_p_acc",     kind = "class", class = "pistol",  effect = "WeaponAcc",        value = -0.15, max_level = 3 },
+    { id = "cls_p_rof",     kind = "class", class = "pistol",  effect = "WeaponRof",        value = 0.06, max_level = 3 },
+    { id = "cls_p_mag",     kind = "class", class = "pistol",  effect = "WeaponMag",        value = 1,    max_level = 2 },
+    -- arbol de escopeta (metagame): potencia, combate cercano y fiabilidad
     { id = "cls_s_wound", kind = "class", class = "shotgun", effect = "WoundImmunity", value = 0.10, max_level = 3 },
     { id = "cls_s_hp",    kind = "class", class = "shotgun", effect = "HpRestore",     value = 0.15, max_level = 3 },
     { id = "cls_s_burn",  kind = "class", class = "shotgun", effect = "BurnImmunity",  value = 0.10, max_level = 3 },
-    -- arbol de rifle (metagame)
+    { id = "cls_s_damage", kind = "class", class = "shotgun", effect = "WeaponDamage", value = 0.12, max_level = 3 },
+    { id = "cls_s_mag",   kind = "class", class = "shotgun", effect = "WeaponMag",    value = 1,    max_level = 2 },
+    { id = "cls_s_ctrl",  kind = "class", class = "shotgun", effect = "WeaponCtrl",   value = -0.03, max_level = 3 },
+    { id = "cls_s_fia",   kind = "class", class = "shotgun", effect = "WeaponFia",    value = 0.20, max_level = 2 },
+    { id = "cls_s_speed", kind = "class", class = "shotgun", effect = "MoveRun",      value = 0.05, max_level = 2 },
+    -- arbol de rifle (metagame): precision, penetracion y control a distancia
     { id = "cls_r_psi",   kind = "class", class = "rifle", effect = "TelepaticImmunity", value = 0.10, max_level = 3 },
     { id = "cls_r_expl",  kind = "class", class = "rifle", effect = "ExplImmunity",      value = 0.10, max_level = 3 },
     { id = "cls_r_shock", kind = "class", class = "rifle", effect = "ShockImmunity",     value = 0.10, max_level = 3 },
+    { id = "cls_r_damage", kind = "class", class = "rifle", effect = "WeaponDamage",  value = 0.10, max_level = 3 },
+    { id = "cls_r_acc",   kind = "class", class = "rifle", effect = "WeaponAcc",     value = -0.20, max_level = 3 },
+    { id = "cls_r_ctrl",  kind = "class", class = "rifle", effect = "WeaponCtrl",    value = -0.025, max_level = 3 },
+    { id = "cls_r_fia",   kind = "class", class = "rifle", effect = "WeaponFia",     value = 0.15, max_level = 2 },
+    { id = "cls_r_velocity", kind = "class", class = "rifle", effect = "WeaponBulletSpeed", value = 0.10, max_level = 3 },
 }
 
 local BY_ID = {}
@@ -204,6 +218,7 @@ end
 local function is_weapon_perk(effect)
     return effect == "WeaponDamage" or effect == "WeaponAcc" or effect == "WeaponCtrl"
         or effect == "WeaponRof" or effect == "WeaponFia" or effect == "WeaponMag"
+        or effect == "WeaponBulletSpeed"
 end
 
 local function log_weights(tag)
@@ -273,28 +288,112 @@ end
 
 -- wpn_perk[wpn_id] = { hp=, rpm=, mis=, lv = { [perk_id] = nivel aplicado } }
 
-local ARM_PERKS = { "run_damage", "run_acc", "run_ctrl", "run_rof", "run_fia", "run_mag" }
+local ARM_PERKS = {}
+for _, p in ipairs(PERKS) do
+    if is_weapon_perk(p.effect) then
+        ARM_PERKS[#ARM_PERKS + 1] = p.id
+    end
+end
+
+local function read_ini_string(section, key)
+    local value = nil
+    pcall(function() value = ini_sys:r_string_ex(section, key) end)
+    return value
+end
+
+-- Los perks de clase solo modifican armas de su especialidad. El run común
+-- sigue afectando a todas las armas, como antes.
+local function weapon_matches_class(obj, class)
+    if not obj then return true end
+    local sec = obj:section()
+    local kind = read_ini_string(sec, "kind")
+    local weapon_class = read_ini_string(sec, "weapon_class")
+    if class == "pistol" then
+        return kind == "w_pistol" or weapon_class == "pistol"
+    elseif class == "shotgun" then
+        return weapon_class == "shotgun" or kind == "w_shotgun"
+    elseif class == "rifle" then
+        return weapon_class == "assault_rifle" or weapon_class == "sniper_rifle"
+            or kind == "w_rifle" or kind == "w_sniper"
+    end
+    return false
+end
+
+local function weapon_perk_level(pid, obj)
+    local p = BY_ID[pid]
+    if not p then return 0 end
+    if p.kind == "run" then return run_levels[pid] or 0 end
+    if p.kind ~= "class" then return 0 end
+    local st = roguelike_core.get_raw_state()
+    if st.class ~= p.class or not weapon_matches_class(obj, p.class) then return 0 end
+    local levels = roguelike_meta.get_class_perk_levels(p.class)
+    return levels[pid] or 0
+end
 
 local function apply_weapon_perk(obj, p, st, delta_levels, new_total)
+    if delta_levels == 0 then return end
     local eff = p.effect
     if eff == "WeaponDamage" then
-        -- proporcional al dano base leido (egdMaster); aditivo por delta de nivel
-        pcall(function() obj:add_hit_power(st.hp * p.value * delta_levels) end)
+        local base = st.hp
+        if not base then pcall(function() base = obj:get_hit_power() end) end
+        if base then
+            pcall(function() obj:add_hit_power(base * p.value * delta_levels) end)
+        end
     elseif eff == "WeaponAcc" then
-        -- aditivo en grados (negativo = menos dispersion); el engine clampa
-        pcall(function() obj:add_weapon_dispersion(p.value * delta_levels) end)
+        -- Anomaly expone getter/setter absolutos de dispersion. Aplicamos solo
+        -- el delta para no pisar los otros perks ni los chips de precision.
+        local current = nil
+        pcall(function() current = obj:get_weapon_dispersion() end)
+        if current then
+            pcall(function()
+                obj:set_weapon_dispersion(math.max(0.01, current + p.value * delta_levels))
+            end)
+        else
+            pcall(function() obj:add_weapon_dispersion(p.value * delta_levels) end)
+        end
     elseif eff == "WeaponCtrl" then
-        -- aditivo de recoil (negativo = menos retroceso); el engine clampa
-        pcall(function() obj:add_weapon_recoil(p.value * delta_levels) end)
+        -- El LTX usa grados; la API nativa espera radians.
+        roguelike_core.add_weapon_recoil_safe(obj, p.value * delta_levels * (math.pi / 180))
     elseif eff == "WeaponRof" then
-        -- ABSOLUTO desde el RPM base: idempotente, no depende del delta
-        pcall(function() obj:set_weapon_rpm(st.rpm * (1 + p.value * new_total)) end)
+        local current = nil
+        pcall(function() current = obj:get_weapon_rpm() end)
+        if current and current > 0 then
+            pcall(function()
+                obj:set_weapon_rpm(math.max(1, current * (1 + p.value * delta_levels)))
+            end)
+        elseif st.rpm then
+            pcall(function() obj:set_weapon_rpm(st.rpm * (1 + p.value * new_total)) end)
+        end
     elseif eff == "WeaponFia" then
-        -- ABSOLUTO desde la prob. base de atasco: max(0, base * (1 - value*total))
-        pcall(function() obj:set_weapon_misfire(math.max(0, st.mis * (1 - p.value * new_total))) end)
+        -- Anomaly separa misfire start/end: hay que leerlos y escribir los dos.
+        local start_v, end_v = nil, nil
+        pcall(function()
+            start_v = obj:get_weapon_misfire_start()
+            end_v = obj:get_weapon_misfire_end()
+        end)
+        local factor = math.max(0.05, math.min(1, 1 - p.value * delta_levels))
+        if start_v and end_v then
+            pcall(function() obj:set_weapon_misfire(start_v * factor, end_v * factor) end)
+        else
+            local current = st.mis
+            pcall(function() current = obj:get_weapon_misfire() end)
+            if current then
+                pcall(function() obj:set_weapon_misfire(current * factor) end)
+            end
+        end
     elseif eff == "WeaponMag" then
-        -- aditivo entero de balas al cargador (min. 1 lo clampa el engine)
-        pcall(function() obj:add_weapon_mag_size(math.floor(p.value) * delta_levels) end)
+        local delta = math.floor(p.value * delta_levels)
+        if delta ~= 0 then
+            pcall(function() obj:add_weapon_mag_size(delta) end)
+        end
+    elseif eff == "WeaponBulletSpeed" then
+        local current = nil
+        pcall(function() current = obj:get_weapon_bullet_speed() end)
+        if current and current > 0 then
+            pcall(function()
+                obj:set_weapon_bullet_speed(math.max(1, current * (1 + p.value * delta_levels)))
+            end)
+        end
     end
 end
 
@@ -302,6 +401,8 @@ local function sync_weapon(obj)
     if not obj then return end
     local ok, iswpn = pcall(function() return obj:is_weapon() end)
     if not (ok and iswpn) then return end
+    -- También corrige valores negativos heredados de guardados anteriores.
+    roguelike_core.add_weapon_recoil_safe(obj, 0)
     local id = obj:id()
     local st = wpn_perk[id]
 
@@ -309,7 +410,7 @@ local function sync_weapon(obj)
     local changed = not st
     local cur = {}
     for _, pid in ipairs(ARM_PERKS) do
-        local lv = run_levels[pid] or 0
+        local lv = weapon_perk_level(pid, obj)
         cur[pid] = lv
         if st and (st.lv[pid] or 0) ~= lv then changed = true end
     end
@@ -320,7 +421,10 @@ local function sync_weapon(obj)
         st = { lv = {} }
         pcall(function() st.hp = obj:get_hit_power() end)
         pcall(function() st.rpm = obj:get_weapon_rpm() end)
+        pcall(function() st.acc = obj:get_weapon_dispersion() end)
         pcall(function() st.mis = obj:get_weapon_misfire() end)
+        pcall(function() st.mis_start = obj:get_weapon_misfire_start() end)
+        pcall(function() st.mis_end = obj:get_weapon_misfire_end() end)
         wpn_perk[id] = st
     end
 
@@ -341,11 +445,11 @@ function sync_weapon_perks()
     -- si no hay ninguno comprado, no hay nada que sincronizar (rapido path)
     local any = false
     for _, pid in ipairs(ARM_PERKS) do
-        if (run_levels[pid] or 0) > 0 then any = true break end
+        if weapon_perk_level(pid, nil) > 0 then any = true break end
     end
     if not any then return end
     pcall(function()
-        db.actor:iterate_inventory(function(obj)
+        db.actor:iterate_inventory(function(_, obj)
             if obj then sync_weapon(obj) end
             return false
         end, db.actor)
