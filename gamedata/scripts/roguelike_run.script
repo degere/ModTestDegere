@@ -292,6 +292,7 @@ function on_new_game()
     level_change_pending = false
     pcall(function() roguelike_death_ui.hide() end)
     roguelike_core.new_run(nil)
+    pcall(function() roguelike_perks.reset_affinity() end)
     pcall(function() roguelike_perks.set_run_levels({}) end)
     read_mode()
     pending_announce = "new"
@@ -323,6 +324,7 @@ function save_state(m_data)
             flows_seed = s.flows_seed,
             modifiers = s.modifiers or {},
             run_perks = roguelike_perks.get_run_levels(),
+            perk_affinity = roguelike_perks.get_affinity(),
             loadout_given = not loadout_pending,
             chips     = roguelike_chips.get_chips_state(),
             chip_bases = roguelike_chips.get_bases_state(),
@@ -368,6 +370,7 @@ function load_state(m_data)
                 modifiers = saved.modifiers or {},
             })
             pcall(function() roguelike_perks.set_run_levels(saved.run_perks) end)
+            pcall(function() roguelike_perks.set_affinity(saved.perk_affinity) end)
             pcall(function()
                 roguelike_chips.set_chips_state(saved.chips or {})
                 roguelike_chips.set_bases_state(saved.chip_bases or {})
@@ -462,6 +465,7 @@ function on_game_load()
         reset_content_pending = false
         next_restart_at = 0
         roguelike_core.new_run(nil)
+        pcall(function() roguelike_perks.reset_affinity() end)
         pcall(function() roguelike_perks.set_run_levels({}) end)
         read_mode() -- DESPUÉS de new_run: fija mode y class sobre el estado nuevo
         pending_announce = "new"

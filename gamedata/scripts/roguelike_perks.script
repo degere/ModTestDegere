@@ -81,6 +81,20 @@ local PERKS = {
 local BY_ID = {}
 for _, p in ipairs(PERKS) do BY_ID[p.id] = p end
 
+-- Ramas de perks (F4.3): combate o supervivencia según el efecto.
+-- El sigilo se deja para una segunda entrega (difícil de medir desde Lua).
+local BRANCH_BY_EFFECT = {
+    RadiationImmunity = "survival", TelepaticImmunity = "survival",
+    BurnImmunity = "survival", ExplImmunity = "survival",
+    WoundImmunity = "survival", ShockImmunity = "survival",
+    HpRestore = "survival", WearRegen = "survival", MaxWeight = "survival",
+    WeaponDamage = "combat", WeaponAcc = "combat", WeaponCtrl = "combat",
+    WeaponRof = "combat", WeaponFia = "combat", WeaponMag = "combat",
+    WeaponBulletSpeed = "combat", PowerRestore = "combat",
+    MoveRun = "combat", MoveSprint = "combat", MoveJump = "combat",
+}
+for _, p in ipairs(PERKS) do p.branch = BRANCH_BY_EFFECT[p.effect] or "combat" end
+
 local function load_config()
     pcall(function()
         local ini = ini_file("mods\\roguelike_perks.ltx")
@@ -100,6 +114,61 @@ end
 
 local run_levels = {}   -- { [id] = nivel } perks de run de la partida actual
 local wpn_perk = {}     -- snapshot de stats base y niveles aplicados por arma
+
+-- Afinidad por rama (F4.3): se gana con bajas de combate y tiempo de run,
+-- y se persiste en el guardado via roguelike_run (perk_affinity).
+local affinity = { combat = 0, survival = 0 }
+local AFFINITY_REQ_STEP = 5  -- nivel N requiere (N-1)*5; el nivel 1 es libre
+
+local function affinity_req(next_level)
+    if next_level <= 1 then return 0 end
+    return (next_level - 1) * AFFINITY_REQ_STEP
+end
+
+function get_affinity()
+    return { combat = affinity.combat or 0, survival = affinity.survival or 0 }
+end
+
+function set_affinity(t)
+    affinity = { combat = 0, survival = 0 }
+    if type(t) == "table" then
+        affinity.combat = tonumber(t.combat) or 0
+        affinity.survival = tonumber(t.survival) or 0
+    end
+end
+
+function reset_affinity()
+    affinity = { combat = 0, survival = 0 }
+end
+
+local function add_affinity(branch, amount)
+    if not branch or not amount or amount <= 0 then return end
+    affinity[branch] = (affinity[branch] or 0) + amount
+    log("afinidad %s +%d (total %d)", branch, amount, affinity[branch])
+end
+
+-- Baja de NPC: afinidad de combate según distancia y clase de arma.
+function on_npc_killed(victim)
+    if not db.actor or not victim then return end
+    local dist = 999
+    pcall(function()
+        local ap = db.actor:position()
+        local vp = victim:position()
+        local dx, dy, dz = ap.x - vp.x, ap.y - vp.y, ap.z - vp.z
+        dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+    end)
+    local gain = 1
+    if dist <= 15 then gain = gain + 1 end
+    local wsec = nil
+    pcall(function()
+        local w = db.actor:active_item()
+        if w and w:is_weapon() then wsec = w:section() end
+    end)
+    if wsec and string.find(wsec, "shotgun", 1, true) and dist <= 10 then
+        gain = gain + 1
+    end
+    add_affinity("combat", gain)
+end
 
 local function log_prefix() return "perks" end
 
@@ -174,6 +243,14 @@ function get_entries(class)
                     level = t[p.id] or 0, max_level = p.max_level,
                 }
             end
+        end
+    end
+    for _, e in ipairs(entries) do
+        local p = BY_ID[e.id]
+        if p then
+            e.branch = p.branch
+            e.affinity = affinity[p.branch] or 0
+            e.affinity_req = affinity_req((e.level or 0) + 1)
         end
     end
     return entries
@@ -481,6 +558,16 @@ function buy(kind, class, id)
     if level >= p.max_level then return "roguelike_perk_max" end
     if available < 1 then return "roguelike_perk_no_points" end
 
+    -- Ramas (F4.3): el nivel 1 es libre; los niveles altos exigen afinidad
+    -- de la rama del perk (combate o supervivencia).
+    local next_level = level + 1
+    if p.branch then
+        local req = affinity_req(next_level)
+        if req > 0 and (affinity[p.branch] or 0) < req then
+            return "roguelike_perk_affinity"
+        end
+    end
+
     if kind == "run" then
         run_levels[id] = level + 1
         apply_effect(p, 1) -- delta: solo el nivel nuevo
@@ -508,10 +595,17 @@ log("cargado (%d perks)", #PERKS)
 local last_wear_tick = 0
 local last_weight_log = 0
 local last_weapon_sync = 0
+local last_survival_tick = 0
 
 function on_frame_update()
     if not db.actor or not roguelike_core.is_mode_active() then return end
     local now = time_global()
+    -- Afinidad de supervivencia por tiempo de run (1 punto por minuto), F4.3
+    if last_survival_tick == 0 then last_survival_tick = now end
+    if now - last_survival_tick >= 60000 then
+        last_survival_tick = now
+        add_affinity("survival", 1)
+    end
     -- diagnostico: si el perk de carga esta comprado, mostrar cada 5s
     -- si el boost se mantiene o alguien lo resetea
     if (run_levels["run_carry"] or 0) > 0 and now - last_weight_log >= 5000 then

@@ -49,6 +49,15 @@
   <string id="st_cap_list_roguelike_campaign_short">
     <text>Modo corto</text>
   </string>
+  <string id="roguelike_branch_combat">
+    <text>Combate</text>
+  </string>
+  <string id="roguelike_branch_survival">
+    <text>Supervivencia</text>
+  </string>
+  <string id="roguelike_perk_affinity">
+    <text>Afinidad insuficiente en esa rama para subir de nivel ($NAME$)</text>
+  </string>
   <string id="st_cap_list_roguelike_class">
     <text>Clase (Roguelike)</text>
   </string>

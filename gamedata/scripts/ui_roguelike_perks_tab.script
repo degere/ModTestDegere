@@ -89,6 +89,7 @@ local function fill_list(list, entries)
     list:RemoveAll()
     for _, e in ipairs(entries) do
         local label = tr(e.name_id) .. "  [" .. tostring(e.level) .. "/" .. tostring(e.max_level) .. "]"
+        if e.branch then label = label .. " - " .. tr("roguelike_branch_" .. e.branch) end
         list:AddTextItem(label)
     end
 end
@@ -106,6 +107,10 @@ function ui_roguelike_perks_tab:show_detail(e)
     local lvl_txt = tr("roguelike_perk_level")
         :gsub("%$N%$", tostring(e.level))
         :gsub("%$MAX%$", tostring(e.max_level))
+    if e.branch then
+        lvl_txt = lvl_txt .. " - " .. tr("roguelike_branch_" .. e.branch)
+            .. " " .. tostring(e.affinity or 0) .. "/" .. tostring(e.affinity_req or 0)
+    end
     pcall(function() self.perk_level:SetText(lvl_txt) end)
     pcall(function() self.perks_msg:SetText(tr(e.name_id .. "_desc")) end)
 end
