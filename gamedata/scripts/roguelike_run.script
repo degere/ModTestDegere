@@ -318,6 +318,7 @@ function save_state(m_data)
             points    = s.points or 0,
             class     = s.class,
             run_id    = s.run_id,
+            campaign_mode = s.campaign_mode,
             modifiers = s.modifiers or {},
             run_perks = roguelike_perks.get_run_levels(),
             loadout_given = not loadout_pending,
@@ -359,6 +360,7 @@ function load_state(m_data)
                 points    = saved.points or 0,
                 class     = saved.class,
                 run_id    = saved.run_id,
+                campaign_mode = saved.campaign_mode,
                 modifiers = saved.modifiers or {},
             })
             pcall(function() roguelike_perks.set_run_levels(saved.run_perks) end)

@@ -230,6 +230,27 @@ local function core_seed()
     return 0
 end
 
+-- Modo de campaña (full | short), fijado en la run por roguelike_core.
+-- short = Cordon -> Basura -> Bar -> jefe final en Bar (max_unlock 3).
+local MODE_MAX_UNLOCKED = { full = 8, short = 3 }
+local function core_campaign_mode()
+    if not roguelike_core or type(roguelike_core.get_state) ~= "function" then
+        return "full"
+    end
+    local ok, value = pcall(roguelike_core.get_state)
+    if ok and type(value) == "table" then
+        local m = value.campaign_mode
+        if m == "short" or m == "full" then return m end
+    end
+    return "full"
+end
+local function max_unlocked()
+    return MODE_MAX_UNLOCKED[core_campaign_mode()] or 8
+end
+local function zone_active(zone)
+    return zone.index <= max_unlocked()
+end
+
 local function now()
     local ok, value = pcall(function() return time_global() end)
     return ok and tonumber(value) or 0
@@ -402,7 +423,7 @@ local function ensure_state()
             -- progreso: la misma semilla no garantiza el mismo estado de campaña.
             state.seed = seed
             state.initialized = true
-            state.unlocked = math.max(1, math.min(8, tonumber(pending_saved.unlocked) or 1))
+            state.unlocked = math.max(1, math.min(max_unlocked(), tonumber(pending_saved.unlocked) or 1))
             state.boss_dead = type(pending_saved.boss_dead) == "table" and pending_saved.boss_dead or {}
             for _, zone in ipairs(ZONES) do
                 if type(state.boss_dead[zone.id]) ~= "boolean" then
@@ -425,14 +446,16 @@ end
 
 local function recompute_unlocked()
     local unlocked = 1
+    local cap = max_unlocked()
     for _, zone in ipairs(ZONES) do
+        if zone.index > cap then break end
         if state.boss_dead[zone.id] then
             unlocked = zone.index
         else
             break
         end
     end
-    state.unlocked = unlocked
+    state.unlocked = math.min(unlocked, cap)
 end
 
 -- Los level_changer nativos tienen su destino en el objeto ALife, no en el
@@ -489,6 +512,7 @@ end
 
 local function mark_boss_dead(zone)
     if resetting or not mode_active() then return end
+    if not zone_active(zone) then return end
     ensure_state()
     if state.boss_dead[zone.id] then return end
     state.boss_dead[zone.id] = true
@@ -606,7 +630,7 @@ local function update_bosses(current, level_name)
                 mark_boss_dead(zone)
             end
         elseif not state.boss_dead[zone.id] and state.unlocked < zone.index
-            and level_name == zone.boss_level then
+            and zone_active(zone) and level_name == zone.boss_level then
             local retry = next_spawn_at[zone.id] or 0
             if current >= retry then spawn_boss(zone) end
         end
@@ -617,14 +641,16 @@ end
 function get_boss_targets()
     local result = {}
     for _, zone in ipairs(ZONES) do
-        result[#result + 1] = {
-            section = zone.boss_section,
-            name = zone.name,
-            name_id = "roguelike_zone_" .. zone.id,
-            boss_level = zone.boss_level,
-            border_sections = zone.boss_border,
-            level = zone.level,
-        }
+        if zone_active(zone) then
+            result[#result + 1] = {
+                section = zone.boss_section,
+                name = zone.name,
+                name_id = "roguelike_zone_" .. zone.id,
+                boss_level = zone.boss_level,
+                border_sections = zone.boss_border,
+                level = zone.level,
+            }
+        end
     end
     return result
 end

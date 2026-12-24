@@ -2,9 +2,30 @@
 -- El jefe y la horda solo aparecen cuando la campaña está desbloqueada.
 -- El estado pertenece a la run y se guarda sin IDs de objetos.
 
-local FINAL_LEVEL = "l12_stancia_2"
 local FINAL_BOSS_SECTION = "rl_final_boss_monolith"
-local FINAL_CAMP_NAME = "aes2_monolith_camp1"
+
+-- El encuentro final depende del modo de campaña (fijado en la run):
+-- full  -> Chernóbil (l12_stancia_2); short -> Bar (l05_bar).
+-- En Bar el campamento no existe: camp_point() usa su punto de respaldo
+-- (22 m frente al actor) hasta definir puntos de spawn específicos del mapa.
+local MODE_FINAL = {
+    full  = { level = "l12_stancia_2", camp = "aes2_monolith_camp1", place = "Chernóbil" },
+    short = { level = "l05_bar", camp = "bar_monolith_camp1", place = "Bar" },
+}
+local function core_campaign_mode()
+    if not roguelike_core or type(roguelike_core.get_state) ~= "function" then
+        return "full"
+    end
+    local ok, value = pcall(roguelike_core.get_state)
+    if ok and type(value) == "table" then
+        local m = value.campaign_mode
+        if m == "short" or m == "full" then return m end
+    end
+    return "full"
+end
+local function final_config()
+    return MODE_FINAL[core_campaign_mode()] or MODE_FINAL.full
+end
 
 -- Ocho monolitas: cuatro regulares y cuatro elitarias. El jefe final se crea
 -- solamente si todo el grupo pudo crearse, igual que en los mini-jefes.
@@ -162,7 +183,7 @@ local function final_zone_unlocked()
     if not roguelike_campaign or type(roguelike_campaign.is_level_locked) ~= "function" then
         return false
     end
-    local ok, locked = pcall(roguelike_campaign.is_level_locked, FINAL_LEVEL)
+    local ok, locked = pcall(roguelike_campaign.is_level_locked, final_config().level)
     return ok and locked == false
 end
 
@@ -195,6 +216,7 @@ end
 
 local function camp_point()
     -- El campamento es un objeto real del nivel; no hace falta fijar coordenadas.
+    local camp_name = final_config().camp
     if db and db.storage then
         for _, st in pairs(db.storage) do
             local obj = st and st.object
@@ -202,7 +224,7 @@ local function camp_point()
                 local name, section
                 pcall(function() name = obj:name() end)
                 pcall(function() section = obj:section() end)
-                if name == FINAL_CAMP_NAME or section == FINAL_CAMP_NAME then
+                if name == camp_name or section == camp_name then
                     local ok, pos, lvid, gvid = pcall(function()
                         return obj:position(), obj:level_vertex_id(), obj:game_vertex_id()
                     end)
@@ -300,9 +322,9 @@ local function spawn_final_group()
     state.spawned = true
     force_group_online(group_ids)
     next_spawn_at = 0
-    announce("La horda de Monolito ha aparecido en Chernóbil. Derrota a su líder.")
+    announce("La horda de Monolito ha aparecido en " .. final_config().place .. ". Derrota a su líder.")
     log("encuentro final spawneado; jefe_id=%s; monolitas=%d; camp=%s",
-        tostring(boss.id), #HORDE_SECTIONS, tostring(FINAL_CAMP_NAME))
+        tostring(boss.id), #HORDE_SECTIONS, tostring(final_config().camp))
     return true
 end
 
@@ -312,10 +334,10 @@ local function mark_final_dead()
     if state.dead then return end
     state.dead = true
     state.spawned = true
-    announce("Victoria. Has derrotado al líder de Monolito en Chernóbil.")
+    announce("Victoria. Has derrotado al líder de Monolito en " .. final_config().place .. ".")
     pcall(function()
         if actor_menu and type(actor_menu.set_msg) == "function" then
-            actor_menu.set_msg(1, "Roguelike completado: Chernóbil liberado", 10)
+            actor_menu.set_msg(1, "Roguelike completado: " .. final_config().place .. " liberado", 10)
         end
     end)
     log("victoria final registrada; semilla=%d", state.seed)
@@ -334,7 +356,7 @@ local function update_final(current)
         return
     end
 
-    if current_level() ~= FINAL_LEVEL or not unlocked then return end
+    if current_level() ~= final_config().level or not unlocked then return end
 
     -- Si el grupo fue creado antes y el objeto ya no existe, la run guardada
     -- no debe generar una segunda horda ni dejar el final sin resolver.
@@ -376,18 +398,20 @@ end
 -- Metadatos para la misión principal. El objetivo final solo se selecciona
 -- después de los 7 mini-jefes fronterizos; el estado real sigue aquí.
 function get_final_boss_target()
+    local cfg_final = final_config()
+    local border = { cfg_final.camp }
+    if core_campaign_mode() == "full" then
+        border[#border + 1] = "aes_level_changer_to_aes2"
+        border[#border + 1] = "aes_space_restrictor_to_aes2"
+    end
     return {
         section = FINAL_BOSS_SECTION,
         name = "Jefe final de Monolito",
         name_id = "roguelike_final_boss",
-        boss_level = FINAL_LEVEL,
-        level = FINAL_LEVEL,
+        boss_level = cfg_final.level,
+        level = cfg_final.level,
         final = true,
-        border_sections = {
-            FINAL_CAMP_NAME,
-            "aes_level_changer_to_aes2",
-            "aes_space_restrictor_to_aes2",
-        },
+        border_sections = border,
     }
 end
 

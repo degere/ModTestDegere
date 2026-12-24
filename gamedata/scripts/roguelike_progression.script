@@ -251,6 +251,14 @@ function on_npc_death(victim, who)
     if not st.active then return end
 
     local gained = xp_for_npc(victim)
+    -- Modo corto: hay menos zonas que recorrer; se otorgan más XP para
+    -- llegar al nivel 50 a tiempo (multiplicador inicial, a balancear).
+    local mode_ok, campaign_mode = pcall(function()
+        return roguelike_core.get_state().campaign_mode
+    end)
+    if mode_ok and campaign_mode == "short" then
+        gained = math.max(1, math.floor(gained * 1.5))
+    end
     st.xp = st.xp + gained
 
     -- Metagame: la XP total del personaje del roster persiste entre runs

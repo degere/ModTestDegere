@@ -29,6 +29,7 @@ local state = {
     modifiers   = {},     -- pila de modifiers aplicados (nombres)
     class       = nil,    -- clase del personaje del roster ("pistol"|"shotgun"|"rifle")
     run_id      = "",     -- identificador único para localizar los saves de esta run
+    campaign_mode = "full", -- full | short; se fija en new_run y persiste en la run
 }
 
 -- ---------------------------------------------------------------------------
@@ -40,6 +41,7 @@ local cfg = {
     fixed_seed         = 1337,
     max_attempts       = 0,         -- 0 = ilimitado
     allow_second_wind  = false,     -- 1 oportunidad extra por run
+    campaign_mode      = "full",    -- full | short (se fija al crear la run)
 }
 
 local function load_config()
@@ -73,6 +75,9 @@ local function load_config()
 
     local sw_v       = try(function() return ini:r_bool("core", "allow_second_wind") end)
     if sw_v ~= nil then cfg.allow_second_wind = sw_v end
+
+    local cm_v       = try(function() return ini:r_string("core", "campaign_mode") end)
+    if cm_v == "full" or cm_v == "short" then cfg.campaign_mode = cm_v end
 end
 
 -- ---------------------------------------------------------------------------
@@ -191,6 +196,8 @@ function new_run(seed)
     state.points    = 0
     state.modifiers = {}
     state.class     = nil -- roguelike_run.read_mode la fija tras leer la casilla
+    -- El modo de campaña se fija al crear la run y no cambia a mitad de partida.
+    state.campaign_mode = cfg.campaign_mode
     seed_rng(state.seed)
     log("nueva run iniciada, semilla=%d", state.seed)
     return state.seed
@@ -233,6 +240,8 @@ end
 function restart_after_death(new_seed)
     local was_active = state.active
     if new_seed == true then
+        -- Semilla nueva = run nueva: el modo de campaña se relee de la config.
+        state.campaign_mode = cfg.campaign_mode
         local old_seed = state.seed
         state.seed = generate_random_seed()
         if state.seed == old_seed then
@@ -281,6 +290,7 @@ function get_state()
         modifiers = state.modifiers,
         class     = state.class,
         run_id    = state.run_id,
+        campaign_mode = state.campaign_mode,
         version   = MOD_VERSION,
     }
 end
@@ -298,6 +308,8 @@ function set_state(s)
     state.class     = s.class
     -- Los guardados antiguos no tienen run_id: se identifican por seed/clase.
     state.run_id    = s.run_id or ""
+    -- Los guardados creados antes de campaign_mode usan el modo completo.
+    state.campaign_mode = (s.campaign_mode == "short") and "short" or "full"
     seed_rng(state.seed)
 end
 
