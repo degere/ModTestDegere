@@ -265,9 +265,9 @@ local function roll_tier(ceiling)
     if ceiling <= 1 then return 1 end
     -- p(top) crece con el techo: T2->25%, T3->35%, T4->45%, T5->55%
     local p_top = 0.15 + ceiling * 0.08
-    if math.random() < p_top then return ceiling end
+    if roguelike_core.flow_float("loot") < p_top then return ceiling end
     -- si no, uniforme entre 1 y techo-1
-    return math.random(1, ceiling - 1)
+    return roguelike_core.flow_int("loot", 1, ceiling - 1)
 end
 
 -- ---------------------------------------------------------------------------
@@ -307,7 +307,7 @@ local function pick_bonus_chip(actor_level, comm, difficulty)
     if enemy_ceiling > ceiling then ceiling = enemy_ceiling end
     local tier = roll_tier(ceiling)
     if tier < 2 then tier = 2 end
-    local base = CHIPS[roguelike_core.rng_int(1, #CHIPS)]
+    local base = CHIPS[roguelike_core.flow_int("loot", 1, #CHIPS)]
     local t = tier
     while t >= 2 do
         local s = chip_section_at(base, t)
@@ -408,7 +408,7 @@ local function pick_boss_weapon()
         log("mini-jefe: ninguna arma del pool existe en system.ltx")
         return nil
     end
-    return valid[math.random(#valid)]
+    return valid[roguelike_core.flow_int("loot", 1, #valid)]
 end
 
 local function drop_boss_weapon(victim, pos, lvi, gvi)
@@ -472,7 +472,7 @@ end
 local function weighted_pick(table)
     local total = 0
     for _, e in ipairs(table) do total = total + e.w end
-    local roll = math.random() * total
+    local roll = roguelike_core.flow_float("loot") * total
     for _, e in ipairs(table) do
         roll = roll - e.w
         if roll <= 0 then return e.s end
@@ -526,10 +526,10 @@ end
 
 local function drop_small_ammo(pos, lvi, gvi, parent, comm, is_mutant)
     local pool = ammo_pool(comm, is_mutant)
-    local sec = pool[math.random(#pool)]
+    local sec = pool[roguelike_core.flow_int("loot", 1, #pool)]
     local min_rounds = is_mutant and cfg.mutant_ammo_rounds_min or cfg.ammo_rounds_min
     local max_rounds = is_mutant and cfg.mutant_ammo_rounds_max or cfg.ammo_rounds_max
-    local rounds = math.random(math.floor(min_rounds), math.floor(max_rounds))
+    local rounds = roguelike_core.flow_int("loot", math.floor(min_rounds), math.floor(max_rounds))
     local obj = safe_create(sec, pos, lvi, gvi, parent)
     if obj then
         pcall(function() obj.a_elapsed = rounds end)
@@ -538,12 +538,12 @@ local function drop_small_ammo(pos, lvi, gvi, parent, comm, is_mutant)
 
     -- El paquete extra queda desactivado con la configuración confirmada.
     -- Los mutantes siempre usan su cantidad pequeña, sin segundos paquetes.
-    if not is_mutant and math.random() < cfg.ammo_extra_chance and #pool > 1 then
-        local sec2 = pool[math.random(#pool)]
+    if not is_mutant and roguelike_core.flow_float("loot") < cfg.ammo_extra_chance and #pool > 1 then
+        local sec2 = pool[roguelike_core.flow_int("loot", 1, #pool)]
         if sec2 ~= sec then
             local obj2 = safe_create(sec2, pos, lvi, gvi, parent)
             if obj2 then
-                local rounds2 = math.random(math.floor(cfg.ammo_extra_rounds_min), math.floor(cfg.ammo_extra_rounds_max))
+                local rounds2 = roguelike_core.flow_int("loot", math.floor(cfg.ammo_extra_rounds_min), math.floor(cfg.ammo_extra_rounds_max))
                 pcall(function() obj2.a_elapsed = rounds2 end)
                 log("balas extra: %s x%d", sec2, rounds2)
             end
@@ -600,7 +600,7 @@ function on_npc_death(victim, who)
     -- =========================================================
     local is_mutant = is_mut or (not is_stalker and mutant_key(victim) ~= nil)
     local chance = cfg.base_chance + (lvl - 1) * cfg.level_bonus
-    if math.random() <= chance then
+    if roguelike_core.flow_float("loot") <= chance then
         local section = nil
         local mkey = not is_stalker and mutant_key(victim) or nil
         if is_mutant then
@@ -613,7 +613,7 @@ function on_npc_death(victim, who)
         local created = safe_create(section, pos, lvi, gvi, parent)
 
         -- 2a tirada en niveles altos
-        if created and lvl >= cfg.high_level and math.random() < cfg.high_chance then
+        if created and lvl >= cfg.high_level and roguelike_core.flow_float("loot") < cfg.high_chance then
             local section2
             if is_mutant then
                 section2 = weighted_pick((mkey and MUTANT_PARTS[mkey]) or MUTANT_PARTS_DEFAULT)
@@ -640,11 +640,11 @@ function on_npc_death(victim, who)
     local high_max = math.max(0, math.floor(cfg.chip_high_max))
 
     -- 1) Chips T1: siempre uno y hasta 4 según la dificultad.
-    local t1_rolls = 1 + roguelike_core.rng_int(0, difficulty - 1)
+    local t1_rolls = 1 + roguelike_core.flow_int("loot", 0, difficulty - 1)
     if t1_rolls > t1_max then t1_rolls = t1_max end
     local t1_dropped = 0
     for i = 1, t1_rolls do
-        local base_chip = CHIPS[roguelike_core.rng_int(1, #CHIPS)]
+        local base_chip = CHIPS[roguelike_core.flow_int("loot", 1, #CHIPS)]
         if safe_create(base_chip, pos, lvi, gvi, chip_parent) then
             t1_dropped = t1_dropped + 1
             log("chip T1 %d/%d: %s (dificultad %d, faccion %s)",
@@ -670,7 +670,7 @@ function on_npc_death(victim, who)
     -- engine y hace visible la probabilidad efectiva en el log.
     local high_dropped = 0
     for i = 1, high_rolls do
-        local chip_roll = roguelike_core.rng_int(1, 10000)
+        local chip_roll = roguelike_core.flow_int("loot", 1, 10000)
         local chip_threshold = math.floor(p_high * 10000)
         if chip_roll_samples < 5 then
             log("chip roll sample: p=%.3f roll=%d threshold=%d difficulty=%d",
@@ -690,7 +690,7 @@ function on_npc_death(victim, who)
             elseif t1_dropped < t1_max then
                 -- Si faltan secciones de tiers, el bonus se convierte en T1 extra,
                 -- siempre respetando el tope de 4 T1.
-                local fallback = CHIPS[roguelike_core.rng_int(1, #CHIPS)]
+                local fallback = CHIPS[roguelike_core.flow_int("loot", 1, #CHIPS)]
                 if safe_create(fallback, pos, lvi, gvi, chip_parent) then
                     t1_dropped = t1_dropped + 1
                     log("chip T1 extra por bonus: %s", fallback)

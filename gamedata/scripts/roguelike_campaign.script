@@ -161,6 +161,22 @@ local ESCORT_SECTIONS = {
 }
 local ESCORT_RADIUS = 3.0
 
+-- Variantes de escolta por zona (F4.2): la semilla + zona eligen de forma
+-- determinística (world_roll), sin depender del orden de las tiradas.
+-- Derivadas de la composición base: 2 regulares + 2 élite.
+local function escort_sections(zone)
+    local base = ESCORT_SECTIONS[zone.boss_section]
+    if not base then return nil, 0 end
+    local regular, elite = base[1], base[3]
+    local variants = {
+        { regular, regular, elite, elite },   -- base: 2 + 2
+        { regular, elite, elite, elite },     -- difícil: 1 + 3
+        { regular, regular, regular, elite }, -- fácil: 3 + 1
+    }
+    local idx = roguelike_core.world_roll(zone.id, "escort", 0, 1, #variants)
+    return variants[idx], idx
+end
+
 local route_targets = {}
 local route_map_loaded = false
 local function rebuild_route_targets()
@@ -573,7 +589,9 @@ local function spawn_boss(zone)
     end
 
     -- Primero el grupo completo; el jefe solo se crea si los 4 guardias existen.
-    local guard_ids = spawn_escort_group(pos, lvid, gvid, ESCORT_SECTIONS[zone.boss_section])
+    -- La escolta usa la variante determinística de la zona (semilla + zona).
+    local escort, escort_variant = escort_sections(zone)
+    local guard_ids = spawn_escort_group(pos, lvid, gvid, escort)
     if not guard_ids then
         log("no se pudo spawnear la escolta de 4 guardias; zona=%s; reintento en 2 s", zone.id)
         next_spawn_at[zone.id] = now() + 2000
@@ -599,8 +617,8 @@ local function spawn_boss(zone)
     pcall(function() level_name = level.name() end)
     pcall(function() online = se.online end)
     pcall(function() forced = se.sim_forced_online end)
-    log("mini-jefe spawneado con 4 guardias; zona=%s id=%s pos=(%s,%s,%s) lvid=%s gvid=%s actor_level=%s online=%s forced=%s",
-        zone.id, tostring(se.id), tostring(pos.x), tostring(pos.y), tostring(pos.z),
+    log("mini-jefe spawneado con 4 guardias; zona=%s variante_escolta=%d id=%s pos=(%s,%s,%s) lvid=%s gvid=%s actor_level=%s online=%s forced=%s",
+        zone.id, escort_variant, tostring(se.id), tostring(pos.x), tostring(pos.y), tostring(pos.z),
         tostring(lvid), tostring(gvid), tostring(level_name), tostring(online), tostring(forced))
 end
 

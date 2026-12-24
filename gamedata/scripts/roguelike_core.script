@@ -30,6 +30,8 @@ local state = {
     class       = nil,    -- clase del personaje del roster ("pistol"|"shotgun"|"rifle")
     run_id      = "",     -- identificador único para localizar los saves de esta run
     campaign_mode = "full", -- full | short; se fija en new_run y persiste en la run
+    flows = {},           -- estados de los flujos de RNG (world/waves/loot)
+    flows_seed = 0,       -- semilla con la que se inicializaron los flujos
 }
 
 -- ---------------------------------------------------------------------------
@@ -151,6 +153,78 @@ function rng_choice(tbl)
 end
 
 -- ---------------------------------------------------------------------------
+-- Flujos de RNG independientes (F4.2: variedad con semilla)
+-- Cada flujo (world/waves/loot) tiene su propio estado Park-Miller derivado de
+-- la semilla de la run: las tiradas de un flujo no alteran los otros. El estado
+-- se persiste en la run para que guardar/cargar continúe la misma secuencia.
+-- ---------------------------------------------------------------------------
+local FLOW_NAMES = { world = true, waves = true, loot = true }
+local FLOW_INDEX = { world = 1, waves = 2, loot = 3 }
+
+local function flow_seed(flow_name)
+    local s = (state.seed % 2147483646) + 1
+    for _ = 1, (FLOW_INDEX[flow_name] or 0) do
+        s = (s * RNG_MULTIPLIER) % RNG_MODULUS
+        if s == 0 then s = 1 end
+    end
+    return s
+end
+
+local function ensure_flows()
+    if state.seed <= 0 then return end
+    if state.flows_seed == state.seed and state.flows and next(state.flows) ~= nil then
+        return
+    end
+    state.flows = {}
+    for name in pairs(FLOW_NAMES) do
+        state.flows[name] = flow_seed(name)
+    end
+    state.flows_seed = state.seed
+end
+
+local function flow_next(flow_name)
+    ensure_flows()
+    local s = state.flows[flow_name] or flow_seed(flow_name)
+    s = (s * RNG_MULTIPLIER) % RNG_MODULUS
+    if s == 0 then s = 1 end
+    state.flows[flow_name] = s
+    return s
+end
+
+function flow_int(flow_name, min, max)
+    local span = max - min + 1
+    if span <= 0 then return min end
+    return min + (flow_next(flow_name) % span)
+end
+
+function flow_float(flow_name)
+    return flow_next(flow_name) / RNG_MODULUS
+end
+
+function flow_choice(flow_name, tbl)
+    if #tbl == 0 then return nil end
+    return tbl[flow_int(flow_name, 1, #tbl)]
+end
+
+-- Tirada de mundo independiente del orden: el valor depende solo de
+-- semilla + zona + tipo de decisión + sal, no del estado secuencial.
+function world_roll(zone, kind, salt, min, max)
+    ensure_flows()
+    local h = state.seed
+    local function mix(v)
+        h = (h * RNG_MULTIPLIER + v) % RNG_MODULUS
+        if h == 0 then h = 1 end
+    end
+    mix(tonumber(salt) or 0)
+    local zs, ks = tostring(zone), tostring(kind)
+    for i = 1, #zs do mix(string.byte(zs, i)) end
+    for i = 1, #ks do mix(string.byte(ks, i)) end
+    local span = max - min + 1
+    if span <= 0 then return min end
+    return min + (h % span)
+end
+
+-- ---------------------------------------------------------------------------
 -- API pública
 -- ---------------------------------------------------------------------------
 -- El API nativa add_weapon_recoil suma radians sin clamp. Estos setters de
@@ -198,6 +272,8 @@ function new_run(seed)
     state.class     = nil -- roguelike_run.read_mode la fija tras leer la casilla
     -- El modo de campaña se fija al crear la run y no cambia a mitad de partida.
     state.campaign_mode = cfg.campaign_mode
+    state.flows = {}
+    state.flows_seed = 0
     seed_rng(state.seed)
     log("nueva run iniciada, semilla=%d", state.seed)
     return state.seed
@@ -229,6 +305,8 @@ function reset_after_death()
     state.xp = 0
     state.points = 0
     state.modifiers = {}
+    state.flows = {}
+    state.flows_seed = 0
     seed_rng(state.seed)
     log("progresión de run reiniciada; intento=%d semilla=%d", state.attempt, state.seed)
     return true
@@ -267,6 +345,8 @@ function restart_after_death(new_seed)
     state.xp = 0
     state.points = 0
     state.modifiers = {}
+    state.flows = {}
+    state.flows_seed = 0
     seed_rng(state.seed)
     log("run reiniciada desde el menú de muerte; intento=%d semilla=%d nueva_semilla=%s",
         state.attempt, state.seed, tostring(new_seed == true))
@@ -291,6 +371,8 @@ function get_state()
         class     = state.class,
         run_id    = state.run_id,
         campaign_mode = state.campaign_mode,
+        flows     = state.flows,
+        flows_seed = state.flows_seed,
         version   = MOD_VERSION,
     }
 end
@@ -310,6 +392,10 @@ function set_state(s)
     state.run_id    = s.run_id or ""
     -- Los guardados creados antes de campaign_mode usan el modo completo.
     state.campaign_mode = (s.campaign_mode == "short") and "short" or "full"
+    -- Flujos de RNG: si la save los trae, se restauran; si no, se reinician
+    -- desde la semilla en el próximo uso (ensure_flows).
+    state.flows = s.flows or {}
+    state.flows_seed = s.flows_seed or 0
     seed_rng(state.seed)
 end
 

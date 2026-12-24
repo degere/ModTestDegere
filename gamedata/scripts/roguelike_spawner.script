@@ -15,7 +15,7 @@
         * el squad original es hostil (bandit/renegade/zombied/monolith/.../
           monster*).
       La sustitucion depende de la tabla LEVEL_WAVES del nivel de run y usa el
-      PRNG de la run (roguelike_core.rng_int), asi dos runs con la misma semilla
+      PRNG de la run (roguelike_core.flow_int "waves"), asi dos runs con la misma semilla
       reciben la misma mezcla. Los squads alternativos estan en
       configs/misc/squad_descr/squad_descr_roguelike.ltx (rl_wave_*).
 
@@ -150,7 +150,7 @@ end
 
 local function pick_wave_section(profile)
     if not profile or not profile.sections or #profile.sections == 0 then return nil end
-    return profile.sections[roguelike_core.rng_int(1, #profile.sections)]
+    return profile.sections[roguelike_core.flow_int("waves", 1, #profile.sections)]
 end
 
 local function wave_interval_for_level(lvl)
@@ -178,7 +178,7 @@ end
 
 -- Devuelve el squad de la tabla para el nivel actual (o nil = dejar el vanilla).
 local function pick_replacement(sq_id, faction)
-    if roguelike_core.rng_int(1, 100) > cfg.replace_chance * 100 then return nil end
+    if roguelike_core.flow_int("waves", 1, 100) > cfg.replace_chance * 100 then return nil end
     return pick_wave_section(wave_profile_for_level(actor_level()))
 end
 
