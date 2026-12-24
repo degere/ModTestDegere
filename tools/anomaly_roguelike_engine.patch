@@ -1,0 +1,509 @@
+diff --git a/src/xrEngine/xrEngine.vcxproj b/src/xrEngine/xrEngine.vcxproj
+index 4ff89ae..b3f96c4 100644
+--- a/src/xrEngine/xrEngine.vcxproj
++++ b/src/xrEngine/xrEngine.vcxproj
+@@ -401,7 +401,7 @@
+       <AdditionalLibraryDirectories>$(OutDir)$(Platform)\Release\;$(SolutionDir)3rd party\luajit-2\src\;$(XRAY_16X_LIBS)OpenAutomate\libraries;$(SolutionDir)..\lib\$(Platform)\Release;$(SolutionDir)$(Platform)\Release;$(xrSdkDir)libraries\x64;$(xrLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+       <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
+       <ImportLibrary>$(xrLibDir)$(TargetName).lib</ImportLibrary>
+-      <AdditionalOptions>/ignore:4099 /LTCG:INCREMENTAL</AdditionalOptions>
++      <AdditionalOptions>/ignore:4099 /LTCG</AdditionalOptions>
+       <GenerateDebugInformation>true</GenerateDebugInformation>
+       <OptimizeReferences>true</OptimizeReferences>
+       <EnableCOMDATFolding>true</EnableCOMDATFolding>
+diff --git a/src/xrGame/Actor.cpp b/src/xrGame/Actor.cpp
+index d571f31..f7d61b9 100644
+--- a/src/xrGame/Actor.cpp
++++ b/src/xrGame/Actor.cpp
+@@ -865,6 +865,10 @@ void CActor::HitSignal(float perc, Fvector& vLocalDir, CObject* who, s16 element
+ void start_tutorial(LPCSTR name);
+ extern BOOL firstPersonDeath;
+ 
++// Roguelike activa este flag para reemplazar el tutorial vanilla de Game Over
++// por su propio diálogo de nueva run. El valor se controla por consola.
++BOOL g_roguelikeDeathMenu = FALSE;
++
+ void CActor::Die(CObject* who)
+ {
+ #ifdef HOLDERCUSTOM_NEW
+@@ -978,7 +982,8 @@ void CActor::Die(CObject* who)
+ 		else
+ 			cam_Set(eacFreeLook);
+ 
+-		CurrentGameUI()->HideShownDialogs();
++		if (!g_roguelikeDeathMenu)
++			CurrentGameUI()->HideShownDialogs();
+ 
+ 		/* avo: attempt to set camera on timer */
+ 		/*CTimer T;
+@@ -998,7 +1003,8 @@ void CActor::Die(CObject* who)
+ 		}*/
+ 		/* avo: end */
+ 
+-		start_tutorial("game_over");
++		if (!g_roguelikeDeathMenu)
++			start_tutorial("game_over");
+ 	}
+ 	else
+ 	{
+@@ -1011,6 +1017,13 @@ void CActor::Die(CObject* who)
+ 	xr_delete(m_sndShockEffector);
+ }
+ 
++void CActor::ReviveForRoguelike()
++{
++	CEntity::ReviveForRoguelike();
++	cam_Set(eacFirstEye);
++	initFPCam();
++}
++
+ void CActor::SwitchOutBorder(bool new_border_state)
+ {
+ 	if (new_border_state)
+diff --git a/src/xrGame/Actor.h b/src/xrGame/Actor.h
+index 9995798..4bd14ce 100644
+--- a/src/xrGame/Actor.h
++++ b/src/xrGame/Actor.h
+@@ -197,6 +197,7 @@ public:
+ 
+ 	virtual void set_actor_box_y_offset(u32 box_num, float offset);
+ 	virtual void Die(CObject* who);
++	void ReviveForRoguelike();
+ 	virtual void Hit(SHit* pHDS);
+ 	virtual void PHHit(SHit& H);
+ 	virtual void HitSignal(float P, Fvector& vLocalDir, CObject* who, s16 element);
+diff --git a/src/xrGame/Entity.cpp b/src/xrGame/Entity.cpp
+index 60c38bd..565f37c 100644
+--- a/src/xrGame/Entity.cpp
++++ b/src/xrGame/Entity.cpp
+@@ -89,6 +89,20 @@ void CEntity::Die(CObject* who)
+ 		Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);
+ }
+ 
++void CEntity::ReviveForRoguelike()
++{
++	SetfHealth(GetMaxHealth());
++	m_level_death_time = 0;
++	m_game_death_time = 0;
++	m_killer_id = ALife::_OBJECT_ID(-1);
++	if (!m_registered_member && g_pGameLevel)
++	{
++		m_registered_member = true;
++		Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).register_member(this);
++		++Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).m_dwAliveCount;
++	}
++}
++
+ //обновление состояния
+ float CEntity::CalcCondition(float hit)
+ {
+diff --git a/src/xrGame/Entity.h b/src/xrGame/Entity.h
+index 0488a3c..1ed218a 100644
+--- a/src/xrGame/Entity.h
++++ b/src/xrGame/Entity.h
+@@ -109,6 +109,7 @@ public:
+ 	virtual void HitImpulse(float P, Fvector& vWorldDir, Fvector& vLocalDir) = 0;
+ 
+ 	virtual void Die(CObject* who);
++	void ReviveForRoguelike();
+ 	//			void			KillEntity			(CObject* who);
+ 	void KillEntity(u16 whoID, BOOL bypass_actor_check = FALSE);
+ 
+diff --git a/src/xrGame/Weapon.h b/src/xrGame/Weapon.h
+index c8bf12f..68a98d1 100644
+--- a/src/xrGame/Weapon.h
++++ b/src/xrGame/Weapon.h
+@@ -903,6 +903,30 @@ public:
+ 		misfireStartCondition = val;
+ 	};
+ 
++	// === Script API para mods (roguelike chips) ===
++	void SetMisfireStartProbability(float val) { misfireStartProbability = val; }
++	float GetMisfireStartProbability() const { return misfireStartProbability; }
++	void SetMisfireEndProbability(float val) { misfireEndProbability = val; }
++	float GetMisfireEndProbability() const { return misfireEndProbability; }
++	void script_add_hit_power(float delta) {
++		SetHitPower(GetHitPower() + delta);
++		SetHitPowerCritical(GetHitPowerCritical() + delta);
++	}
++	float script_get_hit_power() { return GetHitPower(); }
++	void script_set_rpm(float rpm) { if (rpm > 0.0f) SetRealRPM(rpm); }
++	float script_get_rpm() const { return RealRPMScript(); }
++	void script_set_dispersion(float val) { SetFireDispersionScript(val); }
++	float script_get_dispersion() const { return GetFireDispersionScript(); }
++	void script_add_recoil(float delta) {
++		cam_recoil.Dispersion += delta;
++		zoom_cam_recoil.Dispersion += delta;
++	}
++	void script_set_bullet_speed(float val) { SetBulletSpeed(val); }
++	float script_get_bullet_speed() { return GetBulletSpeed(); }
++	void script_add_mag_size(int delta) {
++		SetAmmoMagSize(GetAmmoMagSize() + delta);
++	}
++
+ 	void SetMisfireEndCondition(float val)
+ 	{
+ 		misfireEndCondition = val;
+diff --git a/src/xrGame/WeaponMagazined.cpp b/src/xrGame/WeaponMagazined.cpp
+index ec71ae9..9471ca5 100644
+--- a/src/xrGame/WeaponMagazined.cpp
++++ b/src/xrGame/WeaponMagazined.cpp
+@@ -751,6 +751,14 @@ void CWeaponMagazined::state_Fire(float dt)
+ 		}
+ 
+ 		CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
++		// Durante la muerte o el cambio de nivel el arma puede quedar con un
++		// padre que ya no es un inventory owner. No dereferenciarlo: el estado
++		// de fuego debe cancelarse sin tocar al actor destruido.
++		if (!io)
++		{
++			StopShooting();
++			return;
++		}
+ 		if (NULL == io->inventory().ActiveItem())
+ 		{
+ 			Log("current_state", GetState());
+@@ -763,6 +771,11 @@ void CWeaponMagazined::state_Fire(float dt)
+ 		}
+ 
+ 		CEntity* E = smart_cast<CEntity*>(H_Parent());
++		if (!E)
++		{
++			StopShooting();
++			return;
++		}
+ 		E->g_fireParams(this, p1, d);
+ 
+ 		if (!E->g_stateFire())
+diff --git a/src/xrGame/console_commands.cpp b/src/xrGame/console_commands.cpp
+index ffe0960..9985a0e 100644
+--- a/src/xrGame/console_commands.cpp
++++ b/src/xrGame/console_commands.cpp
+@@ -149,6 +149,7 @@ extern BOOL npc_dont_drop_weapons_on_death; // Verdatim
+ 
+ //demonized: new console vars
+ extern BOOL firstPersonDeath;
++extern BOOL g_roguelikeDeathMenu;
+ extern BOOL pseudogiantCanDamageObjects;
+ extern BOOL use_english_text_for_missing_translations;
+ namespace crash_saving {
+@@ -3258,6 +3259,8 @@ void CCC_RegisterCommands()
+ 
+ 	//First Person Death
+ 	CMD4(CCC_Integer, "first_person_death", &firstPersonDeath, 0, 1);
++	// Roguelike: el mod muestra su propio menú al morir y debe conservar el diálogo.
++	CMD4(CCC_Integer, "roguelike_death_menu", &g_roguelikeDeathMenu, 0, 1);
+ 	CMD1(CCC_FPDDirectionOffset, "first_person_death_direction_offset");
+ 	CMD1(CCC_FPDPositionOffset, "first_person_death_position_offset");
+ 	CMD4(CCC_Integer, "first_person_death_position_smoothing", &firstPersonDeathPositionSmoothing, 1, 30);
+diff --git a/src/xrGame/script_game_object.h b/src/xrGame/script_game_object.h
+index 5527f64..832e34e 100644
+--- a/src/xrGame/script_game_object.h
++++ b/src/xrGame/script_game_object.h
+@@ -1089,6 +1089,7 @@ public:
+ 	_DECLARE_FUNCTION14(cast_Explosive, CExplosive);
+ 
+ 	void SetHealthEx(float hp); //AVO
++	void ReviveForRoguelike();
+ 	float GetLuminocityHemi();
+ 	float GetLuminocity();
+ 	bool Use(CScriptGameObject* obj);
+@@ -1142,6 +1143,23 @@ public:
+ 	bool HasUpgrade(LPCSTR upgrade);
+ 	void IterateInstalledUpgrades(const ::luabind::functor<bool>& functor);
+ 	bool WeaponInGrenadeMode();
++
++	// === Script API para mods: stats de arma en runtime (roguelike chips) ===
++	void AddHitPower(float delta);
++	float GetHitPower();
++	void SetWeaponRPM(float rpm);
++	float GetWeaponRPM() const;
++	void SetWeaponDispersion(float val);
++	float GetWeaponDispersion() const;
++	void AddWeaponRecoil(float delta);
++	void SetWeaponMisfire(float start_prob, float end_prob);
++	float GetWeaponMisfireStart() const;
++	float GetWeaponMisfireEnd() const;
++	void SetWeaponBulletSpeed(float val);
++	float GetWeaponBulletSpeed();
++	void AddWeaponMagSize(int delta);
++	void SetWeaponMagSize(int size);
++	int GetWeaponMagSize() const;
+ 	float GetLaunchSpeed();
+ 
+ 	//Car
+diff --git a/src/xrGame/script_game_object4.cpp b/src/xrGame/script_game_object4.cpp
+index 015271f..115a946 100644
+--- a/src/xrGame/script_game_object4.cpp
++++ b/src/xrGame/script_game_object4.cpp
+@@ -456,6 +456,12 @@ void CScriptGameObject::SetHealthEx(float hp)
+ 	obj->SetfHealth(hp);
+ }
+ 
++void CScriptGameObject::ReviveForRoguelike()
++{
++	CActor* actor = smart_cast<CActor*>(&object());
++	if (actor) actor->ReviveForRoguelike();
++}
++
+ //-AVO
+ 
+ // AVO: Credits: KD
+diff --git a/src/xrGame/script_game_object_inventory_owner.cpp b/src/xrGame/script_game_object_inventory_owner.cpp
+index 75f625b..b0e7a77 100644
+--- a/src/xrGame/script_game_object_inventory_owner.cpp
++++ b/src/xrGame/script_game_object_inventory_owner.cpp
+@@ -2367,6 +2367,104 @@ bool CScriptGameObject::InstallUpgrade(LPCSTR upgrade)
+ 	return ai().alife().inventory_upgrade_manager().upgrade_install(*item, upgrade, false);
+ }
+ 
++// ---------------------------------------------------------------------------
++// Script API para mods: stats de arma en runtime (roguelike chips).
++// Usa los metodos publicos existentes de CWeapon de Anomaly.
++// ---------------------------------------------------------------------------
++void CScriptGameObject::AddHitPower(float delta)
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	if (wpn) wpn->script_add_hit_power(delta);
++}
++
++float CScriptGameObject::GetHitPower()
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	return wpn ? wpn->script_get_hit_power() : 0.0f;
++}
++
++void CScriptGameObject::SetWeaponRPM(float rpm)
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	if (wpn) wpn->script_set_rpm(rpm);
++}
++
++float CScriptGameObject::GetWeaponRPM() const
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	return wpn ? wpn->script_get_rpm() : 0.0f;
++}
++
++void CScriptGameObject::SetWeaponDispersion(float val)
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	if (wpn) wpn->script_set_dispersion(val);
++}
++
++float CScriptGameObject::GetWeaponDispersion() const
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	return wpn ? wpn->script_get_dispersion() : 0.0f;
++}
++
++void CScriptGameObject::AddWeaponRecoil(float delta)
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	if (wpn) wpn->script_add_recoil(delta);
++}
++
++void CScriptGameObject::SetWeaponMisfire(float start_prob, float end_prob)
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	if (wpn)
++	{
++		wpn->SetMisfireStartProbability(start_prob);
++		wpn->SetMisfireEndProbability(end_prob);
++	}
++}
++
++float CScriptGameObject::GetWeaponMisfireStart() const
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	return wpn ? wpn->GetMisfireStartProbability() : 0.0f;
++}
++
++float CScriptGameObject::GetWeaponMisfireEnd() const
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	return wpn ? wpn->GetMisfireEndProbability() : 0.0f;
++}
++
++void CScriptGameObject::SetWeaponBulletSpeed(float val)
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	if (wpn) wpn->script_set_bullet_speed(val);
++}
++
++float CScriptGameObject::GetWeaponBulletSpeed()
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	return wpn ? wpn->script_get_bullet_speed() : 0.0f;
++}
++
++void CScriptGameObject::AddWeaponMagSize(int delta)
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	if (wpn) wpn->script_add_mag_size(delta);
++}
++
++void CScriptGameObject::SetWeaponMagSize(int size)
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	if (wpn) wpn->SetAmmoMagSize(size);
++}
++
++int CScriptGameObject::GetWeaponMagSize() const
++{
++	CWeapon* wpn = smart_cast<CWeapon*>(&object());
++	return wpn ? wpn->GetAmmoMagSize() : 0;
++}
++
+ bool CScriptGameObject::HasUpgrade(LPCSTR upgrade)
+ {
+ 	CInventoryItem* item = smart_cast<CInventoryItem*>(&object());
+diff --git a/src/xrGame/script_game_object_script3.cpp b/src/xrGame/script_game_object_script3.cpp
+index 5167e75..0c7e373 100644
+--- a/src/xrGame/script_game_object_script3.cpp
++++ b/src/xrGame/script_game_object_script3.cpp
+@@ -556,6 +556,7 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
+ 		.def("get_luminocity_hemi", &CScriptGameObject::GetLuminocityHemi)
+ 		.def("get_luminocity", &CScriptGameObject::GetLuminocity)
+ 		.def("set_health_ex", &CScriptGameObject::SetHealthEx)
++		.def("revive_for_roguelike", &CScriptGameObject::ReviveForRoguelike)
+ 		.def("force_set_position", SAFE_WRAP(&CScriptGameObject::ForceSetPosition))
+ 		.def("force_set_angle", SAFE_WRAP(&CScriptGameObject::ForceSetAngle))
+ 		.def("angle", SAFE_WRAP(&CScriptGameObject::Angle))
+@@ -575,6 +576,23 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
+ 		.def("has_upgrade", SAFE_WRAP(&CScriptGameObject::HasUpgrade))
+ 		.def("iterate_installed_upgrades", &CScriptGameObject::IterateInstalledUpgrades)
+ 		.def("weapon_in_grenade_mode", &CScriptGameObject::WeaponInGrenadeMode)
++
++		// Script API para mods: stats de arma en runtime (roguelike chips)
++		.def("add_hit_power", &CScriptGameObject::AddHitPower)
++		.def("get_hit_power", &CScriptGameObject::GetHitPower)
++		.def("set_weapon_rpm", &CScriptGameObject::SetWeaponRPM)
++		.def("get_weapon_rpm", &CScriptGameObject::GetWeaponRPM)
++		.def("set_weapon_dispersion", &CScriptGameObject::SetWeaponDispersion)
++		.def("get_weapon_dispersion", &CScriptGameObject::GetWeaponDispersion)
++		.def("add_weapon_recoil", &CScriptGameObject::AddWeaponRecoil)
++		.def("set_weapon_misfire", &CScriptGameObject::SetWeaponMisfire)
++		.def("get_weapon_misfire_start", &CScriptGameObject::GetWeaponMisfireStart)
++		.def("get_weapon_misfire_end", &CScriptGameObject::GetWeaponMisfireEnd)
++		.def("set_weapon_bullet_speed", &CScriptGameObject::SetWeaponBulletSpeed)
++		.def("get_weapon_bullet_speed", &CScriptGameObject::GetWeaponBulletSpeed)
++		.def("add_weapon_mag_size", &CScriptGameObject::AddWeaponMagSize)
++		.def("set_weapon_mag_size", &CScriptGameObject::SetWeaponMagSize)
++		.def("get_weapon_mag_size", &CScriptGameObject::GetWeaponMagSize)
+ 		.def("get_launch_speed", SAFE_WRAP(&CScriptGameObject::GetLaunchSpeed))
+ 		// For CHudItem
+ 		.def("play_hud_motion", SAFE_WRAP(&CScriptGameObject::PlayHudMotion))
+diff --git a/src/xrGame/ui/UIMotionIcon.cpp b/src/xrGame/ui/UIMotionIcon.cpp
+index 0c6419a..ab2dbe0 100644
+--- a/src/xrGame/ui/UIMotionIcon.cpp
++++ b/src/xrGame/ui/UIMotionIcon.cpp
+@@ -2,7 +2,9 @@
+ #include "UIMainIngameWnd.h"
+ #include "UIMotionIcon.h"
+ #include "UIXmlInit.h"
+-#include "../actor.cpp"
++// GetActorVisibility se define en Actor.cpp. No incluir Actor.cpp aquí:
++// xrGame también lo compila por separado y duplica todos sus símbolos.
++float GetActorVisibility();
+ 
+ const LPCSTR MOTION_ICON_XML = "motion_icon.xml";
+ 
+diff --git a/src/xrServerEntities/xrServer_Objects_ALife_Monsters.cpp b/src/xrServerEntities/xrServer_Objects_ALife_Monsters.cpp
+index 8162d55..11a0ab4 100644
+--- a/src/xrServerEntities/xrServer_Objects_ALife_Monsters.cpp
++++ b/src/xrServerEntities/xrServer_Objects_ALife_Monsters.cpp
+@@ -1067,6 +1067,11 @@ void CSE_ALifeCreatureAbstract::on_death(CSE_Abstract* killer)
+ 	//VERIFY						(!m_game_death_time);
+ 	m_game_death_time = ai().get_alife() ? alife().time_manager().game_time() : Level().GetGameTime();
+ 	fHealth = -1.f;
++
++	// A dead NPC must not keep a stale client snapshot from its alive state.
++	// The actor keeps its snapshot for the roguelike corpse/restart flow.
++	if (!smart_cast<CSE_ALifeCreatureActor*>(this))
++		clear_client_data();
+ }
+ #endif // XRGAME_EXPORTS
+ 
+@@ -1096,6 +1101,11 @@ void CSE_ALifeCreatureAbstract::STATE_Read(NET_Packet& tNetPacket, u16 size)
+ 	if (m_wVersion < 115)
+ 		fHealth /= 100.0f;
+ 
++	// Older saves can contain an alive client snapshot for a dead NPC.
++	// Drop it before CGameObject::net_Spawn tries to deserialize the planner.
++	if (fHealth <= 0.f && !smart_cast<CSE_ALifeCreatureActor*>(this))
++		clear_client_data();
++
+ 	if (m_wVersion < 32)
+ 		visual_read(tNetPacket, m_wVersion);
+ 	o_model = o_torso.yaw;
+@@ -1204,6 +1214,17 @@ void CSE_ALifeCreatureAbstract::set_killer_id(ALife::_OBJECT_ID const killer_id)
+ 	m_killer_id = killer_id;
+ }
+ 
++void CSE_ALifeCreatureAbstract::ReviveForRoguelike()
++{
++	// El autosave de ChangeLevel usa este estado servidor. Dejar health <= 0
++	// aquí produce un actor fantasma al cargar la nueva run.
++	fHealth = 1.f;
++	m_killer_id = u16(-1);
++	m_game_death_time = 0;
++	m_bDeathIsProcessed = false;
++	clear_client_data();
++}
++
+ ////////////////////////////////////////////////////////////////////////////
+ // CSE_ALifeMonsterAbstract
+ ////////////////////////////////////////////////////////////////////////////
+@@ -1446,6 +1467,19 @@ CSE_ALifeCreatureActor::~CSE_ALifeCreatureActor()
+ {
+ }
+ 
++void CSE_ALifeCreatureActor::ReviveForRoguelike()
++{
++	CSE_ALifeCreatureAbstract::ReviveForRoguelike();
++	// También hay que descartar el snapshot de cadáver: si conserva
++	// m_u16NumItems > 1, el cliente vuelve a spawnear el cuerpo muerto.
++	m_u16NumItems = 0;
++	m_BoneDataSize = 0;
++	mstate = 0;
++	accel.set(0.f, 0.f, 0.f);
++	velocity.set(0.f, 0.f, 0.f);
++	m_holderID = u16(-1);
++}
++
+ #ifdef DEBUG
+ bool CSE_ALifeCreatureActor::match_configuration	() const
+ {
+diff --git a/src/xrServerEntities/xrServer_Objects_ALife_Monsters.h b/src/xrServerEntities/xrServer_Objects_ALife_Monsters.h
+index 1112ed9..2b712cc 100644
+--- a/src/xrServerEntities/xrServer_Objects_ALife_Monsters.h
++++ b/src/xrServerEntities/xrServer_Objects_ALife_Monsters.h
+@@ -216,6 +216,7 @@ public:
+ 
+ 	void set_health(float const health_value);
+ 	void set_killer_id(ALife::_OBJECT_ID const killer_id);
++	void ReviveForRoguelike();
+ 
+ 	IC bool g_Alive() const { return (get_health() > 0.f); }
+ 	virtual bool used_ai_locations() const;
+@@ -343,6 +344,7 @@ SERVER_ENTITY_DECLARE_BEGIN3(CSE_ALifeCreatureActor, CSE_ALifeCreatureAbstract,
+ 	///////////////////////////////////////////
+ 	CSE_ALifeCreatureActor(LPCSTR caSection);
+ 	virtual ~CSE_ALifeCreatureActor();
++	void ReviveForRoguelike();
+ 	virtual CSE_Abstract* base();
+ 	virtual const CSE_Abstract* base() const;
+ 	virtual CSE_Abstract* init();
+diff --git a/src/xrServerEntities/xrserver_objects_alife_monsters_script3.cpp b/src/xrServerEntities/xrserver_objects_alife_monsters_script3.cpp
+index 27e28f3..47817c4 100644
+--- a/src/xrServerEntities/xrserver_objects_alife_monsters_script3.cpp
++++ b/src/xrServerEntities/xrserver_objects_alife_monsters_script3.cpp
+@@ -23,6 +23,7 @@ void CSE_ALifeCreatureActor::script_register(lua_State* L)
+ 			CSE_ALifeTraderAbstract,
+ 			CSE_PHSkeleton
+ 		)
++		.def("revive_for_roguelike", &CSE_ALifeCreatureActor::ReviveForRoguelike)
+ 	];
+ }
+ 

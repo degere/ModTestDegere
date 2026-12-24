@@ -59,3 +59,22 @@ arranca `xrEngine.exe` desde ahí.
 Solo para cosas que los scripts Lua no permiten: hooks de render, nuevas
 exportaciones a Lua (`src/xrScriptEngine/`, `src/xrLuaFix/`), física, red.
 Todo lo de lógica de roguelike vive en `gamedata/scripts/`.
+
+## Compilar Anomaly parcheado para Roguelike
+
+El ejecutable publicable no sale de `xray-16`, sino del fork local
+`extern/xray-anomaly`:
+
+```bat
+python tools\apply_anomaly_engine_patch.py
+tools\build_anomaly_final.cmd
+python tools\build_release_package.py
+```
+
+Revisa `VCVARS` y las rutas absolutas de `build_anomaly_final.cmd` antes de
+usarlos en otra máquina. El resultado se guarda en `releases/` con sus
+instrucciones y SHA256. El patch también puede aplicarse con:
+
+```bat
+git -C extern\xray-anomaly apply ..\..\tools\anomaly_roguelike_engine.patch
+```

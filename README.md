@@ -28,17 +28,23 @@ ModTestDegere/
 │   ├── INSTALACION.md          instalar el mod en Anomaly
 │   ├── ARQUITECTURA.md         cómo está organizado el mod
 │   ├── BUILD_ENGINE.md         compilar el motor en Windows
-│   └── INTEGRACION_ANOMALY.md  conectar callbacks con el juego
+│   ├── INTEGRACION_ANOMALY.md  conectar callbacks con el juego
+│   └── REVISION_COMPLETA.md    hallazgos y limitaciones del release
 └── tools/
-    ├── install.ps1             copia gamedata a la carpeta de Anomaly
-    └── uninstall.ps1           revierte la instalación
+    ├── install.ps1             instala con backup
+    ├── uninstall.ps1           restaura los originales
+    ├── apply_anomaly_engine_patch.py  aplica el patch completo
+    ├── anomaly_roguelike_engine.patch  parche reproducible del engine
+    └── build_release_package.py  genera el ZIP EXE + overlay
 ```
 
 ## Estado actual
 
 La base del mod está implementada en `gamedata/` y sincronizada con el paquete
-standalone y el instalador. La validación realizada es estática y con mocks;
-falta la prueba final dentro de Anomaly 1.5.3.
+standalone y el instalador. La revisión encontró y corrigió errores de loot,
+enemigos y disfraces. El flujo publicable de muerte es el Game Over vanilla;
+el diálogo Experimental de selección de semilla está inactivo. La validación
+realizada es estática y con mocks; falta la prueba final dentro de Anomaly 1.5.3.
 
 - [x] Repo inicializado y motor xray-16 como submódulo.
 - [x] Núcleo de run con semilla reproducible, estado persistente y callbacks.
@@ -87,29 +93,40 @@ Con Anomaly cerrado, desde esta carpeta:
 Para probar los cambios de kit o de muerte, inicia una **run Roguelike nueva**;
 las runs ya iniciadas conservan el loadout con el que comenzaron.
 
-## Paquete standalone
+## Paquete para jugar
 
-También hay una versión lista para distribuir en `standalone/`:
+Para modificar Anomaly hacia el mod, el artefacto de release es
+`releases/Anomaly-Roguelike-1.5.3.zip`:
 
-- `standalone/Roguelike-Mod.zip`: paquete comprimido.
-- `standalone/Roguelike/`: carpeta equivalente sin comprimir.
+- `bin/AnomalyDX11.exe`: engine compilado con el parche Roguelike.
+- `gamedata/`: overlay con scripts, configs, textos y recursos.
+- `tools/install.ps1` y `tools/uninstall.ps1`: instalación con backup y restauración.
+- `License.txt`: condiciones del engine, uso no comercial.
 
-Incluye `gamedata`, instalador, desinstalador, README y licencia. Usa una
-instalación de Anomaly existente; no incluye el motor ni los assets del juego.
-Instrucciones en [standalone/Roguelike/README.md](standalone/Roguelike/README.md).
+Requiere una instalación base de Anomaly 1.5.3 con sus assets; no incluye los
+assets propietarios del juego. El instalador guarda los originales en
+`.roguelike_backup` antes de sobrescribirlos.
 
-Más detalles de instalación en [docs/INSTALACION.md](docs/INSTALACION.md).
+El paquete `standalone/Roguelike-Mod.zip` es solo `gamedata` y no incluye el
+motor; con Anomaly stock las funciones nativas de chips no funcionarán.
+Instrucciones en [docs/INSTALACION.md](docs/INSTALACION.md).
 
 ## Validación
 
 - Parseo de scripts con `luaparser` y de los XML modificados.
 - Mocks Lua para loadouts, muerte/save, drops, comercio y progresión.
-- Copias de repo, standalone, instalación y ZIP comparadas; el ZIP actual tiene
-  509 entradas y pasa `testzip`.
-- **Pendiente:** comprobación final en Anomaly 1.5.3 dentro de una partida real.
+- Copias de repo, standalone, instalación y ZIP comparadas; el release ZIP tiene
+  511 entradas y el standalone 510, ambos pasan `testzip`.
+- EXE nuevo compilado correctamente; el release `Anomaly-Roguelike-1.5.3.zip`
+  tiene SHA256 `a5cff57f686a0fa75e170a62605cb92ed31c7320cb239f85b24f35474e64dc5e`.
+- **Validado:** el EXE nuevo arranca hasta el main loop y muestra la ventana de
+  Anomaly sin crash inmediato.
+- **Pendiente:** prueba completa en Anomaly 1.5.3 dentro de una partida real:
+  nueva run, muerte, borrado de saves y ausencia de errores Lua anteriores.
 
 ## Licencias
 
 - Código del mod: a definir por el autor.
 - Motor xray-16: submódulo, con su propia licencia (BSD-3-clause modificada; ver `extern/xray-16/License.txt`).
+- Engine Anomaly del paquete EXE + overlay: conserva `extern/xray-anomaly/License.txt`; uso no comercial.
 - Anomaly es un mod standalone; sus assets tienen condiciones propias de uso — el contenido de este repo no incluye assets de Anomaly.

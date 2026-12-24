@@ -559,9 +559,13 @@ function on_npc_death(victim, who)
     if not cfg.enabled then return end
     if not roguelike_core.is_mode_active() then return end
     if not victim or not db.actor then return end
+    -- El return debe salir de on_npc_death, no solo del pcall:
+    -- el actor no debe generar XP/loot sobre su propio cadáver.
+    local is_actor = false
     pcall(function()
-        if victim:id() == db.actor:id() then return end
+        if db.actor and victim:id() == db.actor:id() then is_actor = true end
     end)
+    if is_actor then return end
 
     local lvl = 1
     pcall(function() lvl = roguelike_progression.get_level() or 1 end)

@@ -101,6 +101,11 @@ end
 
 local function get_npc_weapon(npc)
     if not npc then return nil, false end
+    -- Solo los stalkers tienen inventario; los mutantes y objetos de servidor
+    -- no exponen item_in_slot/active_item en el callback de spawn.
+    local is_stalker = false
+    pcall(function() is_stalker = IsStalker and IsStalker(npc) or false end)
+    if not is_stalker then return nil, false end
     local wpn = nil
     pcall(function() wpn = npc:item_in_slot(1) end) -- arma primaria
     if not wpn then pcall(function() wpn = npc:active_item() end) end
@@ -112,6 +117,9 @@ end
 
 local function get_npc_outfit(npc)
     if not npc then return nil, false end
+    local is_stalker = false
+    pcall(function() is_stalker = IsStalker and IsStalker(npc) or false end)
+    if not is_stalker then return nil, false end
     local outfit = nil
     pcall(function() outfit = npc:item_in_slot(7) end) -- armadura
     if not outfit then pcall(function() outfit = npc:get_current_outfit() end) end
@@ -322,7 +330,9 @@ function on_npc_before_hit(npc, shit, bone_id, flags)
 end
 
 function on_npc_spawn(npc, server_obj)
-    buff_npc_weapon(npc)
+    if cfg.enabled and is_hostile_enemy(npc) then
+        buff_npc_weapon(npc)
+    end
     pcall(apply_enemy_chips, npc)
     pcall(apply_boss_armor_chip, npc)
 end

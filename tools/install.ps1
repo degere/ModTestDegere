@@ -1,9 +1,9 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Instala el mod Roguelike en una instalación de Anomaly 1.5.x.
+    Instala el mod Roguelike y, si existe, el engine parcheado de Anomaly.
 .EXAMPLE
-    .\install.ps1 -GamePath "C:\Games\Anomaly"
+    .\tools\install.ps1 -GamePath "C:\Games\Anomaly"
 #>
 param(
     [Parameter(Mandatory = $true)]
@@ -12,30 +12,66 @@ param(
 
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
+$src = Join-Path $repo "gamedata"
+$dest = Join-Path $GamePath "gamedata"
+$backupRoot = Join-Path $GamePath ".roguelike_backup"
+$manifestPath = Join-Path $dest ".roguelike_installed"
 
 if (-not (Test-Path $GamePath)) {
     Write-Error "La ruta del juego no existe: $GamePath"
+    exit 1
 }
-$exe = Get-ChildItem -Path $GamePath -Filter "Anomaly*.exe" -ErrorAction SilentlyContinue
-if (-not $exe) {
-    Write-Warning "No se encontró Anomaly.exe/AnomalyLauncher.exe en '$GamePath'. Continuando de todos modos."
+if (-not (Test-Path $src)) {
+    Write-Error "No existe el gamedata del mod: $src"
+    exit 1
 }
 
-$dest = Join-Path $GamePath "gamedata"
-$src  = Join-Path $repo "gamedata"
-
-# Registro de ficheros instalados para poder desinstalar limpio
+New-Item -ItemType Directory -Path $dest, $backupRoot -Force | Out-Null
 $manifest = @()
+
+function Install-File {
+    param(
+        [Parameter(Mandatory = $true)][string]$Source,
+        [Parameter(Mandatory = $true)][string]$Relative
+    )
+
+    $target = Join-Path $GamePath $Relative
+    $targetDir = Split-Path -Parent $target
+    if (-not (Test-Path $targetDir)) {
+        New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
+    }
+
+    $backup = Join-Path $backupRoot $Relative
+    $action = "new"
+    if (Test-Path $target) {
+        $action = "backup"
+        if (-not (Test-Path $backup)) {
+            $backupDir = Split-Path -Parent $backup
+            if (-not (Test-Path $backupDir)) {
+                New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
+            }
+            # No sobrescribir un backup anterior: debe ser el original vanilla.
+            Copy-Item -Path $target -Destination $backup -Force
+        }
+    }
+
+    Copy-Item -Path $Source -Destination $target -Force
+    $script:manifest += "$Relative`t$action"
+    Write-Verbose "instalado: $Relative ($action)"
+}
+
 Get-ChildItem -Path $src -Recurse -File | ForEach-Object {
     $rel = $_.FullName.Substring($src.Length).TrimStart('\')
-    $target = Join-Path $dest $rel
-    $targetDir = Split-Path -Parent $target
-    if (-not (Test-Path $targetDir)) { New-Item -ItemType Directory -Path $targetDir -Force | Out-Null }
-    Copy-Item -Path $_.FullName -Destination $target -Force
-    $manifest += $rel
-    Write-Verbose "instalado: $rel"
+    Install-File -Source $_.FullName -Relative (Join-Path "gamedata" $rel)
 }
 
-Set-Content -Path (Join-Path $dest ".roguelike_installed") -Value ($manifest -join "`n")
-Write-Host "OK: $($manifest.Count) ficheros instalados en $dest" -ForegroundColor Green
-Write-Host "Recuerda: activa debug=true en gamedata/configs/mods/roguelike_mod.ltx para ver logs."
+# El paquete EXE + overlay trae bin/AnomalyDX11.exe junto a tools/.
+$binSource = Join-Path $repo "bin\AnomalyDX11.exe"
+if (Test-Path $binSource) {
+    Install-File -Source $binSource -Relative (Join-Path "bin" "AnomalyDX11.exe")
+}
+
+$manifest | Out-File -FilePath $manifestPath -Encoding utf8
+Write-Host "OK: $($manifest.Count) archivos instalados en $GamePath" -ForegroundColor Green
+Write-Host "Backups de archivos originales en: $backupRoot"
+Write-Host "Para revertir: .\tools\uninstall.ps1 -GamePath `"$GamePath`""

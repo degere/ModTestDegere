@@ -27,17 +27,17 @@ con cualquier intérprete de Lua.
 ## Decisiones de diseño
 
 ### Semilla reproducible
-Cada run tiene una semilla entera de 31 bits. Todo el azar del mod sale del
-PRNG aritmético propio (`rng_next_pure`, LCG estilo glibc) sembrado con esa
-semilla, **no** de `math.random` — así una misma semilla produce siempre la
-misma run, también entre máquinas. La semilla se persiste en el netpacket del
-guardado (`save_packet`/`load_packet` con magic `rglk`).
+Cada run tiene una semilla entera de 31 bits. El PRNG aritmético propio
+(`rng_next_pure`) se usa para las tiradas deterministas de loot y chips; la
+generación de una semilla nueva puede usar tiempo y `math.random`. La semilla
+se persiste en el estado de la run y permite reproducir esas tiradas.
 
 ### Muerte y attempts
-`roguelike_core.register_death()` registra el intento y `reset_after_death()`
-reinicia solo la progresión de la run. `roguelike_run` centraliza el reset de
-campaña, la clonación del cadáver en `roguelike_corpse` y el regreso a Cordon;
-la cola temporal de Lua no se usa para perder objetos durante el viaje.
+`roguelike_core.register_death()` registra el intento y el borrado Ironman de los
+saves de la run. El flujo publicable usa el Game Over vanilla y su botón **Nueva
+partida**; el diálogo Experimental con selección de semilla y el regreso
+automático a Cordon están inactivos. La clonación del cadáver en
+`roguelike_corpse` se conserva para recuperar el botín.
 
 ### Configuración en LTX propio
 `configs/mods/roguelike_mod.ltx` se lee con `ini_file`, el formato nativo del
@@ -49,10 +49,18 @@ callback se registran por tabla (`HOOKS` en bootstrap), de forma que un cambio
 de API no rompe la partida del jugador — solo deja el mod sin enganchar, y
 queda registrado en el log.
 
-## Capa de motor (extern/xray-16)
+## Capas de motor
 
-El submódulo `extern/xray-16` está para cambios C++ puntuales que los scripts
-no permiten (por ejemplo, exposición de nuevas funciones a Lua vía `export/`).
-Ojo: **Anomaly usa su propio build del motor**, no el de este submódulo. Los
-cambios de motor de este repo aplican a un CoP con motor propio; para Anomaly,
-la capa script es la que manda. Ver `docs/BUILD_ENGINE.md`.
+### `extern/xray-16`
+
+Submódulo de OpenXRay para cambios C++ puntuales. **Anomaly no usa este build**;
+sirve como referencia y para compilar componentes del motor open source.
+
+### `extern/xray-anomaly`
+
+Fork local de Anomaly con la API nativa de stats de armas y los fixes de
+death/crash usados por Roguelike. El patch completo y reaplicable está en
+`tools/anomaly_roguelike_engine.patch`; el script
+`tools/apply_anomaly_engine_patch.py` lo aplica o reconoce si ya está instalado.
+El paquete EXE + overlay incluye el ejecutable compilado y requiere los assets
+base de Anomaly 1.5.3. Ver `docs/INSTALACION.md` y `docs/BUILD_ENGINE.md`.
