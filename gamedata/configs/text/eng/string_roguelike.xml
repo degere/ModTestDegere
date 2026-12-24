@@ -392,10 +392,10 @@
     <text>Perks</text>
   </string>
   <string id="roguelike_perks_run_cap">
-    <text>Run — level points</text>
+    <text>Run - level points</text>
   </string>
   <string id="roguelike_perks_class_cap">
-    <text>$CLASE$ — metagame</text>
+    <text>$CLASE$ - metagame</text>
   </string>
   <string id="roguelike_chip_dmg_t2">
     <text>Damage Chip T2</text>
