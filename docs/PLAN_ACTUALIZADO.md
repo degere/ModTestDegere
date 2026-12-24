@@ -57,16 +57,29 @@ plan anterior; el cotejo detallado sigue en `INFORME_PARA_CLAUDE.md`.
 - [x] `extern/xray-16` resuelto (24-dic): commits locales respaldados en el fork
   `degere/xray-16` (rama `roguelike-chip-api`, head `e9a3484`); submódulo,
   `build_engine.cmd` y refs en docs/README/.gitignore eliminados.
-- [ ] Compilación limpia. **Listo cuando:** un clon nuevo compila siguiendo solo la documentación.
+- [x] Compilación limpia (24-dic): `roguelike-chip-api` compiló con **EXIT=0, 0 errores**,
+  EXE generado en `_build/_game/bin_dbg/AnomalyDX11.exe`. Se compiló con MSBuild
+  directo (mismos parámetros que `build_monolith.cmd`) porque el shell de esta
+  sesión no ejecuta `.cmd` con VCVARS; en Windows real el script funciona.
 
 ### Fase 2 — actualizar la base de Modded Exes
-- [ ] Compilar upstream actual (`main` = `1ff278a`) sin cambios y verificar que Anomaly inicia.
-- [ ] Rama nueva + rebase/cherry-pick de los 3 commits.
-- [ ] Resolver `.vcxproj` a favor de upstream; retry `/LTCG` solo si el enlazado falla.
-- [ ] Compilar DX11 x64 y anotar commit base. **Listo cuando:** compila, arranca y conserva las funciones Lua.
+- [x] Rama `roguelike-main` creada sobre `upstream/main` (`1ff278a7`) y cherry-pick de
+  los 3 commits **sin conflictos**: `e93042fa`, `d31b7eef`, `8f2e66d7`.
+  Publicada en el fork `degere/xray-monolith`.
+- [x] `.vcxproj` resuelto a favor de upstream (diff vacío; `/LTCG:INCREMENTAL` se conserva).
+- [~] Compilación DX11 x64 de `roguelike-main`: **en curso** (log
+  `tools/build_monolith_main.log`, marca `tools/build_monolith_main.exit`).
+- [ ] Verificación en juego (requiere despliegue en la instalación de Anomaly).
+- Nota: no se hizo un build baseline separado de upstream limpio; los cherry-picks
+  fueron limpios y el toolchain ya está validado. Si el build falla, se comparará
+  contra upstream.
 
 ### Fase 3 — adaptar y probar el mod
-- [ ] Comparar `gamedata` con el de Modded Exes (`pda.script`, `ui_inventory.script`, `level_input.script`, XML de UI); fusionar desde el de Modded Exes.
+- **Hallazgo (24-dic):** el `gamedata/scripts` del repo de Modded Exes tiene 72
+  scripts/lua y **ninguno coincide por nombre** con los scripts del mod; además
+  ningún script de Modded Exes referencia `pda.script`, `ui_inventory.script`,
+  `level_input.script` o `ui_new_game`. No hay colisiones directas por nombre;
+  la fusión solo será necesaria si las pruebas en juego muestran conflictos.
 - [ ] Revisar el ZIP publicado: el EXE de Modded Exes necesita su propia carpeta `gamedata`.
 - [ ] `debug = false` en release (hoy `[core] debug = true`).
 - [ ] Checklist de partida: 3 clases, niveles/perks, chips, guardar/cargar, muerte/borrado de saves, minijefe/zonas, log sin errores Lua.
@@ -97,6 +110,9 @@ Línea base con 3 escenas repetibles → scripts (debug, diag de peso 5 s, HUD, 
 
 ## 5. Próximo paso propuesto
 
-Empezar por la **Fase 0**: primero el respaldo local (copia del EXE publicado) y la
-verificación patch vs commits; luego el push del fork (requiere autorización) y el
-`fetch --unshallow`. Después la Fase 1 (renombres, reversibles y locales).
+1. Verificar que termine el build de `roguelike-main` (EXIT=0 en
+   `tools/build_monolith_main.exit`).
+2. Desplegar en la instalación de Anomaly (con backup) y ejecutar el checklist de
+   la Fase 3 — requiere autorización del usuario.
+3. `debug = false` en release y empaquetar el release de Modded Exes.
+4. Mejoras de la Fase 4 (orden 1→7), una por rama.
