@@ -43,6 +43,8 @@ local PERKS = {
     { id = "run_carry", kind = "run",  effect = "MaxWeight",         value = 10,   max_level = 5 },
     { id = "run_wound", kind = "run",  effect = "WoundImmunity",     value = 0.15, max_level = 3 },
     { id = "run_strike", kind = "run",  effect = "StrikeImmunity", value = 0.15, max_level = 3 },
+    { id = "run_firewound", kind = "run",  effect = "FireWoundImmunity", value = 0.15, max_level = 3 },
+    { id = "run_chemburn", kind = "run",  effect = "ChemicalBurnImmunity", value = 0.15, max_level = 3 },
     { id = "run_maintain", kind = "run", effect = "WearRegen",       value = 0.002, max_level = 3 },
     { id = "run_scav",  kind = "run",  effect = "LootBonus",         value = 0.10, max_level = 3 },
     { id = "run_trade", kind = "run",  effect = "TradeDiscount",     value = 0.08, max_level = 3 },
@@ -71,6 +73,8 @@ local PERKS = {
     -- arbol de escopeta (metagame)
     { id = "cls_s_wound", kind = "class", class = "shotgun", effect = "WoundImmunity", value = 0.15, max_level = 3 },
     { id = "cls_s_strike", kind = "class", class = "shotgun", effect = "StrikeImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_s_firewound", kind = "class", class = "shotgun", effect = "FireWoundImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_s_chemburn", kind = "class", class = "shotgun", effect = "ChemicalBurnImmunity", value = 0.15, max_level = 3 },
     { id = "cls_s_hp",    kind = "class", class = "shotgun", effect = "MaxVital", value = 0.05, max_level = 3 },
     { id = "cls_s_burn",  kind = "class", class = "shotgun", effect = "BurnImmunity", value = 0.15, max_level = 3 },
     { id = "cls_s_damage", kind = "class", class = "shotgun", effect = "WeaponDamage", value = 0.15, max_level = 3 },
@@ -92,6 +96,8 @@ local PERKS = {
     -- ampliacion de arboles de clase (v2.1): mas opciones por clase
     { id = "cls_p_wound", kind = "class", class = "pistol", effect = "WoundImmunity", value = 0.15, max_level = 3 },
     { id = "cls_p_strike", kind = "class", class = "pistol", effect = "StrikeImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_p_firewound", kind = "class", class = "pistol", effect = "FireWoundImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_p_chemburn", kind = "class", class = "pistol", effect = "ChemicalBurnImmunity", value = 0.15, max_level = 3 },
     { id = "cls_p_expl", kind = "class", class = "pistol", effect = "ExplImmunity", value = 0.15, max_level = 3 },
     { id = "cls_p_speed", kind = "class", class = "pistol", effect = "MoveRun", value = 0.08, max_level = 2 },
     { id = "cls_p_sprint", kind = "class", class = "pistol", effect = "MoveSprint", value = 0.08, max_level = 2 },
@@ -105,6 +111,8 @@ local PERKS = {
     { id = "cls_r_rof", kind = "class", class = "rifle", effect = "WeaponRof", value = 0.08, max_level = 3 },
     { id = "cls_r_wound", kind = "class", class = "rifle", effect = "WoundImmunity", value = 0.15, max_level = 3 },
     { id = "cls_r_strike", kind = "class", class = "rifle", effect = "StrikeImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_r_firewound", kind = "class", class = "rifle", effect = "FireWoundImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_r_chemburn", kind = "class", class = "rifle", effect = "ChemicalBurnImmunity", value = 0.15, max_level = 3 },
     { id = "cls_r_burn", kind = "class", class = "rifle", effect = "BurnImmunity", value = 0.15, max_level = 3 },
     { id = "cls_r_carry", kind = "class", class = "rifle", effect = "MaxWeight", value = 10, max_level = 2 },
     { id = "cls_r_vital", kind = "class", class = "rifle", effect = "MaxVital", value = 0.05, max_level = 3 },
@@ -121,6 +129,7 @@ local BRANCH_BY_EFFECT = {
     BurnImmunity = "survival", ExplImmunity = "survival",
     WoundImmunity = "survival", ShockImmunity = "survival",
     StrikeImmunity = "survival",
+    FireWoundImmunity = "survival", ChemicalBurnImmunity = "survival",
     MaxWeight = "survival", WearRegen = "survival",
     LootBonus = "survival", TradeDiscount = "survival",
     MaxVital = "survival", LastStand = "survival",
@@ -448,6 +457,7 @@ local IMMUNITY_EFFECTS = {
     RadiationImmunity = true, TelepaticImmunity = true, BurnImmunity = true,
     ExplImmunity = true, WoundImmunity = true, ShockImmunity = true,
     StrikeImmunity = true,
+    FireWoundImmunity = true, ChemicalBurnImmunity = true,
 }
 -- Efectos manejados por eventos/frame: no pasan por call_boost.
 local EVENT_EFFECTS = {
@@ -462,6 +472,8 @@ local function call_boost(cond, effect, value)
     elseif effect == "ExplImmunity" then cond:BoostExplImmunity(value)
     elseif effect == "WoundImmunity" then cond:BoostWoundImmunity(value)
     elseif effect == "StrikeImmunity" then cond:BoostStrikeImmunity(value)
+    elseif effect == "FireWoundImmunity" then cond:BoostFireWoundImmunity(value)
+    elseif effect == "ChemicalBurnImmunity" then cond:BoostChemicalBurnImmunity(value)
     elseif effect == "ShockImmunity" then cond:BoostShockImmunity(value)
     elseif effect == "MaxWeight" then
         -- BoostMaxWeight del engine no surte efecto visible: setters directos.

@@ -941,4 +941,52 @@
   <string id="roguelike_perk_cls_r_strike_desc">
     <text>+15% melee resistance per rank (rifle; 60% cap)</text>
   </string>
+  <string id="roguelike_perk_run_firewound">
+    <text>Incendiary resistance</text>
+  </string>
+  <string id="roguelike_perk_run_firewound_desc">
+    <text>+15% incendiary bullet resistance per rank (run; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_run_chemburn">
+    <text>Chemical resistance</text>
+  </string>
+  <string id="roguelike_perk_run_chemburn_desc">
+    <text>+15% chemical damage resistance per rank (run; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_firewound">
+    <text>Incendiary resistance</text>
+  </string>
+  <string id="roguelike_perk_cls_p_firewound_desc">
+    <text>+15% incendiary bullet resistance per rank (pistol; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_chemburn">
+    <text>Chemical resistance</text>
+  </string>
+  <string id="roguelike_perk_cls_p_chemburn_desc">
+    <text>+15% chemical damage resistance per rank (pistol; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_firewound">
+    <text>Incendiary resistance</text>
+  </string>
+  <string id="roguelike_perk_cls_s_firewound_desc">
+    <text>+15% incendiary bullet resistance per rank (shotgun; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_chemburn">
+    <text>Chemical resistance</text>
+  </string>
+  <string id="roguelike_perk_cls_s_chemburn_desc">
+    <text>+15% chemical damage resistance per rank (shotgun; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_firewound">
+    <text>Incendiary resistance</text>
+  </string>
+  <string id="roguelike_perk_cls_r_firewound_desc">
+    <text>+15% incendiary bullet resistance per rank (rifle; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_chemburn">
+    <text>Chemical resistance</text>
+  </string>
+  <string id="roguelike_perk_cls_r_chemburn_desc">
+    <text>+15% chemical damage resistance per rank (rifle; 60% cap)</text>
+  </string>
 </string_table>

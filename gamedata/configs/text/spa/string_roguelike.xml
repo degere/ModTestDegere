@@ -941,4 +941,52 @@
   <string id="roguelike_perk_cls_r_strike_desc">
     <text>+15% contra golpes cuerpo a cuerpo por rango (rifle; tope 60%)</text>
   </string>
+  <string id="roguelike_perk_run_firewound">
+    <text>Resistencia a incendiarias</text>
+  </string>
+  <string id="roguelike_perk_run_firewound_desc">
+    <text>+15% contra balas incendiarias por rango (run; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_run_chemburn">
+    <text>Resistencia a químicos</text>
+  </string>
+  <string id="roguelike_perk_run_chemburn_desc">
+    <text>+15% contra daño químico por rango (run; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_firewound">
+    <text>Resistencia a incendiarias</text>
+  </string>
+  <string id="roguelike_perk_cls_p_firewound_desc">
+    <text>+15% contra balas incendiarias por rango (pistola; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_chemburn">
+    <text>Resistencia a químicos</text>
+  </string>
+  <string id="roguelike_perk_cls_p_chemburn_desc">
+    <text>+15% contra daño químico por rango (pistola; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_firewound">
+    <text>Resistencia a incendiarias</text>
+  </string>
+  <string id="roguelike_perk_cls_s_firewound_desc">
+    <text>+15% contra balas incendiarias por rango (escopeta; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_chemburn">
+    <text>Resistencia a químicos</text>
+  </string>
+  <string id="roguelike_perk_cls_s_chemburn_desc">
+    <text>+15% contra daño químico por rango (escopeta; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_firewound">
+    <text>Resistencia a incendiarias</text>
+  </string>
+  <string id="roguelike_perk_cls_r_firewound_desc">
+    <text>+15% contra balas incendiarias por rango (rifle; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_chemburn">
+    <text>Resistencia a químicos</text>
+  </string>
+  <string id="roguelike_perk_cls_r_chemburn_desc">
+    <text>+15% contra daño químico por rango (rifle; tope 60%)</text>
+  </string>
 </string_table>
