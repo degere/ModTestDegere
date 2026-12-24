@@ -127,6 +127,27 @@ Instrucciones en [docs/INSTALACION.md](docs/INSTALACION.md).
 - **Pendiente:** prueba completa en Anomaly 1.5.3 dentro de una partida real:
   nueva run, muerte, borrado de saves y ausencia de errores Lua anteriores.
 
+## Créditos a la comunidad
+
+Este mod se apoya en trabajo de terceros. Gracias a sus autores:
+
+- **Modded Exes / xray-monolith** — motor open source de `themrdemonized` sobre el que corre el mod (rama `roguelike-main`).
+  https://github.com/themrdemonized/xray-monolith
+- **S.T.A.L.K.E.R. Anomaly 1.5.3** — plataforma de juego.
+  https://www.moddb.com/mods/stalker-anomaly
+- **Haruka Skill System v1.5.0** ("Anomaly Skill System") — texturas de barras de progreso, fondo de skills e íconos
+  (`ui_haruka_skills.dds`, `ui_haruka_skills_bar.dds`, `ui_icons_skills.dds`).
+  https://www.moddb.com/mods/stalker-anomaly/addons/anomaly-skill-system
+- **Skills Expansion 2.1** — íconos de skills/traits y texturas de interfaz
+  (`ui_icons_ut_skills.dds`, `ui_icons_ut_traits.dds`, `ui_buttons_ut_traits.dds`, `ui_traits_interface.dds`).
+  https://www.moddb.com/mods/stalker-anomaly/addons/skills-expansion-for-anomaly-skill-system
+- **Skill System UI in PDA v1.1 (Eslider)** — referencia de diseño del menú de perks del PDA
+  (filas con ícono + nombre + barra + %, panel de detalle con botón grande).
+  https://www.moddb.com/mods/stalker-anomaly/addons/skill-system-ui-in-pda
+
+Las texturas de los mods de skills se incluyen en `gamedata/textures/ui/` y sus definiciones
+en `gamedata/configs/ui/textures_descr/` para que la UI del juego las resuelva.
+
 ## Licencias
 
 - Código del mod: a definir por el autor.
