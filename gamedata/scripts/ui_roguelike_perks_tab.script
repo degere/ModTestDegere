@@ -108,8 +108,13 @@ function ui_roguelike_perks_tab:show_detail(e)
         :gsub("%$N%$", tostring(e.level))
         :gsub("%$MAX%$", tostring(e.max_level))
     if e.branch then
-        lvl_txt = lvl_txt .. " - " .. tr("roguelike_branch_" .. e.branch)
-            .. " " .. tostring(e.affinity or 0) .. "/" .. tostring(e.affinity_req or 0)
+        -- Rama con color y progreso de afinidad (OK si ya cumple el requisito)
+        local col = (e.branch == "combat") and "%c[220,90,70]" or "%c[90,200,120]"
+        local req = e.affinity_req or 0
+        local have = e.affinity or 0
+        local mark = (req == 0 or have >= req) and " OK" or ""
+        lvl_txt = lvl_txt .. " - " .. col .. tr("roguelike_branch_" .. e.branch)
+            .. "%c[210,210,210] " .. tostring(have) .. "/" .. tostring(req) .. mark
     end
     pcall(function() self.perk_level:SetText(lvl_txt) end)
     pcall(function() self.perks_msg:SetText(tr(e.name_id .. "_desc")) end)
