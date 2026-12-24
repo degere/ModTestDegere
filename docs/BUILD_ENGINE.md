@@ -60,21 +60,23 @@ Solo para cosas que los scripts Lua no permiten: hooks de render, nuevas
 exportaciones a Lua (`src/xrScriptEngine/`, `src/xrLuaFix/`), física, red.
 Todo lo de lógica de roguelike vive en `gamedata/scripts/`.
 
-## Compilar Anomaly parcheado para Roguelike
+## Compilar Modded Exes parcheado para Roguelike
 
-El ejecutable publicable no sale de `xray-16`, sino del fork local
-`extern/xray-anomaly`:
+El ejecutable publicable no sale de `xray-16`, sino del clone local
+`extern/xray-monolith` (rama `roguelike-chip-api` sobre la línea `main`):
 
 ```bat
-python tools\apply_anomaly_engine_patch.py
-tools\build_anomaly_final.cmd
+python tools\apply_monolith_patch.py
+tools\build_monolith.cmd
 python tools\build_release_package.py
 ```
 
-Revisa `VCVARS` y las rutas absolutas de `build_anomaly_final.cmd` antes de
-usarlos en otra máquina. El resultado se guarda en `releases/` con sus
-instrucciones y SHA256. El patch también puede aplicarse con:
+`build_monolith.cmd` usa rutas relativas al script; la variable `VCVARS` puede
+definarse como variable de entorno si Visual Studio está en otra ruta. El
+resultado se guarda en `releases/` con sus instrucciones y SHA256 (el EXE y el
+nombre del paquete se configuran con `--exe` y `--nombre`). El patch también
+puede aplicarse con:
 
 ```bat
-git -C extern\xray-anomaly apply ..\..\tools\anomaly_roguelike_engine.patch
+git -C extern\xray-monolith apply ..\..\tools\anomaly_roguelike_engine.patch
 ```

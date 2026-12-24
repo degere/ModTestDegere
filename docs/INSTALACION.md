@@ -62,6 +62,6 @@ debe dárselo por funcional.
 
 ## Licencia
 
-El engine incluido conserva `extern/xray-anomaly/License.txt`: código propietario
+El engine incluido conserva `extern/xray-monolith/License.txt`: código propietario
 GSC, uso no comercial y obligación de conservar el aviso. Los assets de Anomaly
 no están incluidos en este paquete.

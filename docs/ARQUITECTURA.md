@@ -56,11 +56,12 @@ queda registrado en el log.
 Submódulo de OpenXRay para cambios C++ puntuales. **Anomaly no usa este build**;
 sirve como referencia y para compilar componentes del motor open source.
 
-### `extern/xray-anomaly`
+### `extern/xray-monolith`
 
-Fork local de Anomaly con la API nativa de stats de armas y los fixes de
-death/crash usados por Roguelike. El patch completo y reaplicable está en
-`tools/anomaly_roguelike_engine.patch`; el script
-`tools/apply_anomaly_engine_patch.py` lo aplica o reconoce si ya está instalado.
+Clone local de Modded Exes (`themrdemonized/xray-monolith`, rama
+`roguelike-chip-api` sobre la línea `main`) con la API nativa de stats de armas
+y los fixes de death/crash usados por Roguelike. El patch completo y reaplicable
+está en `tools/anomaly_roguelike_engine.patch`; el script
+`tools/apply_monolith_patch.py` lo aplica o reconoce si ya está instalado.
 El paquete EXE + overlay incluye el ejecutable compilado y requiere los assets
 base de Anomaly 1.5.3. Ver `docs/INSTALACION.md` y `docs/BUILD_ENGINE.md`.

@@ -22,7 +22,8 @@ ModTestDegere/
 │       ├── roguelike_death_ui.script   interfaz de muerte
 │       ├── roguelike_corpse.script     cadáver persistente y tarea PDA
 │       └── roguelike_bootstrap.script  registro de callbacks
-├── extern/xray-16/      ← motor (submódulo git de OpenXRay/xray-16)
+├── extern/xray-16/      ← OpenXRay (submódulo git; referencia, no es el build del mod)
+├── extern/xray-monolith/ ← Modded Exes (clone local gitignored; rama roguelike-chip-api)
 ├── standalone/          ← paquete listo para distribuir
 ├── docs/
 │   ├── INSTALACION.md          instalar el mod en Anomaly
@@ -33,8 +34,9 @@ ModTestDegere/
 └── tools/
     ├── install.ps1             instala con backup
     ├── uninstall.ps1           restaura los originales
-    ├── apply_anomaly_engine_patch.py  aplica el patch completo
+    ├── apply_monolith_patch.py  aplica el patch completo
     ├── anomaly_roguelike_engine.patch  parche reproducible del engine
+    ├── build_monolith.cmd      compila el engine Modded Exes (DX11 x64)
     └── build_release_package.py  genera el ZIP EXE + overlay
 ```
 
@@ -130,5 +132,5 @@ Instrucciones en [docs/INSTALACION.md](docs/INSTALACION.md).
 
 - Código del mod: a definir por el autor.
 - Motor xray-16: submódulo, con su propia licencia (BSD-3-clause modificada; ver `extern/xray-16/License.txt`).
-- Engine Anomaly del paquete EXE + overlay: conserva `extern/xray-anomaly/License.txt`; uso no comercial.
+- Engine Modded Exes del paquete EXE + overlay: conserva `extern/xray-monolith/License.txt`; uso no comercial.
 - Anomaly es un mod standalone; sus assets tienen condiciones propias de uso — el contenido de este repo no incluye assets de Anomaly.

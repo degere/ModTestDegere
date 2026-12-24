@@ -1,6 +1,6 @@
-"""Aplica el patch completo de engine Roguelike a extern/xray-anomaly.
+"""Aplica el patch completo de engine Roguelike a extern/xray-monolith.
 
-Usage: python tools/apply_anomaly_engine_patch.py
+Usage: python tools/apply_monolith_patch.py
 
 El patch incluye la API nativa de stats de armas y los fixes de death/restart.
 No modifica el fork si el patch ya está aplicado o si el árbol está parcialmente
@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-ENGINE = ROOT / "extern" / "xray-anomaly"
+ENGINE = ROOT / "extern" / "xray-monolith"
 PATCH = ROOT / "tools" / "anomaly_roguelike_engine.patch"
 
 

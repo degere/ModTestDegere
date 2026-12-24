@@ -1,5 +1,9 @@
 # Revisión completa para el release Roguelike
 
+> **Nota (24-dic-2026):** documento histórico del release Anomaly 1.5.3. Los
+> nombres de carpetas y tools han cambiado (`extern/xray-monolith`,
+> `build_monolith.cmd`, `apply_monolith_patch.py`); ver `PLAN_ACTUALIZADO.md`.
+
 Los documentos `FASE*` son historial de diseño. El estado actual del release es
 el descrito en este archivo.
 
