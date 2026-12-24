@@ -989,4 +989,16 @@
   <string id="roguelike_perk_cls_r_chemburn_desc">
     <text>+15% chemical damage resistance per rank (rifle; 60% cap)</text>
   </string>
+  <string id="roguelike_chip_dmg_inestable">
+    <text>Unstable damage chip</text>
+  </string>
+  <string id="roguelike_chip_dmg_inestable_description">
+    <text>Extreme damage (tier 5). Cost: +30% misfire and breaks after 20 kills.</text>
+  </string>
+  <string id="roguelike_chip_warning">
+    <text>Unstable chip close to breaking</text>
+  </string>
+  <string id="roguelike_chip_broken">
+    <text>Unstable chip broke</text>
+  </string>
 </string_table>

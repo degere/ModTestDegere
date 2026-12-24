@@ -54,6 +54,11 @@ local chip_bases      = {}
 local chips_load_pending = false
 local applied_lv = {} -- declarado aquí para poder remapearlo al clonar items
 
+-- F4.4: usos de chips inestables persistidos: [object_id][sec] = contador
+local chip_uses = {}
+function get_uses_state()  return chip_uses end
+function set_uses_state(t) chip_uses = t or {} end
+
 function get_chips_state()  return installed_chips end
 function set_chips_state(t)
     installed_chips = t or {}
@@ -111,6 +116,7 @@ function remap_item_id(old_id, new_id)
     remap_state(installed_chips, old_id, new_id, true)
     remap_state(chip_bases, old_id, new_id)
     remap_state(applied_lv, old_id, new_id)
+    remap_state(chip_uses, old_id, new_id) -- F4.4: el contador sobrevive al clon
 end
 
 local function chips_for(obj)
@@ -129,13 +135,47 @@ local function base_for(obj, create)
 end
 
 -- Parsea "roguelike_chip_dmg" -> dmg,1  |  "roguelike_chip_dmg_t3" -> dmg,3
+-- Variante inestable (F4.4): "roguelike_chip_dmg_inestable" -> dmg,5,true
+-- (beneficio T5 + costo de fallos y rotura por uso; ver LTX uses_max/fia_penalty)
 local function parse_chip(sec)
     if not sec then return nil end
     local typ, tier = sec:match("^roguelike_chip_(%w+)_t(%d)$")
     if typ and TYPES[typ] and tier then return typ, tonumber(tier) end
+    local utyp = sec:match("^roguelike_chip_(%w+)_inestable$")
+    if utyp and TYPES[utyp] then return utyp, 5, true end
     typ = sec:match("^roguelike_chip_(%w+)$")
     if typ and TYPES[typ] then return typ, 1 end
     return nil
+end
+
+local function is_unstable(sec)
+    return type(sec) == "string" and sec:match("_inestable$") ~= nil
+end
+
+local function chip_ini_float(sec, key, default)
+    local value = nil
+    pcall(function() value = ini_sys:r_float_ex(sec, key) end)
+    if value == nil then value = default end
+    return value
+end
+
+local function uses_max(sec)
+    return chip_ini_float(sec, "uses_max", 0)
+end
+
+local function warn_uses(sec)
+    return chip_ini_float(sec, "warn_uses", 3)
+end
+
+-- Costo de fallos de los chips inestables instalados (fraccion de misfire base)
+local function unstable_fia_penalty(list)
+    local penalty = 0
+    for _, sec in ipairs(list or {}) do
+        if is_unstable(sec) then
+            penalty = penalty + chip_ini_float(sec, "fia_penalty", 0.30)
+        end
+    end
+    return penalty
 end
 
 local function msg(id)
@@ -434,7 +474,8 @@ local function apply_fia(obj, total_tiers)
             end
         end
     end
-    local factor = math.max(0.05, 1 - FIA_PER_TIER * total_tiers)
+    local penalty = unstable_fia_penalty(chips_for(obj))
+    local factor = math.max(0.05, 1 - FIA_PER_TIER * total_tiers + penalty)
     if base.mis_start and base.mis_end then
         write_misfire(obj, base.mis_start * factor, base.mis_end * factor)
     elseif base.mis then
@@ -584,6 +625,9 @@ local function reapply_item_chips(obj)
         elseif typ == "fia" and not fia_done then apply_fia(obj, fia_total); fia_done = true
         end
     end
+    -- Costo de chips inestables: aplica el penalty de fallos aunque no haya
+    -- chips de fia instalados (F4.4).
+    if unstable_fia_penalty(list) > 0 then apply_fia(obj, fia_total) end
 end
 
 -- API para otros sistemas (por ejemplo, armas de enemigos al spawnear).
@@ -624,6 +668,84 @@ local function reapply_mag_chips()
                     if pct > 0 then apply_mag(obj, pct) end
                 end
             end
+            return false
+        end, db.actor)
+    end)
+end
+
+-- ---------------------------------------------------------------------------
+-- F4.4: chips inestables — contador de usos, aviso y rotura
+-- Los usos se cuentan por baja y se guardan junto al chip (chip_uses), para
+-- sobrevivir a cargar y a la clonacion del cadaver (remap_item_id).
+-- ---------------------------------------------------------------------------
+
+local function uses_table_for(obj, create)
+    if not obj then return nil end
+    local id = obj:id()
+    local tbl = state_get(chip_uses, id)
+    if not tbl and create then
+        tbl = {}
+        chip_uses[id] = tbl
+    end
+    return tbl
+end
+
+local function recalc_after_removal(obj)
+    local list = chips_for(obj) or {}
+    if #list == 0 then
+        -- Sin chips: restaurar las stats base del arma
+        apply_dmg(obj, 0)
+        apply_rof(obj, 0)
+        apply_acc(obj, 0)
+        apply_ctrl(obj, 0)
+        apply_mag(obj, 0)
+        apply_fia(obj, 0)
+    else
+        reapply_item_chips(obj)
+    end
+end
+
+local function break_chip(obj, sec)
+    local list = chips_for(obj)
+    if not list then return end
+    for i = #list, 1, -1 do
+        if list[i] == sec then table.remove(list, i) end
+    end
+    local tbl = uses_table_for(obj, false)
+    if tbl then tbl[sec] = nil end
+    recalc_after_removal(obj)
+    msg("roguelike_chip_broken")
+    log("chip roto %s en %s", sec, obj:section())
+end
+
+local function count_uses_on_object(obj)
+    local list = chips_for(obj)
+    if not list or #list == 0 then return end
+    -- Iterar sobre una copia: break_chip modifica la lista original
+    for _, sec in ipairs({unpack(list)}) do
+        local maxu = uses_max(sec)
+        if maxu > 0 then
+            local tbl = uses_table_for(obj, true)
+            local uses = (tbl[sec] or 0) + 1
+            tbl[sec] = uses
+            if uses >= maxu then
+                break_chip(obj, sec)
+            elseif uses == maxu - warn_uses(sec) then
+                msg("roguelike_chip_warning")
+                log("chip %s cerca de romperse (%d/%d)", sec, uses, maxu)
+            end
+        end
+    end
+end
+
+-- Gancho de baja: cuenta un uso por cada chip inestable instalado en el
+-- inventory del actor. Se registra en roguelike_bootstrap (NPC y mutantes).
+function on_npc_death(victim, who)
+    if not db.actor or not roguelike_core.is_mode_active() then return end
+    if victim and victim:id() == db.actor:id() then return end
+    pcall(function()
+        db.actor:iterate_inventory(function(_, obj)
+            if obj then count_uses_on_object(obj) end
             return false
         end, db.actor)
     end)
@@ -673,6 +795,7 @@ function install_chip_on_object(obj, sec, opts)
     elseif typ == "mag" then apply_mag(obj, sum_mag_pct(list))
     elseif typ == "fia" then apply_fia(obj, sum_tiers(list, "fia"))
     end
+    if is_unstable(sec) then apply_fia(obj, sum_tiers(list, "fia")) end
     -- dur: solo registro; la regeneracion la hace on_frame_update
 
     if not opts.silent then msg("roguelike_chip_installed") end

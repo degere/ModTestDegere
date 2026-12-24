@@ -330,6 +330,7 @@ function save_state(m_data)
             perk_cost_version = roguelike_perks.get_cost_version(),
             loadout_given = not loadout_pending,
             chips     = roguelike_chips.get_chips_state(),
+            chip_uses = roguelike_chips.get_uses_state(),
             chip_bases = roguelike_chips.get_bases_state(),
             restart_pending = (restart_pending or restart_started or arrival_pending or reset_content_pending) and true or false,
             reset_content_pending = reset_content_pending == true,
@@ -379,6 +380,7 @@ function load_state(m_data)
             pcall(function()
                 roguelike_chips.set_chips_state(saved.chips or {})
                 roguelike_chips.set_bases_state(saved.chip_bases or {})
+                roguelike_chips.set_uses_state(saved.chip_uses or {})
             end)
             -- No heredar el restart experimental de saves anteriores: con el
             -- menú regular no debe provocar otro ChangeLevel al cargar.

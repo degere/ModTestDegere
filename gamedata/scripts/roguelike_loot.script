@@ -235,6 +235,7 @@ local CHIPS = {
     "roguelike_chip_fia",
     "roguelike_chip_dur",
     "roguelike_chip_wpnheal",
+    "roguelike_chip_dmg_inestable", -- F4.4: variante inestable (drop T1)
 }
 
 -- Tier máximo alcanzable por nivel de run del actor (F5 añadirá los items
@@ -308,6 +309,7 @@ local function pick_bonus_chip(actor_level, comm, difficulty)
     local tier = roll_tier(ceiling)
     if tier < 2 then tier = 2 end
     local base = CHIPS[roguelike_core.flow_int("loot", 1, #CHIPS)]
+    if base:match("_inestable$") then return nil end -- las inestables no tienen tiers
     local t = tier
     while t >= 2 do
         local s = chip_section_at(base, t)
