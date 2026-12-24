@@ -185,10 +185,10 @@
     <text>+10 kg carry capacity per rank (run)</text>
   </string>
   <string id="roguelike_perk_run_wound">
-    <text>Thick skin</text>
+    <text>Ballistic resistance</text>
   </string>
   <string id="roguelike_perk_run_wound_desc">
-    <text>+15% wound immunity per rank (run; 60% cap)</text>
+    <text>+15% bullet damage resistance per rank (run; 60% cap)</text>
   </string>
   <string id="roguelike_perk_cls_p_stamina">
     <text>Vitality and stamina</text>
@@ -209,10 +209,10 @@
     <text>+15% radiation resistance per rank (pistol; 60% cap)</text>
   </string>
   <string id="roguelike_perk_cls_s_wound">
-    <text>Battle hardened</text>
+    <text>Ballistic resistance</text>
   </string>
   <string id="roguelike_perk_cls_s_wound_desc">
-    <text>+15% wound resistance per rank (shotgun; 60% cap)</text>
+    <text>+15% bullet resistance per rank (shotgun; 60% cap)</text>
   </string>
   <string id="roguelike_perk_cls_s_hp">
     <text>Vitality and stamina</text>
@@ -810,10 +810,10 @@
     <text>Next rank: cost $COST$</text>
   </string>
   <string id="roguelike_perk_cls_p_wound">
-    <text>Street skin</text>
+    <text>Ballistic resistance</text>
   </string>
   <string id="roguelike_perk_cls_p_wound_desc">
-    <text>+15% wound resistance per rank (pistol; 60% cap)</text>
+    <text>+15% bullet resistance per rank (pistol; 60% cap)</text>
   </string>
   <string id="roguelike_perk_cls_p_expl">
     <text>Reflexes</text>
@@ -882,10 +882,10 @@
     <text>+8% fire rate per rank from base (rifle)</text>
   </string>
   <string id="roguelike_perk_cls_r_wound">
-    <text>Cured leather</text>
+    <text>Ballistic resistance</text>
   </string>
   <string id="roguelike_perk_cls_r_wound_desc">
-    <text>+15% wound resistance per rank (rifle; 60% cap)</text>
+    <text>+15% bullet resistance per rank (rifle; 60% cap)</text>
   </string>
   <string id="roguelike_perk_cls_r_burn">
     <text>Fire resistance</text>
@@ -916,5 +916,29 @@
   </string>
   <string id="roguelike_perk_cls_r_adren_desc">
     <text>Restores 10% max stamina per kill (rifle)</text>
+  </string>
+  <string id="roguelike_perk_run_strike">
+    <text>Melee resistance</text>
+  </string>
+  <string id="roguelike_perk_run_strike_desc">
+    <text>+15% melee damage resistance per rank (run; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_strike">
+    <text>Melee resistance</text>
+  </string>
+  <string id="roguelike_perk_cls_p_strike_desc">
+    <text>+15% melee resistance per rank (pistol; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_strike">
+    <text>Melee resistance</text>
+  </string>
+  <string id="roguelike_perk_cls_s_strike_desc">
+    <text>+15% melee resistance per rank (shotgun; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_strike">
+    <text>Melee resistance</text>
+  </string>
+  <string id="roguelike_perk_cls_r_strike_desc">
+    <text>+15% melee resistance per rank (rifle; 60% cap)</text>
   </string>
 </string_table>

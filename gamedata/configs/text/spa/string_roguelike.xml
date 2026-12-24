@@ -185,10 +185,10 @@
     <text>+10 kg de capacidad de carga por rango (run)</text>
   </string>
   <string id="roguelike_perk_run_wound">
-    <text>Piel gruesa</text>
+    <text>Resistencia balística</text>
   </string>
   <string id="roguelike_perk_run_wound_desc">
-    <text>+15% inmunidad a heridas por rango (run; tope 60%)</text>
+    <text>+15% resistencia a daño de balas por rango (run; tope 60%)</text>
   </string>
   <string id="roguelike_perk_cls_p_stamina">
     <text>Vitalidad y energía</text>
@@ -209,10 +209,10 @@
     <text>+15% contra radiación por rango (pistola; tope 60%)</text>
   </string>
   <string id="roguelike_perk_cls_s_wound">
-    <text>Endurecido en batalla</text>
+    <text>Resistencia balística</text>
   </string>
   <string id="roguelike_perk_cls_s_wound_desc">
-    <text>+15% contra heridas por rango (escopeta; tope 60%)</text>
+    <text>+15% resistencia a balas por rango (escopeta; tope 60%)</text>
   </string>
   <string id="roguelike_perk_cls_s_hp">
     <text>Vitalidad y energía</text>
@@ -810,10 +810,10 @@
     <text>Siguiente rango: costo $COST$</text>
   </string>
   <string id="roguelike_perk_cls_p_wound">
-    <text>Piel urbana</text>
+    <text>Resistencia balística</text>
   </string>
   <string id="roguelike_perk_cls_p_wound_desc">
-    <text>+15% contra heridas por rango (pistola; tope 60%)</text>
+    <text>+15% resistencia a balas por rango (pistola; tope 60%)</text>
   </string>
   <string id="roguelike_perk_cls_p_expl">
     <text>Reflejos</text>
@@ -882,10 +882,10 @@
     <text>+8% de cadencia por rango desde la base (rifle)</text>
   </string>
   <string id="roguelike_perk_cls_r_wound">
-    <text>Cuero curtido</text>
+    <text>Resistencia balística</text>
   </string>
   <string id="roguelike_perk_cls_r_wound_desc">
-    <text>+15% contra heridas por rango (rifle; tope 60%)</text>
+    <text>+15% resistencia a balas por rango (rifle; tope 60%)</text>
   </string>
   <string id="roguelike_perk_cls_r_burn">
     <text>Resistencia al fuego</text>
@@ -916,5 +916,29 @@
   </string>
   <string id="roguelike_perk_cls_r_adren_desc">
     <text>Recupera 10% de la stamina máxima por baja (rifle)</text>
+  </string>
+  <string id="roguelike_perk_run_strike">
+    <text>Resistencia a golpes</text>
+  </string>
+  <string id="roguelike_perk_run_strike_desc">
+    <text>+15% contra golpes cuerpo a cuerpo por rango (run; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_strike">
+    <text>Resistencia a golpes</text>
+  </string>
+  <string id="roguelike_perk_cls_p_strike_desc">
+    <text>+15% contra golpes cuerpo a cuerpo por rango (pistola; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_strike">
+    <text>Resistencia a golpes</text>
+  </string>
+  <string id="roguelike_perk_cls_s_strike_desc">
+    <text>+15% contra golpes cuerpo a cuerpo por rango (escopeta; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_strike">
+    <text>Resistencia a golpes</text>
+  </string>
+  <string id="roguelike_perk_cls_r_strike_desc">
+    <text>+15% contra golpes cuerpo a cuerpo por rango (rifle; tope 60%)</text>
   </string>
 </string_table>
