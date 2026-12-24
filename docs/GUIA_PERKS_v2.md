@@ -6,7 +6,9 @@ Basada en la guía original de Claude · correcciones a pedido de Victor Gamboa 
 
 1. **No se toca el hook de muertes**: se mantiene el comportamiento actual (no se agrega filtro por "quien mata"). Las perks de baja funcionan con el evento de muerte actual.
 2. **Se elimina `run_metab` (hambre)**: no es necesaria. En su lugar entra `run_vital`.
-3. **Vida y stamina van combinadas en una sola perk**: un perk sube la regeneración de vida Y la de energía a la vez (no son perks separadas). Se aplica en el árbol run (`run_vital`) y en los árboles de clase (`cls_p_stamina` y `cls_s_hp` pasan a tener el mismo efecto combinado, con valores definidos).
+3. **Vida y stamina van combinadas en una sola perk que sube los MAXIMOS**: un perk sube la **vida máxima Y la stamina máxima a la vez** (no son perks separadas, no es regeneración). Se aplica en el árbol run (`run_vital`) y en los árboles de clase (`cls_p_stamina` y `cls_s_hp` pasan a tener el mismo efecto combinado).
+   - **Stamina máxima**: implementable desde Lua (`SetMaxPower` / `GetMaxPower` ya están expuestos en el engine).
+   - **Vida máxima**: el engine solo expone `GetMaxHealth` (no hay setter ni binding Lua). **Requiere parchear el engine**: agregar `SetMaxHealth` a `CEntityCondition` y su binding en `ActorCondition_script.cpp`, recompilar Modded Exes (DX11 x64) y reemplazar `AnomalyDX11.exe`. El repo ya tiene el proceso de patch + build.
 
 ## Reglas base
 
@@ -61,7 +63,7 @@ Cuesta 57 puntos. (`run_metab` fue reemplazada por `run_vital`, mismo costo: 3 r
 | `run_maintain` | Mantenimiento | +0.002 de condición/s | 3 | 4 |
 | `run_scav` (nueva) | Carroñero | +10 % de botín extra | 3 | 4 |
 | `run_trade` (nueva) | Regateo | 8 % de descuento | 3 | 4 |
-| `run_vital` (nueva) | Vitalidad y energía | +0.10 de regeneración de vida Y +0.10 de energía a la vez | 3 | 4 |
+| `run_vital` (nueva) | Vitalidad y energía | +vida máxima Y +stamina máxima a la vez (propuesta: +0.05 cada una por rango) | 3 | 4 |
 | `run_last` (nueva) | Último recurso | Bajo 25 % de vida, +15 % de velocidad por 5 s; espera de 60 s | 2 | 2 |
 
 ## Árbol de run: combate
@@ -100,7 +102,7 @@ Las perks de arma solo afectan armas de la especialidad.
 
 | ID | Perk | Por rango | Rangos |
 | --- | --- | --- | --- |
-| `cls_p_stamina` | Vitalidad y energía | +0.10 de regeneración de vida Y +0.10 de energía a la vez | 3 |
+| `cls_p_stamina` | Vitalidad y energía | +vida máxima Y +stamina máxima a la vez (propuesta: +0.05 cada una por rango) | 3 |
 | `cls_p_carry` | Carga ligera | +10 kg | 3 |
 | `cls_p_rad` | Nacido en la Zona | +0.15 contra radiación | 3 |
 | `cls_p_damage` | Puntas huecas | +10 % de daño | 3 |
@@ -113,7 +115,7 @@ Las perks de arma solo afectan armas de la especialidad.
 | ID | Perk | Por rango | Rangos |
 | --- | --- | --- | --- |
 | `cls_s_wound` | Endurecido en batalla | +0.15 contra heridas | 3 |
-| `cls_s_hp` | Vitalidad y energía | +0.10 de regeneración de vida Y +0.10 de energía a la vez | 3 |
+| `cls_s_hp` | Vitalidad y energía | +vida máxima Y +stamina máxima a la vez (propuesta: +0.05 cada una por rango) | 3 |
 | `cls_s_burn` | A prueba de fuego | +0.15 contra fuego | 3 |
 | `cls_s_damage` | Cartuchos demoledores | +15 % de daño | 3 |
 | `cls_s_ctrl` | Control de retroceso | -12 % de retroceso | 3 |
@@ -157,7 +159,10 @@ Las perks de arma solo afectan armas de la especialidad.
 - Crea `roguelike_perk_<id>` y `roguelike_perk_<id>_desc` en SPA y ENG.
 - Reutiliza un ícono existente en `ICON_BY_EFFECT`.
 - Las de baja se enganchan al evento de muerte de NPC actual (se mantiene el hook como está; no se agrega filtro por quien mata).
-- La perk combinada **Vitalidad y energía** (`run_vital`, `cls_p_stamina`, `cls_s_hp`) aplica los DOS efectos a la vez con el mismo nivel: `BoostHpRestore(value)` + `BoostPowerRestore(value)`. Valores iniciales propuestos: 0.10 cada uno por rango; tunear en juego.
+- La perk combinada **Vitalidad y energía** (`run_vital`, `cls_p_stamina`, `cls_s_hp`) sube los MAXIMOS de vida y stamina a la vez con el mismo nivel:
+  - Stamina máxima: `conditions():SetMaxPower(conditions():GetMaxPower() + value)` (Lua, sin parche de engine).
+  - Vida máxima: requiere el parche de engine (`SetMaxHealth` + binding Lua) y recompilar; luego `conditions():SetMaxHealth(...)`.
+  - Al spawnear/cargar el actor hay que reaplicar los máximos sin stacking (mismo patrón del guard `applied_actor` que usan los boosts actuales); los valores base se leen al spawnear.
 - Los bonos temporales guardan el valor añadido y lo retiran una sola vez, también al cargar o cambiar de nivel.
 
 ## Orden y pruebas
