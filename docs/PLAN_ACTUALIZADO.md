@@ -84,6 +84,10 @@ plan anterior; el cotejo detallado sigue en `INFORME_PARA_CLAUDE.md`.
   `D:\Anomaly-1.5.3-Full.2\bin\AnomalyDX11.exe`; EXE anterior guardado como
   `.pre-modded-exes-20261224` y bin completo en `backups/2026-12-24/`;
   `install.ps1` instaló **506 archivos** con backup en `.roguelike_backup`.
+- [x] Fix despliegue (24-dic): el EXE de Modded Exes requiere las DLLs de NVIDIA
+  Streamline (`sl.*.dll`, `nvngx_dlss.dll`); se copiaron del build a `bin/` del
+  juego tras el error "no se encontró sl.interposer.dll". `build_release_package.py`
+  ahora incluye estas DLLs en el paquete.
 - [ ] Revisar el ZIP publicado: el EXE de Modded Exes necesita su propia carpeta `gamedata`.
 - [ ] `debug = false` en release (hoy `[core] debug = true`).
 - [ ] Checklist de partida: 3 clases, niveles/perks, chips, guardar/cargar, muerte/borrado de saves, minijefe/zonas, log sin errores Lua.

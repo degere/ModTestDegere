@@ -56,6 +56,10 @@ def main():
 
     shutil.copytree(ROOT / "gamedata", staging / "gamedata")
     copy_file(engine_exe, staging / "bin" / engine_exe.name)
+    # DLLs de runtime (p. ej. NVIDIA Streamline sl.*.dll, nvngx_dlss.dll):
+    # el EXE de Modded Exes las necesita junto a él en bin/.
+    for dll in engine_exe.parent.glob("*.dll"):
+        copy_file(dll, staging / "bin" / dll.name)
     for name in ("install.ps1", "uninstall.ps1"):
         copy_file(ROOT / "tools" / name, staging / "tools" / name)
     copy_file(ENGINE / "License.txt", staging / "License.txt")
