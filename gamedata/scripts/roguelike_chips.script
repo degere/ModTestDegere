@@ -531,7 +531,9 @@ local ui_mag_wrapped = false
 local function ui_chip_power(obj, kind)
     local list = chips_for(obj)
     if not list then return 0 end
-    return sum_tiers(list, kind)
+    -- Valor neto (beneficios menos penalties) para las barras de stats
+    local totals = effective_totals(obj)
+    return totals[kind] or 0
 end
 
 local function ui_ammo_multiplier(obj, sec, hit_power)
@@ -557,16 +559,10 @@ local function install_ui_stat_wrappers()
 
         utils_ui.prop_damage = function(obj, sec)
             local ok, result = pcall(function()
-                local power = ui_chip_power(obj, "dmg")
-                local base = base_for(obj, false)
-                local base_dmg = base and base.dmg
-                if power > 0 and not base_dmg then base_dmg = configured_hit_power(obj) end
-                local hit = nil
-                if power > 0 and base_dmg then
-                    hit = base_dmg + dmg_delta_for(base_dmg, power)
-                else
-                    hit = get_hit_power(obj)
-                end
+                local list = chips_for(obj)
+                if not list or #list == 0 then return nil end
+                -- Valor actual del arma: ya incluye chips y penalties
+                local hit = get_hit_power(obj)
                 if not hit then return nil end
                 hit = ui_ammo_multiplier(obj, sec, hit)
                 return normalize(hit, 0, 1.5)
@@ -577,12 +573,8 @@ local function install_ui_stat_wrappers()
 
         utils_ui.prop_accuracry = function(obj, sec)
             local ok, result = pcall(function()
-                local power = ui_chip_power(obj, "acc")
-                local base = base_for(obj, false)
-                if power > 0 and base and base.acc then
-                    local target = math.max(0.01, base.acc - ACC_DEG_PER_TIER * power)
-                    return normalize(target, 1.5, 0)
-                end
+                local list = chips_for(obj)
+                if not list or #list == 0 then return nil end
                 local current = nil
                 pcall(function() current = obj:get_weapon_dispersion() end)
                 if current then return normalize(current, 1.5, 0) end
@@ -594,8 +586,9 @@ local function install_ui_stat_wrappers()
 
         utils_ui.prop_handling = function(obj, sec)
             local ok, result = pcall(function()
+                local list = chips_for(obj)
+                if not list or #list == 0 then return nil end
                 local power = ui_chip_power(obj, "ctrl")
-                if power <= 0 then return nil end
                 local pdm = utils_item.get_wpn_param(obj, sec, "PDM_disp_base", 0)
                 local control = utils_item.get_wpn_param(obj, sec, "control_inertion_factor", 0)
                 control = math.max(0.1, control - CTRL_PER_TIER * power)
@@ -607,7 +600,8 @@ local function install_ui_stat_wrappers()
 
         utils_ui.prop_rpm = function(obj, sec)
             local ok, result = pcall(function()
-                if ui_chip_power(obj, "rof") <= 0 then return nil end
+                local list = chips_for(obj)
+                if not list or #list == 0 then return nil end
                 local rpm = nil
                 pcall(function() rpm = obj:get_weapon_rpm() end)
                 if rpm then return normalize(rpm, 0, 1000) end
@@ -856,35 +850,35 @@ local function chip_effects_text(obj, list)
             .. ": " .. text
     end
 
-    local dmg = sum_tiers(list, "dmg")
-    if dmg > 0 then
-        -- El texto muestra el porcentaje lineal total, no una multiplicacion.
-        local pct = DMG_PCT_PER_POWER * dmg
-        add("dmg", string.format("+%.0f%%", pct * 100))
+    -- Valores netos: beneficios menos penalties (F4.4 v2)
+    local totals = effective_totals(obj)
+
+    local dmg_pct = DMG_PCT_PER_POWER * totals.dmg
+    if math.abs(dmg_pct) > 0.001 then
+        add("dmg", string.format("%+.0f%%", dmg_pct * 100))
     end
 
-    local rof = sum_tiers(list, "rof")
-    if rof > 0 then
-        add("rof", string.format("+%.0f%%", ROF_PER_TIER * rof * 100))
+    local rof_pct = ROF_PER_TIER * totals.rof
+    if math.abs(rof_pct) > 0.001 then
+        add("rof", string.format("%+.0f%%", rof_pct * 100))
     end
 
-    local acc = sum_tiers(list, "acc")
-    if acc > 0 then
-        add("acc", string.format("-%.2f°", ACC_DEG_PER_TIER * acc))
+    local acc_deg = -ACC_DEG_PER_TIER * totals.acc
+    if math.abs(acc_deg) > 0.001 then
+        add("acc", string.format("%+.2f°", acc_deg))
     end
 
-    local ctrl = sum_tiers(list, "ctrl")
-    if ctrl > 0 then
-        -- Mostramos el delta en grados aplicado por el helper seguro.
-        add("ctrl", string.format("-%.2f°", CTRL_PER_TIER * ctrl))
+    local ctrl_deg = -CTRL_PER_TIER * totals.ctrl
+    if math.abs(ctrl_deg) > 0.001 then
+        add("ctrl", string.format("%+.2f°", ctrl_deg))
     end
 
-    local mag = sum_mag_pct(list)
+    local mag = totals.mag
     if mag > 0 then
         add("mag", string.format("+%.0f%%", mag * 100))
     end
 
-    local fia = sum_tiers(list, "fia")
+    local fia = totals.fia
     if fia > 0 then
         local reduction = math.min(0.95, FIA_PER_TIER * fia)
         add("fia", string.format("+%.0f%%", reduction * 100))
