@@ -1,21 +1,8 @@
-diff --git a/src/xrEngine/xrEngine.vcxproj b/src/xrEngine/xrEngine.vcxproj
-index 4ff89ae..b3f96c4 100644
---- a/src/xrEngine/xrEngine.vcxproj
-+++ b/src/xrEngine/xrEngine.vcxproj
-@@ -401,7 +401,7 @@
-       <AdditionalLibraryDirectories>$(OutDir)$(Platform)\Release\;$(SolutionDir)3rd party\luajit-2\src\;$(XRAY_16X_LIBS)OpenAutomate\libraries;$(SolutionDir)..\lib\$(Platform)\Release;$(SolutionDir)$(Platform)\Release;$(xrSdkDir)libraries\x64;$(xrLibDir);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-       <IgnoreSpecificDefaultLibraries>%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
-       <ImportLibrary>$(xrLibDir)$(TargetName).lib</ImportLibrary>
--      <AdditionalOptions>/ignore:4099 /LTCG:INCREMENTAL</AdditionalOptions>
-+      <AdditionalOptions>/ignore:4099 /LTCG</AdditionalOptions>
-       <GenerateDebugInformation>true</GenerateDebugInformation>
-       <OptimizeReferences>true</OptimizeReferences>
-       <EnableCOMDATFolding>true</EnableCOMDATFolding>
 diff --git a/src/xrGame/Actor.cpp b/src/xrGame/Actor.cpp
-index d571f31..f7d61b9 100644
+index 35044a9e..9662d343 100644
 --- a/src/xrGame/Actor.cpp
 +++ b/src/xrGame/Actor.cpp
-@@ -865,6 +865,10 @@ void CActor::HitSignal(float perc, Fvector& vLocalDir, CObject* who, s16 element
+@@ -863,6 +863,10 @@ void CActor::HitSignal(float perc, Fvector& vLocalDir, CObject* who, s16 element
  void start_tutorial(LPCSTR name);
  extern BOOL firstPersonDeath;
  
@@ -26,7 +13,7 @@ index d571f31..f7d61b9 100644
  void CActor::Die(CObject* who)
  {
  #ifdef HOLDERCUSTOM_NEW
-@@ -978,7 +982,8 @@ void CActor::Die(CObject* who)
+@@ -976,7 +980,8 @@ void CActor::Die(CObject* who)
  		else
  			cam_Set(eacFreeLook);
  
@@ -36,7 +23,7 @@ index d571f31..f7d61b9 100644
  
  		/* avo: attempt to set camera on timer */
  		/*CTimer T;
-@@ -998,7 +1003,8 @@ void CActor::Die(CObject* who)
+@@ -996,7 +1001,8 @@ void CActor::Die(CObject* who)
  		}*/
  		/* avo: end */
  
@@ -46,7 +33,7 @@ index d571f31..f7d61b9 100644
  	}
  	else
  	{
-@@ -1011,6 +1017,13 @@ void CActor::Die(CObject* who)
+@@ -1009,6 +1015,13 @@ void CActor::Die(CObject* who)
  	xr_delete(m_sndShockEffector);
  }
  
@@ -61,10 +48,10 @@ index d571f31..f7d61b9 100644
  {
  	if (new_border_state)
 diff --git a/src/xrGame/Actor.h b/src/xrGame/Actor.h
-index 9995798..4bd14ce 100644
+index b02572fe..2ff54e80 100644
 --- a/src/xrGame/Actor.h
 +++ b/src/xrGame/Actor.h
-@@ -197,6 +197,7 @@ public:
+@@ -200,6 +200,7 @@ public:
  
  	virtual void set_actor_box_y_offset(u32 box_num, float offset);
  	virtual void Die(CObject* who);
@@ -72,8 +59,21 @@ index 9995798..4bd14ce 100644
  	virtual void Hit(SHit* pHDS);
  	virtual void PHHit(SHit& H);
  	virtual void HitSignal(float P, Fvector& vLocalDir, CObject* who, s16 element);
+diff --git a/src/xrGame/ActorCondition_script.cpp b/src/xrGame/ActorCondition_script.cpp
+index 68cfc2bb..79552bd1 100644
+--- a/src/xrGame/ActorCondition_script.cpp
++++ b/src/xrGame/ActorCondition_script.cpp
+@@ -114,6 +114,8 @@ void CActorCondition::script_register(lua_State *L)
+ 			.def("ChangeAlcohol", &CEntityCondition::ChangeAlcohol)
+ 			.def("SetMaxPower", &CEntityCondition::SetMaxPower)
+ 			.def("GetMaxPower", &CEntityCondition::GetMaxPower)
++			.def("SetMaxHealth", &CEntityCondition::SetMaxHealth)
++			.def("GetMaxHealth", &CEntityCondition::GetMaxHealth)
+ 			.def("ChangeEntityMorale", &CEntityCondition::ChangeEntityMorale)
+ 			.def("ChangeBleeding", &CEntityCondition::ChangeBleeding)
+ 			.def("BleedingSpeed", &CEntityCondition::BleedingSpeed)
 diff --git a/src/xrGame/Entity.cpp b/src/xrGame/Entity.cpp
-index 60c38bd..565f37c 100644
+index a5d6daa3..1d409167 100644
 --- a/src/xrGame/Entity.cpp
 +++ b/src/xrGame/Entity.cpp
 @@ -89,6 +89,20 @@ void CEntity::Die(CObject* who)
@@ -98,10 +98,10 @@ index 60c38bd..565f37c 100644
  float CEntity::CalcCondition(float hit)
  {
 diff --git a/src/xrGame/Entity.h b/src/xrGame/Entity.h
-index 0488a3c..1ed218a 100644
+index e92c41ef..90027748 100644
 --- a/src/xrGame/Entity.h
 +++ b/src/xrGame/Entity.h
-@@ -109,6 +109,7 @@ public:
+@@ -120,6 +120,7 @@ public:
  	virtual void HitImpulse(float P, Fvector& vWorldDir, Fvector& vLocalDir) = 0;
  
  	virtual void Die(CObject* who);
@@ -109,11 +109,23 @@ index 0488a3c..1ed218a 100644
  	//			void			KillEntity			(CObject* who);
  	void KillEntity(u16 whoID, BOOL bypass_actor_check = FALSE);
  
+diff --git a/src/xrGame/EntityCondition.h b/src/xrGame/EntityCondition.h
+index dc1806b5..67ca54b4 100644
+--- a/src/xrGame/EntityCondition.h
++++ b/src/xrGame/EntityCondition.h
+@@ -95,6 +95,7 @@ public:
+ 	IC float GetHealth() const { return m_fHealth; }
+ 	IC void SetHealth(const float value) { m_fHealth = value; }
+ 	IC float GetMaxHealth() const { return m_fHealthMax; }
++	IC void SetMaxHealth(const float value) { m_fHealthMax = value; }
+ 	IC const float& health() const { return m_fHealth; }
+ 	IC float& max_health() { return m_fHealthMax; }
+ };
 diff --git a/src/xrGame/Weapon.h b/src/xrGame/Weapon.h
-index c8bf12f..68a98d1 100644
+index a781cebf..a74ad955 100644
 --- a/src/xrGame/Weapon.h
 +++ b/src/xrGame/Weapon.h
-@@ -903,6 +903,30 @@ public:
+@@ -909,6 +909,30 @@ public:
  		misfireStartCondition = val;
  	};
  
@@ -145,10 +157,10 @@ index c8bf12f..68a98d1 100644
  	{
  		misfireEndCondition = val;
 diff --git a/src/xrGame/WeaponMagazined.cpp b/src/xrGame/WeaponMagazined.cpp
-index ec71ae9..9471ca5 100644
+index 01ee9d9f..c69d1b53 100644
 --- a/src/xrGame/WeaponMagazined.cpp
 +++ b/src/xrGame/WeaponMagazined.cpp
-@@ -751,6 +751,14 @@ void CWeaponMagazined::state_Fire(float dt)
+@@ -765,6 +765,14 @@ void CWeaponMagazined::state_Fire(float dt)
  		}
  
  		CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
@@ -163,7 +175,7 @@ index ec71ae9..9471ca5 100644
  		if (NULL == io->inventory().ActiveItem())
  		{
  			Log("current_state", GetState());
-@@ -763,6 +771,11 @@ void CWeaponMagazined::state_Fire(float dt)
+@@ -777,6 +785,11 @@ void CWeaponMagazined::state_Fire(float dt)
  		}
  
  		CEntity* E = smart_cast<CEntity*>(H_Parent());
@@ -176,7 +188,7 @@ index ec71ae9..9471ca5 100644
  
  		if (!E->g_stateFire())
 diff --git a/src/xrGame/console_commands.cpp b/src/xrGame/console_commands.cpp
-index ffe0960..9985a0e 100644
+index a3489c38..97284eda 100644
 --- a/src/xrGame/console_commands.cpp
 +++ b/src/xrGame/console_commands.cpp
 @@ -149,6 +149,7 @@ extern BOOL npc_dont_drop_weapons_on_death; // Verdatim
@@ -187,7 +199,7 @@ index ffe0960..9985a0e 100644
  extern BOOL pseudogiantCanDamageObjects;
  extern BOOL use_english_text_for_missing_translations;
  namespace crash_saving {
-@@ -3258,6 +3259,8 @@ void CCC_RegisterCommands()
+@@ -3403,6 +3404,8 @@ void CCC_RegisterCommands()
  
  	//First Person Death
  	CMD4(CCC_Integer, "first_person_death", &firstPersonDeath, 0, 1);
@@ -197,10 +209,10 @@ index ffe0960..9985a0e 100644
  	CMD1(CCC_FPDPositionOffset, "first_person_death_position_offset");
  	CMD4(CCC_Integer, "first_person_death_position_smoothing", &firstPersonDeathPositionSmoothing, 1, 30);
 diff --git a/src/xrGame/script_game_object.h b/src/xrGame/script_game_object.h
-index 5527f64..832e34e 100644
+index 86480345..d6851f7b 100644
 --- a/src/xrGame/script_game_object.h
 +++ b/src/xrGame/script_game_object.h
-@@ -1089,6 +1089,7 @@ public:
+@@ -1090,6 +1090,7 @@ public:
  	_DECLARE_FUNCTION14(cast_Explosive, CExplosive);
  
  	void SetHealthEx(float hp); //AVO
@@ -208,7 +220,7 @@ index 5527f64..832e34e 100644
  	float GetLuminocityHemi();
  	float GetLuminocity();
  	bool Use(CScriptGameObject* obj);
-@@ -1142,6 +1143,23 @@ public:
+@@ -1143,6 +1144,23 @@ public:
  	bool HasUpgrade(LPCSTR upgrade);
  	void IterateInstalledUpgrades(const ::luabind::functor<bool>& functor);
  	bool WeaponInGrenadeMode();
@@ -233,7 +245,7 @@ index 5527f64..832e34e 100644
  
  	//Car
 diff --git a/src/xrGame/script_game_object4.cpp b/src/xrGame/script_game_object4.cpp
-index 015271f..115a946 100644
+index 22089a6c..05342a3b 100644
 --- a/src/xrGame/script_game_object4.cpp
 +++ b/src/xrGame/script_game_object4.cpp
 @@ -456,6 +456,12 @@ void CScriptGameObject::SetHealthEx(float hp)
@@ -250,7 +262,7 @@ index 015271f..115a946 100644
  
  // AVO: Credits: KD
 diff --git a/src/xrGame/script_game_object_inventory_owner.cpp b/src/xrGame/script_game_object_inventory_owner.cpp
-index 75f625b..b0e7a77 100644
+index 222bc3c1..4a2ac43d 100644
 --- a/src/xrGame/script_game_object_inventory_owner.cpp
 +++ b/src/xrGame/script_game_object_inventory_owner.cpp
 @@ -2367,6 +2367,104 @@ bool CScriptGameObject::InstallUpgrade(LPCSTR upgrade)
@@ -359,7 +371,7 @@ index 75f625b..b0e7a77 100644
  {
  	CInventoryItem* item = smart_cast<CInventoryItem*>(&object());
 diff --git a/src/xrGame/script_game_object_script3.cpp b/src/xrGame/script_game_object_script3.cpp
-index 5167e75..0c7e373 100644
+index 5167e75a..0c7e3737 100644
 --- a/src/xrGame/script_game_object_script3.cpp
 +++ b/src/xrGame/script_game_object_script3.cpp
 @@ -556,6 +556,7 @@ class_<CScriptGameObject> script_register_game_object2(class_<CScriptGameObject>
@@ -395,7 +407,7 @@ index 5167e75..0c7e373 100644
  		// For CHudItem
  		.def("play_hud_motion", SAFE_WRAP(&CScriptGameObject::PlayHudMotion))
 diff --git a/src/xrGame/ui/UIMotionIcon.cpp b/src/xrGame/ui/UIMotionIcon.cpp
-index 0c6419a..ab2dbe0 100644
+index 0c6419ab..ab2dbe0c 100644
 --- a/src/xrGame/ui/UIMotionIcon.cpp
 +++ b/src/xrGame/ui/UIMotionIcon.cpp
 @@ -2,7 +2,9 @@
@@ -410,7 +422,7 @@ index 0c6419a..ab2dbe0 100644
  const LPCSTR MOTION_ICON_XML = "motion_icon.xml";
  
 diff --git a/src/xrServerEntities/xrServer_Objects_ALife_Monsters.cpp b/src/xrServerEntities/xrServer_Objects_ALife_Monsters.cpp
-index 8162d55..11a0ab4 100644
+index f172ed22..6af290fb 100644
 --- a/src/xrServerEntities/xrServer_Objects_ALife_Monsters.cpp
 +++ b/src/xrServerEntities/xrServer_Objects_ALife_Monsters.cpp
 @@ -1067,6 +1067,11 @@ void CSE_ALifeCreatureAbstract::on_death(CSE_Abstract* killer)
@@ -455,7 +467,7 @@ index 8162d55..11a0ab4 100644
  ////////////////////////////////////////////////////////////////////////////
  // CSE_ALifeMonsterAbstract
  ////////////////////////////////////////////////////////////////////////////
-@@ -1446,6 +1467,19 @@ CSE_ALifeCreatureActor::~CSE_ALifeCreatureActor()
+@@ -1435,6 +1456,19 @@ CSE_ALifeCreatureActor::~CSE_ALifeCreatureActor()
  {
  }
  
@@ -476,7 +488,7 @@ index 8162d55..11a0ab4 100644
  bool CSE_ALifeCreatureActor::match_configuration	() const
  {
 diff --git a/src/xrServerEntities/xrServer_Objects_ALife_Monsters.h b/src/xrServerEntities/xrServer_Objects_ALife_Monsters.h
-index 1112ed9..2b712cc 100644
+index 1112ed96..2b712cc0 100644
 --- a/src/xrServerEntities/xrServer_Objects_ALife_Monsters.h
 +++ b/src/xrServerEntities/xrServer_Objects_ALife_Monsters.h
 @@ -216,6 +216,7 @@ public:
@@ -496,7 +508,7 @@ index 1112ed9..2b712cc 100644
  	virtual const CSE_Abstract* base() const;
  	virtual CSE_Abstract* init();
 diff --git a/src/xrServerEntities/xrserver_objects_alife_monsters_script3.cpp b/src/xrServerEntities/xrserver_objects_alife_monsters_script3.cpp
-index 27e28f3..47817c4 100644
+index 27e28f30..47817c49 100644
 --- a/src/xrServerEntities/xrserver_objects_alife_monsters_script3.cpp
 +++ b/src/xrServerEntities/xrserver_objects_alife_monsters_script3.cpp
 @@ -23,6 +23,7 @@ void CSE_ALifeCreatureActor::script_register(lua_State* L)

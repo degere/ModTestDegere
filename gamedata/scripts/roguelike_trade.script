@@ -169,7 +169,15 @@ local function install_price_wrapper()
     function trade_manager.get_sell_discount(npc_id)
         local factor = old_get_sell_discount(npc_id)
         if mode_active() and is_merchant_id(npc_id) then
-            return factor * MERCHANT_SELL_PRICE_MULTIPLIER
+            factor = factor * MERCHANT_SELL_PRICE_MULTIPLIER
+            -- Regateo (run_trade): descuento de precio por rango
+            local reg_lv = 0
+            pcall(function() reg_lv = roguelike_perks.get_perk_level("run", nil, "run_trade") or 0 end)
+            if reg_lv > 0 then
+                factor = factor * (1 - 0.08 * reg_lv)
+                if factor < 0.05 then factor = 0.05 end
+            end
+            return factor
         end
         return factor
     end

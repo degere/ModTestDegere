@@ -1,22 +1,27 @@
 --[[
     roguelike_perks.script
-    F4: perks y resistencias.
+    F4: perks y resistencias. v2 (guia GUIA_PERKS_v2).
 
     Dos arboles:
-      - RUN (comun): se compra con los puntos de nivel de la partida
-        (1 punto por nivel, ya existian en roguelike_progression).
+      - RUN (comun): se compra con los puntos de nivel de la partida.
         Persiste en el guardado via roguelike_run (m_data).
       - CLASE (metagame): arbol unico por clase (pistol/shotgun/rifle),
-        se compra con puntos de metagame: 1 punto por nivel de metagame
-        (XP total acumulada entre runs, roguelike_meta). Persiste en
-        appdata/roguelike_meta.ltx.
+        se compra con puntos de metagame. Persiste en appdata/roguelike_meta.ltx.
 
-    Efectos: Boost* de CActorCondition (db.actor:cast_Actor():conditions()).
-    Esos boosts NO se serializan en los guardados (ver ActorCondition::save
-    del engine), asi que se reaplicanTODOS en cada spawn del actor
-    (actor_on_first_update) y al comprar un perk se aplica solo el delta.
-    Sin stacking: un spawn = condiciones nuevas = aplicando una vez.
+    v2:
+      - Costo por rango (1,1,2 / 1,1,2,2,3 en run; 1,3 / 1,3,5 en clase).
+        Los saves viejos (cost_version 0) siguen con costo 1 por rango.
+      - Formula de precision multiplicativa desde la base (tope 60%).
+      - Control de retroceso como % del cam_dispersion base del LTX de arma.
+      - Cadencia, fiabilidad y velocidad de bala recalculadas desde la base.
+      - Inmunidades agregadas por efecto con tope del 60%.
+      - Perk combinada Vitalidad y energia: sube lavida maxima Y la stamina
+        maxima a la vez (SetMaxHealth / SetMaxPower del engine parcheado).
+      - Perks nuevas: run_scav, run_trade, run_vital, run_last, run_leech,
+        run_adren, cls_s_breach, cls_r_hunter.
 
+    Efectos Boost* de CActorCondition no se serializan: se reaplican todos en
+    cada spawn del actor (apply_all) y al comprar se aplica solo el delta.
     Cifras en configs/mods/roguelike_perks.ltx.
 ]]
 
@@ -26,74 +31,111 @@ local function log(fmt, ...)
 end
 
 -- ---------------------------------------------------------------------------
--- Definicion de perks (defaults; el LTX puede sobrescribir value/max)
+-- Definicion de perks (defaults; el LTX puede sobrescribir value/max/cost)
 -- ---------------------------------------------------------------------------
 
 local PERKS = {
-    -- arbol comun de run
-    { id = "run_rad",   kind = "run",  effect = "RadiationImmunity", value = 0.08, max_level = 5 },
-    { id = "run_psi",   kind = "run",  effect = "TelepaticImmunity", value = 0.08, max_level = 5 },
-    { id = "run_burn",  kind = "run",  effect = "BurnImmunity",      value = 0.08, max_level = 3 },
-    { id = "run_expl",  kind = "run",  effect = "ExplImmunity",      value = 0.08, max_level = 3 },
+    -- arbol comun de run: supervivencia
+    { id = "run_rad",   kind = "run",  effect = "RadiationImmunity", value = 0.15, max_level = 5 },
+    { id = "run_psi",   kind = "run",  effect = "TelepaticImmunity", value = 0.15, max_level = 5 },
+    { id = "run_burn",  kind = "run",  effect = "BurnImmunity",      value = 0.15, max_level = 3 },
+    { id = "run_expl",  kind = "run",  effect = "ExplImmunity",      value = 0.15, max_level = 3 },
     { id = "run_carry", kind = "run",  effect = "MaxWeight",         value = 10,   max_level = 5 },
-    { id = "run_wound", kind = "run",  effect = "WoundImmunity",     value = 0.08, max_level = 3 },
+    { id = "run_wound", kind = "run",  effect = "WoundImmunity",     value = 0.15, max_level = 3 },
     { id = "run_maintain", kind = "run", effect = "WearRegen",       value = 0.002, max_level = 3 },
-    -- perks de combate con arma (API nativa de stats de arma; se aplican a
-    -- TODAS las armas del inventory via sync_weapon_perks, no via call_boost)
-    { id = "run_damage", kind = "run", effect = "WeaponDamage", value = 0.10, max_level = 3 },
-    { id = "run_acc",    kind = "run", effect = "WeaponAcc",    value = -0.20, max_level = 3 },
-    { id = "run_ctrl",   kind = "run", effect = "WeaponCtrl",   value = -0.02, max_level = 3 },
-    { id = "run_rof",    kind = "run", effect = "WeaponRof",    value = 0.08, max_level = 3 },
+    { id = "run_scav",  kind = "run",  effect = "LootBonus",         value = 0.10, max_level = 3 },
+    { id = "run_trade", kind = "run",  effect = "TradeDiscount",     value = 0.08, max_level = 3 },
+    { id = "run_vital", kind = "run",  effect = "MaxVital",          value = 0.05, max_level = 3 },
+    { id = "run_last",  kind = "run",  effect = "LastStand",         value = 0.15, max_level = 2 },
+    -- arbol comun de run: combate con arma
+    { id = "run_damage", kind = "run", effect = "WeaponDamage", value = 0.15, max_level = 3 },
+    { id = "run_acc",    kind = "run", effect = "WeaponAcc",    value = -0.15, max_level = 3 },
+    { id = "run_ctrl",   kind = "run", effect = "WeaponCtrl",   value = -0.12, max_level = 3 },
+    { id = "run_rof",    kind = "run", effect = "WeaponRof",    value = 0.10, max_level = 3 },
     { id = "run_fia",    kind = "run", effect = "WeaponFia",    value = 0.20, max_level = 3 },
-    { id = "run_mag",    kind = "run", effect = "WeaponMag",    value = 2,    max_level = 3 },
-    -- perks de movimiento (setters absolutos del actor, patron de MaxWeight)
+    { id = "run_mag",    kind = "run", effect = "WeaponMag",    value = 3,    max_level = 3 },
     { id = "run_speed",  kind = "run", effect = "MoveRun",   value = 0.10, max_level = 3 },
     { id = "run_sprint", kind = "run", effect = "MoveSprint", value = 0.10, max_level = 3 },
     { id = "run_jump",   kind = "run", effect = "MoveJump",  value = 0.15, max_level = 3 },
-    -- arbol de pistola (metagame): velocidad, precision y capacidad de fuego
-    { id = "cls_p_stamina", kind = "class", class = "pistol",  effect = "PowerRestore",     value = 0.15, max_level = 3 },
-    { id = "cls_p_carry",   kind = "class", class = "pistol",  effect = "MaxWeight",        value = 10,   max_level = 3 },
-    { id = "cls_p_rad",     kind = "class", class = "pistol",  effect = "RadiationImmunity", value = 0.08, max_level = 3 },
-    { id = "cls_p_damage",  kind = "class", class = "pistol",  effect = "WeaponDamage",     value = 0.08, max_level = 3 },
-    { id = "cls_p_acc",     kind = "class", class = "pistol",  effect = "WeaponAcc",        value = -0.15, max_level = 3 },
-    { id = "cls_p_rof",     kind = "class", class = "pistol",  effect = "WeaponRof",        value = 0.06, max_level = 3 },
-    { id = "cls_p_mag",     kind = "class", class = "pistol",  effect = "WeaponMag",        value = 1,    max_level = 2 },
-    -- arbol de escopeta (metagame): potencia, combate cercano y fiabilidad
-    { id = "cls_s_wound", kind = "class", class = "shotgun", effect = "WoundImmunity", value = 0.10, max_level = 3 },
-    { id = "cls_s_hp",    kind = "class", class = "shotgun", effect = "HpRestore",     value = 0.15, max_level = 3 },
-    { id = "cls_s_burn",  kind = "class", class = "shotgun", effect = "BurnImmunity",  value = 0.10, max_level = 3 },
-    { id = "cls_s_damage", kind = "class", class = "shotgun", effect = "WeaponDamage", value = 0.12, max_level = 3 },
-    { id = "cls_s_mag",   kind = "class", class = "shotgun", effect = "WeaponMag",    value = 1,    max_level = 2 },
-    { id = "cls_s_ctrl",  kind = "class", class = "shotgun", effect = "WeaponCtrl",   value = -0.03, max_level = 3 },
-    { id = "cls_s_fia",   kind = "class", class = "shotgun", effect = "WeaponFia",    value = 0.20, max_level = 2 },
-    { id = "cls_s_speed", kind = "class", class = "shotgun", effect = "MoveRun",      value = 0.05, max_level = 2 },
-    -- arbol de rifle (metagame): precision, penetracion y control a distancia
-    { id = "cls_r_psi",   kind = "class", class = "rifle", effect = "TelepaticImmunity", value = 0.10, max_level = 3 },
-    { id = "cls_r_expl",  kind = "class", class = "rifle", effect = "ExplImmunity",      value = 0.10, max_level = 3 },
-    { id = "cls_r_shock", kind = "class", class = "rifle", effect = "ShockImmunity",     value = 0.10, max_level = 3 },
-    { id = "cls_r_damage", kind = "class", class = "rifle", effect = "WeaponDamage",  value = 0.10, max_level = 3 },
-    { id = "cls_r_acc",   kind = "class", class = "rifle", effect = "WeaponAcc",     value = -0.20, max_level = 3 },
-    { id = "cls_r_ctrl",  kind = "class", class = "rifle", effect = "WeaponCtrl",    value = -0.025, max_level = 3 },
-    { id = "cls_r_fia",   kind = "class", class = "rifle", effect = "WeaponFia",     value = 0.15, max_level = 2 },
+    { id = "run_leech",  kind = "run", effect = "Leech",     value = 0.04, max_level = 3 },
+    { id = "run_adren",  kind = "run", effect = "Adren",     value = 0.10, max_level = 3 },
+    -- arbol de pistola (metagame)
+    { id = "cls_p_stamina", kind = "class", class = "pistol",  effect = "MaxVital", value = 0.05, max_level = 3 },
+    { id = "cls_p_carry",   kind = "class", class = "pistol",  effect = "MaxWeight", value = 10,  max_level = 3 },
+    { id = "cls_p_rad",     kind = "class", class = "pistol",  effect = "RadiationImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_p_damage",  kind = "class", class = "pistol",  effect = "WeaponDamage", value = 0.10, max_level = 3 },
+    { id = "cls_p_acc",     kind = "class", class = "pistol",  effect = "WeaponAcc", value = -0.10, max_level = 3 },
+    { id = "cls_p_rof",     kind = "class", class = "pistol",  effect = "WeaponRof", value = 0.08, max_level = 3 },
+    { id = "cls_p_mag",     kind = "class", class = "pistol",  effect = "WeaponMag", value = 2, max_level = 2 },
+    -- arbol de escopeta (metagame)
+    { id = "cls_s_wound", kind = "class", class = "shotgun", effect = "WoundImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_s_hp",    kind = "class", class = "shotgun", effect = "MaxVital", value = 0.05, max_level = 3 },
+    { id = "cls_s_burn",  kind = "class", class = "shotgun", effect = "BurnImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_s_damage", kind = "class", class = "shotgun", effect = "WeaponDamage", value = 0.15, max_level = 3 },
+    { id = "cls_s_mag",   kind = "class", class = "shotgun", effect = "WeaponMag", value = 1, max_level = 2 },
+    { id = "cls_s_ctrl",  kind = "class", class = "shotgun", effect = "WeaponCtrl", value = -0.12, max_level = 3 },
+    { id = "cls_s_fia",   kind = "class", class = "shotgun", effect = "WeaponFia", value = 0.20, max_level = 2 },
+    { id = "cls_s_speed", kind = "class", class = "shotgun", effect = "MoveRun", value = 0.05, max_level = 2 },
+    { id = "cls_s_breach", kind = "class", class = "shotgun", effect = "Breach", value = 0.15, max_level = 2 },
+    -- arbol de rifle (metagame)
+    { id = "cls_r_psi",   kind = "class", class = "rifle", effect = "TelepaticImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_r_expl",  kind = "class", class = "rifle", effect = "ExplImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_r_shock", kind = "class", class = "rifle", effect = "ShockImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_r_damage", kind = "class", class = "rifle", effect = "WeaponDamage", value = 0.12, max_level = 3 },
+    { id = "cls_r_acc",   kind = "class", class = "rifle", effect = "WeaponAcc", value = -0.15, max_level = 3 },
+    { id = "cls_r_ctrl",  kind = "class", class = "rifle", effect = "WeaponCtrl", value = -0.10, max_level = 3 },
+    { id = "cls_r_fia",   kind = "class", class = "rifle", effect = "WeaponFia", value = 0.15, max_level = 2 },
     { id = "cls_r_velocity", kind = "class", class = "rifle", effect = "WeaponBulletSpeed", value = 0.10, max_level = 3 },
+    { id = "cls_r_hunter", kind = "class", class = "rifle", effect = "Hunter", value = 0.15, max_level = 2 },
 }
 
 local BY_ID = {}
 for _, p in ipairs(PERKS) do BY_ID[p.id] = p end
 
--- Ramas de perks (F4.3): combate o supervivencia según el efecto.
--- El sigilo se deja para una segunda entrega (difícil de medir desde Lua).
+-- Ramas de perks: combate o supervivencia segun el efecto.
 local BRANCH_BY_EFFECT = {
     RadiationImmunity = "survival", TelepaticImmunity = "survival",
     BurnImmunity = "survival", ExplImmunity = "survival",
     WoundImmunity = "survival", ShockImmunity = "survival",
-    HpRestore = "survival", WearRegen = "survival", MaxWeight = "survival",
+    MaxWeight = "survival", WearRegen = "survival",
+    LootBonus = "survival", TradeDiscount = "survival",
+    MaxVital = "survival", LastStand = "survival",
     WeaponDamage = "combat", WeaponAcc = "combat", WeaponCtrl = "combat",
     WeaponRof = "combat", WeaponFia = "combat", WeaponMag = "combat",
-    WeaponBulletSpeed = "combat", PowerRestore = "combat",
+    WeaponBulletSpeed = "combat", Leech = "combat", Adren = "combat",
     MoveRun = "combat", MoveSprint = "combat", MoveJump = "combat",
+    Breach = "combat", Hunter = "combat",
 }
 for _, p in ipairs(PERKS) do p.branch = BRANCH_BY_EFFECT[p.effect] or "combat" end
+
+-- ---------------------------------------------------------------------------
+-- Costo por rango
+-- run:  2 rangos = 1,1 | 3 rangos = 1,1,2 | 5 rangos = 1,1,2,2,3
+-- class: 2 rangos = 1,3 | 3 rangos = 1,3,5
+-- El LTX puede definir `cost = 1,1,2` por seccion.
+-- ---------------------------------------------------------------------------
+
+local function default_costs(p)
+    if p.kind == "run" then
+        if p.max_level == 2 then return {1, 1} end
+        if p.max_level == 5 then return {1, 1, 2, 2, 3} end
+        return {1, 1, 2}
+    end
+    if p.max_level == 2 then return {1, 3} end
+    return {1, 3, 5}
+end
+for _, p in ipairs(PERKS) do p.costs = default_costs(p) end
+
+local function rank_cost(p, target_level)
+    local c = p.costs[target_level] or p.costs[#p.costs] or 1
+    return c
+end
+
+-- Version de costos persistida en la run: 0 = saves viejos (costo 1 por rango),
+-- 1 = costos nuevos. Los saves sin dato se tratan como legacy (0).
+local cost_version = 1
+function get_cost_version() return cost_version end
+function set_cost_version(v) cost_version = (v == 0) and 0 or 1 end
 
 local function load_config()
     pcall(function()
@@ -104,6 +146,15 @@ local function load_config()
             if v ~= nil then p.value = v end
             local m = ini:r_float(p.id, "max")
             if m ~= nil then p.max_level = math.floor(m) end
+            local cost_str = nil
+            pcall(function() cost_str = ini:r_string_ex(p.id, "cost") end)
+            if cost_str then
+                local costs = {}
+                for token in string.gmatch(cost_str, "[^,]+") do
+                    costs[#costs + 1] = tonumber(token) or 1
+                end
+                if #costs > 0 then p.costs = costs end
+            end
         end
     end)
 end
@@ -115,8 +166,7 @@ end
 local run_levels = {}   -- { [id] = nivel } perks de run de la partida actual
 local wpn_perk = {}     -- snapshot de stats base y niveles aplicados por arma
 
--- Afinidad por rama (F4.3): se gana con bajas de combate y tiempo de run,
--- y se persiste en el guardado via roguelike_run (perk_affinity).
+-- Afinidad por rama: se gana con bajas de combate y tiempo de run.
 local affinity = { combat = 0, survival = 0 }
 local AFFINITY_REQ_STEP = 5  -- nivel N requiere (N-1)*5; el nivel 1 es libre
 
@@ -147,7 +197,15 @@ local function add_affinity(branch, amount)
     log("afinidad %s +%d (total %d)", branch, amount, affinity[branch])
 end
 
--- Baja de NPC: afinidad de combate según distancia y clase de arma.
+local function class_level(id)
+    local st = roguelike_core.get_raw_state()
+    if not st.class then return 0 end
+    local t = roguelike_meta.get_class_perk_levels(st.class)
+    return t[id] or 0
+end
+
+-- Baja de NPC: afinidad de combate + efectos de perks de baja (v2).
+-- Se mantiene el hook actual: no se filtra por quien mata.
 function on_npc_killed(victim)
     if not db.actor or not victim then return end
     local dist = 999
@@ -168,18 +226,97 @@ function on_npc_killed(victim)
         gain = gain + 1
     end
     add_affinity("combat", gain)
+
+    -- --- Perks de baja (v2) ---
+    local cond = nil
+    pcall(function() cond = db.actor:cast_Actor():conditions() end)
+    if not cond then return end
+
+    local leech = run_levels["run_leech"] or 0
+    if leech > 0 then
+        pcall(function() cond:ChangeHealth(0.04 * leech * cond:GetMaxHealth()) end)
+    end
+    local adren = run_levels["run_adren"] or 0
+    if adren > 0 then
+        pcall(function() cond:ChangePower(0.10 * adren * cond:GetMaxPower()) end)
+    end
+
+    local st = roguelike_core.get_raw_state()
+    if st.class == "rifle" and dist > 50 then
+        local lv = class_level("cls_r_hunter")
+        if lv > 0 then
+            pcall(function() cond:ChangePower(0.15 * lv * cond:GetMaxPower()) end)
+        end
+    end
+    if st.class == "shotgun" and dist <= 10 then
+        local lv = class_level("cls_s_breach")
+        if lv > 0 then apply_temp_buff("breach", 0.15 * lv, 4) end
+    end
 end
 
-local function log_prefix() return "perks" end
+-- ---------------------------------------------------------------------------
+-- Bonos temporales de velocidad (run_last, cls_s_breach)
+-- Se aplican como delta sobre run_coef y se retiran una sola vez al vencer.
+-- No persisten en saves: al cargar/spawnear el actor no hay bono activo.
+-- ---------------------------------------------------------------------------
+
+local temp_buffs = {
+    last   = { active = false, ends_at = 0, applied = 0 },
+    breach = { active = false, ends_at = 0, applied = 0 },
+}
+local last_stand_ready_at = 0
+
+function apply_temp_buff(key, coef, duration_sec)
+    if not db.actor or not coef or coef <= 0 then return end
+    local b = temp_buffs[key]
+    if not b then return end
+    local now = time_global()
+    if b.active then
+        pcall(function() db.actor:set_actor_run_coef(db.actor:get_actor_run_coef() - b.applied) end)
+        b.active = false
+        b.applied = 0
+    end
+    local ok = pcall(function()
+        db.actor:set_actor_run_coef(db.actor:get_actor_run_coef() + coef)
+    end)
+    if ok then
+        b.active = true
+        b.applied = coef
+        b.ends_at = now + duration_sec * 1000
+        log("bonus temporal %s +%.2f run_coef por %ds", key, coef, duration_sec)
+    end
+end
+
+local function update_temp_buffs(now)
+    for _, b in pairs(temp_buffs) do
+        if b.active and now >= b.ends_at then
+            pcall(function() db.actor:set_actor_run_coef(db.actor:get_actor_run_coef() - b.applied) end)
+            b.active = false
+            b.applied = 0
+            log("bonus temporal vencido")
+        end
+    end
+end
 
 -- ---------------------------------------------------------------------------
--- Consultas
+-- Consultas y puntos
 -- ---------------------------------------------------------------------------
 
 local function sum_levels(t)
     local n = 0
     for _, v in pairs(t) do n = n + v end
     return n
+end
+
+local function spent_with_costs(t)
+    local total = 0
+    for id, lv in pairs(t) do
+        local p = BY_ID[id]
+        if p then
+            for i = 1, lv do total = total + rank_cost(p, i) end
+        end
+    end
+    return total
 end
 
 function get_run_levels()
@@ -197,17 +334,19 @@ function set_run_levels(t)
     end
 end
 
--- Puntos de run disponibles = puntos ganados por nivel - gastados
+-- Puntos de run disponibles = puntos ganados - gastados (costo por rango v2,
+-- o 1 por rango en saves legacy cost_version = 0).
 function run_points_available()
     local st = roguelike_core.get_raw_state()
-    return math.max(0, (st.points or 0) - sum_levels(run_levels))
+    local spent = (cost_version == 0) and sum_levels(run_levels) or spent_with_costs(run_levels)
+    return math.max(0, (st.points or 0) - spent)
 end
 
--- Puntos de clase disponibles = (nivel de metagame - 1) - gastados
 function class_points_available(class)
     if not class then return 0 end
     local lvl = roguelike_meta.meta_progress(class)
-    local spent = sum_levels(roguelike_meta.get_class_perk_levels(class))
+    local t = roguelike_meta.get_class_perk_levels(class)
+    local spent = (cost_version == 0) and sum_levels(t) or spent_with_costs(t)
     return math.max(0, (lvl - 1) - spent)
 end
 
@@ -219,7 +358,7 @@ function get_perk_level(kind, class, id)
     return t[id] or 0
 end
 
--- Entradas para la UI: { kind, id, class, label_id, level, max_level }
+-- Entradas para la UI: nivel, max, rama, afiliidad y costo del siguiente rango.
 function get_entries(class)
     local entries = {}
     if roguelike_core.is_mode_active() then
@@ -252,18 +391,28 @@ function get_entries(class)
             e.effect = p.effect
             e.affinity = affinity[p.branch] or 0
             e.affinity_req = affinity_req((e.level or 0) + 1)
+            e.cost = (cost_version == 0) and 1 or rank_cost(p, (e.level or 0) + 1)
+            e.next_value = p.value
         end
     end
     return entries
 end
 
 -- ---------------------------------------------------------------------------
--- Efectos
+-- Efectos permanentes
 -- ---------------------------------------------------------------------------
 
--- Dispatch explicito: el indexado dinamico cond["Boost"..effect] NO funciona
--- con el binding del engine (solo funcionan los metodos directos, como en
--- el vanilla: db.actor:cast_Actor():conditions():BoostX(...)).
+local IMMUNITY_CAP = 0.60
+local IMMUNITY_EFFECTS = {
+    RadiationImmunity = true, TelepaticImmunity = true, BurnImmunity = true,
+    ExplImmunity = true, WoundImmunity = true, ShockImmunity = true,
+}
+-- Efectos manejados por eventos/frame: no pasan por call_boost.
+local EVENT_EFFECTS = {
+    LootBonus = true, TradeDiscount = true, LastStand = true,
+    Leech = true, Adren = true, Breach = true, Hunter = true,
+}
+
 local function call_boost(cond, effect, value)
     if effect == "RadiationImmunity" then cond:BoostRadiationImmunity(value)
     elseif effect == "TelepaticImmunity" then cond:BoostTelepaticImmunity(value)
@@ -272,15 +421,16 @@ local function call_boost(cond, effect, value)
     elseif effect == "WoundImmunity" then cond:BoostWoundImmunity(value)
     elseif effect == "ShockImmunity" then cond:BoostShockImmunity(value)
     elseif effect == "MaxWeight" then
-        -- BoostMaxWeight del engine no surte efecto visible (verificado en
-        -- juego): usar los setters directos de los campos, que son
-        -- acceso absoluto a inventory.m_fMaxWeight y conditions.m_MaxWalkWeight
+        -- BoostMaxWeight del engine no surte efecto visible: setters directos.
         local inv = db.actor:get_actor_max_weight()
         local walk = db.actor:get_actor_max_walk_weight()
         db.actor:set_actor_max_weight(inv + value)
         db.actor:set_actor_max_walk_weight(walk + value)
-    elseif effect == "HpRestore" then cond:BoostHpRestore(value)
-    elseif effect == "PowerRestore" then cond:BoostPowerRestore(value)
+    elseif effect == "MaxVital" then
+        -- Perk combinada: sube la vida maxima Y la stamina maxima a la vez.
+        -- SetMaxHealth viene del parche de engine (roguelike-main).
+        cond:SetMaxHealth(cond:GetMaxHealth() + value)
+        cond:SetMaxPower(cond:GetMaxPower() + value)
     elseif effect == "MoveRun" then
         db.actor:set_actor_run_coef(db.actor:get_actor_run_coef() + value)
     elseif effect == "MoveSprint" then
@@ -291,43 +441,76 @@ local function call_boost(cond, effect, value)
     return true
 end
 
--- Los efectos Weapon* NO pasan por call_boost: necesitan snapshot de los
--- valores base de CADA arma y se sincronizan en sync_weapon_perks().
 local function is_weapon_perk(effect)
     return effect == "WeaponDamage" or effect == "WeaponAcc" or effect == "WeaponCtrl"
         or effect == "WeaponRof" or effect == "WeaponFia" or effect == "WeaponMag"
         or effect == "WeaponBulletSpeed"
 end
 
-local function log_weights(tag)
-    pcall(function()
-        log("%s | max_weight(inv)=%s max_walk=%s", tag,
-            tostring(db.actor:get_actor_max_weight()),
-            tostring(db.actor:get_actor_max_walk_weight()))
-    end)
-end
-
 local function apply_effect(p, level)
     if level <= 0 then return end
-    -- perks con efecto propio (no Boost): WearRegen se maneja en on_frame_update;
-    -- Weapon* se sincronizan por arma en sync_weapon_perks()
-    if p.effect == "WearRegen" or is_weapon_perk(p.effect) then return end
-    log_weights("antes de " .. p.id)
+    if is_weapon_perk(p.effect) or EVENT_EFFECTS[p.effect] then return end
+    if p.effect == "WearRegen" or IMMUNITY_EFFECTS[p.effect] then return end
     local ok, res = pcall(function()
         local cond = db.actor:cast_Actor():conditions()
         return call_boost(cond, p.effect, p.value * level)
     end)
     if ok and res then
         log("efecto %s x%d aplicado (%s)", p.effect, level, p.id)
-        log_weights("despues de " .. p.id)
     else
         log("FALLO aplicando %s (%s): %s", p.id, p.effect, tostring(res))
     end
 end
 
+-- Inmunidades: se agregan por efecto (run + clase) con tope del 60%.
+-- imm_applied guarda lo aplicado sobre el actor actual para aplicar deltas.
+local imm_applied = {}
+
+local function immunity_total(effect)
+    local st = roguelike_core.get_raw_state()
+    local total = 0
+    for _, p in ipairs(PERKS) do
+        if p.effect == effect then
+            local lv = 0
+            if p.kind == "run" then
+                lv = run_levels[p.id] or 0
+            elseif p.class == st.class then
+                lv = class_level(p.id)
+            end
+            total = total + p.value * lv
+        end
+    end
+    return total
+end
+
+local function set_immunity(effect)
+    if not db.actor then return end
+    local target = immunity_total(effect)
+    if target > IMMUNITY_CAP then target = IMMUNITY_CAP end
+    local prev = imm_applied[effect] or 0
+    local delta = target - prev
+    if math.abs(delta) < 0.0001 then
+        imm_applied[effect] = target
+        return
+    end
+    local ok = pcall(function()
+        local cond = db.actor:cast_Actor():conditions()
+        call_boost(cond, effect, delta)
+    end)
+    if ok then
+        imm_applied[effect] = target
+        log("inmunidad %s -> %.2f (delta %+.2f)", effect, target, delta)
+    else
+        log("FALLO aplicando inmunidad %s", effect)
+    end
+end
+
+local function refresh_all_immunities()
+    imm_applied = {}
+    for effect in pairs(IMMUNITY_EFFECTS) do set_immunity(effect) end
+end
+
 -- Reaplicar TODO al spawnear el actor (condiciones nuevas = sin stacking).
--- Guard: si el callback se dispara DOS veces para el MISMO actor (mismo
--- id), no reaplicar: los boosts se sumarían y duplicarían el efecto.
 local applied_actor = nil
 
 function apply_all()
@@ -335,36 +518,47 @@ function apply_all()
     if applied_actor == db.actor:id() then return end
     if not roguelike_core.is_mode_active() then return end
     applied_actor = db.actor:id()
-    wpn_perk = {} -- stats de arma vuelven a base al spawnear/cargar: forzar reaplicacion
+    wpn_perk = {}
+    imm_applied = {}
+    for _, b in pairs(temp_buffs) do
+        b.active = false
+        b.applied = 0
+    end
+    last_stand_ready_at = 0
     local st = roguelike_core.get_raw_state()
     for _, p in ipairs(PERKS) do
+        local lv = 0
         if p.kind == "run" then
-            apply_effect(p, run_levels[p.id] or 0)
+            lv = run_levels[p.id] or 0
         elseif p.class == st.class then
-            local t = roguelike_meta.get_class_perk_levels(st.class)
-            apply_effect(p, t[p.id] or 0)
+            lv = class_level(p.id)
+        end
+        if lv > 0 and not IMMUNITY_EFFECTS[p.effect] then
+            apply_effect(p, lv)
         end
     end
+    refresh_all_immunities()
+    log("perks reaplicados en spawn")
 end
 
 function on_actor_destroy()
     applied_actor = nil
     wpn_perk = {}
+    imm_applied = {}
+    for _, b in pairs(temp_buffs) do
+        b.active = false
+        b.applied = 0
+    end
+    last_stand_ready_at = 0
 end
 
 -- ---------------------------------------------------------------------------
 -- Perks de COMBATE con arma (API nativa de stats de arma).
---
--- Los stats modificados en runtime NO persisten en los guardados, asi que hay
--- que reaplicarlos. Cada arma guarda un SNAPSHOT de sus valores base (leidos
--- la primera vez que la vemos, ya con los chips aplicados) y el nivel de cada
--- perk de arma ya aplicado. Al cambiar de nivel se aplica solo el DELTA
--- (aditivo) o se recalcula el valor ABSOLUTO desde la base (rpm, misfire).
--- Al spawnear/cargar el actor se limpia el snapshot: las stats vuelven a base
--- vanilla + chips (reaplicados por roguelike_chips) y se reaplica todo.
+-- Snapshot de valores base por arma; precision/cadencia/fiabilidad/velocidad
+-- se recalculan ABSOLUTOS desde la base con el total de niveles (v2).
+-- wpn_perk[wpn_id] = { hp=, rpm=, acc=, mis=, mis_start=, mis_end=, speed=,
+--                      recoil=, lv = { [perk_id] = nivel aplicado } }
 -- ---------------------------------------------------------------------------
-
--- wpn_perk[wpn_id] = { hp=, rpm=, mis=, lv = { [perk_id] = nivel aplicado } }
 
 local ARM_PERKS = {}
 for _, p in ipairs(PERKS) do
@@ -379,8 +573,12 @@ local function read_ini_string(section, key)
     return value
 end
 
--- Los perks de clase solo modifican armas de su especialidad. El run común
--- sigue afectando a todas las armas, como antes.
+local function read_ini_float(section, key)
+    local value = nil
+    pcall(function() value = ini_sys:r_float_ex(section, key) end)
+    return value
+end
+
 local function weapon_matches_class(obj, class)
     if not obj then return true end
     local sec = obj:section()
@@ -404,87 +602,29 @@ local function weapon_perk_level(pid, obj)
     if p.kind ~= "class" then return 0 end
     local st = roguelike_core.get_raw_state()
     if st.class ~= p.class or not weapon_matches_class(obj, p.class) then return 0 end
-    local levels = roguelike_meta.get_class_perk_levels(p.class)
-    return levels[pid] or 0
+    return class_level(pid)
 end
 
-local function apply_weapon_perk(obj, p, st, delta_levels, new_total)
-    if delta_levels == 0 then return end
-    local eff = p.effect
-    if eff == "WeaponDamage" then
-        local base = st.hp
-        if not base then pcall(function() base = obj:get_hit_power() end) end
-        if base then
-            pcall(function() obj:add_hit_power(base * p.value * delta_levels) end)
-        end
-    elseif eff == "WeaponAcc" then
-        -- Anomaly expone getter/setter absolutos de dispersion. Aplicamos solo
-        -- el delta para no pisar los otros perks ni los chips de precision.
-        local current = nil
-        pcall(function() current = obj:get_weapon_dispersion() end)
-        if current then
-            pcall(function()
-                obj:set_weapon_dispersion(math.max(0.01, current + p.value * delta_levels))
-            end)
-        else
-            pcall(function() obj:add_weapon_dispersion(p.value * delta_levels) end)
-        end
-    elseif eff == "WeaponCtrl" then
-        -- El LTX usa grados; la API nativa espera radians.
-        roguelike_core.add_weapon_recoil_safe(obj, p.value * delta_levels * (math.pi / 180))
-    elseif eff == "WeaponRof" then
-        local current = nil
-        pcall(function() current = obj:get_weapon_rpm() end)
-        if current and current > 0 then
-            pcall(function()
-                obj:set_weapon_rpm(math.max(1, current * (1 + p.value * delta_levels)))
-            end)
-        elseif st.rpm then
-            pcall(function() obj:set_weapon_rpm(st.rpm * (1 + p.value * new_total)) end)
-        end
-    elseif eff == "WeaponFia" then
-        -- Anomaly separa misfire start/end: hay que leerlos y escribir los dos.
-        local start_v, end_v = nil, nil
-        pcall(function()
-            start_v = obj:get_weapon_misfire_start()
-            end_v = obj:get_weapon_misfire_end()
-        end)
-        local factor = math.max(0.05, math.min(1, 1 - p.value * delta_levels))
-        if start_v and end_v then
-            pcall(function() obj:set_weapon_misfire(start_v * factor, end_v * factor) end)
-        else
-            local current = st.mis
-            pcall(function() current = obj:get_weapon_misfire() end)
-            if current then
-                pcall(function() obj:set_weapon_misfire(current * factor) end)
-            end
-        end
-    elseif eff == "WeaponMag" then
-        local delta = math.floor(p.value * delta_levels)
-        if delta ~= 0 then
-            pcall(function() obj:add_weapon_mag_size(delta) end)
-        end
-    elseif eff == "WeaponBulletSpeed" then
-        local current = nil
-        pcall(function() current = obj:get_weapon_bullet_speed() end)
-        if current and current > 0 then
-            pcall(function()
-                obj:set_weapon_bullet_speed(math.max(1, current * (1 + p.value * delta_levels)))
-            end)
+-- Suma elTotal de niveles de un efecto de arma sobre las armas (run + clase).
+local function weapon_effect_total(effect, cur)
+    local total = 0
+    for _, pid in ipairs(ARM_PERKS) do
+        local p = BY_ID[pid]
+        if p and p.effect == effect then
+            total = total + p.value * (cur[pid] or 0)
         end
     end
+    return total
 end
 
 local function sync_weapon(obj)
     if not obj then return end
     local ok, iswpn = pcall(function() return obj:is_weapon() end)
     if not (ok and iswpn) then return end
-    -- También corrige valores negativos heredados de guardados anteriores.
     roguelike_core.add_weapon_recoil_safe(obj, 0)
     local id = obj:id()
     local st = wpn_perk[id]
 
-    -- ¿algun perk de arma cambio de nivel desde el ultimo sync?
     local changed = not st
     local cur = {}
     for _, pid in ipairs(ARM_PERKS) do
@@ -503,24 +643,90 @@ local function sync_weapon(obj)
         pcall(function() st.mis = obj:get_weapon_misfire() end)
         pcall(function() st.mis_start = obj:get_weapon_misfire_start() end)
         pcall(function() st.mis_end = obj:get_weapon_misfire_end() end)
+        pcall(function() st.speed = obj:get_weapon_bullet_speed() end)
+        -- retroceso base: cam_dispersion (grados) del LTX del arma
+        st.recoil = read_ini_float(obj:section(), "cam_dispersion")
         wpn_perk[id] = st
     end
+
+    local acc_touched = false
+    local rof_touched = false
+    local fia_touched = false
+    local vel_touched = false
 
     for _, pid in ipairs(ARM_PERKS) do
         local old = st.lv[pid] or 0
         local new = cur[pid]
         if new ~= old then
-            apply_weapon_perk(obj, BY_ID[pid], st, new - old, new)
+            local p = BY_ID[pid]
+            local delta = new - old
+            local eff = p.effect
+            if eff == "WeaponDamage" then
+                if st.hp then
+                    pcall(function() obj:add_hit_power(st.hp * p.value * delta) end)
+                end
+            elseif eff == "WeaponAcc" then
+                acc_touched = true
+            elseif eff == "WeaponRof" then
+                rof_touched = true
+            elseif eff == "WeaponFia" then
+                fia_touched = true
+            elseif eff == "WeaponBulletSpeed" then
+                vel_touched = true
+            elseif eff == "WeaponCtrl" then
+                -- % del retroceso base (cam_dispersion en grados) del LTX
+                if st.recoil then
+                    pcall(function()
+                        roguelike_core.add_weapon_recoil_safe(obj,
+                            st.recoil * p.value * delta * (math.pi / 180))
+                    end)
+                else
+                    log("sin cam_dispersion base en %s; ctrl no aplicado", obj:section())
+                end
+            elseif eff == "WeaponMag" then
+                local d = math.floor(p.value * delta)
+                if d ~= 0 then pcall(function() obj:add_weapon_mag_size(d) end) end
+            end
             st.lv[pid] = new
             log("perk de arma %s -> nivel %d en %s", pid, new, obj:section())
         end
     end
+
+    -- Recálculos absolutos desde la base (v2)
+    if acc_touched and st.acc then
+        local frac = -weapon_effect_total("WeaponAcc", cur)
+        if frac > 0.60 then frac = 0.60 end
+        local new_disp = st.acc * (1 - frac)
+        if new_disp < 0.001 then new_disp = 0.001 end
+        pcall(function() obj:set_weapon_dispersion(new_disp) end)
+        log("dispersion recalculada en %s: base %.4f -> %.4f (%.0f%%)",
+            obj:section(), st.acc, new_disp, frac * 100)
+    end
+    if rof_touched and st.rpm then
+        local mult = weapon_effect_total("WeaponRof", cur)
+        local new_rpm = math.max(1, st.rpm * (1 + mult))
+        pcall(function() obj:set_weapon_rpm(new_rpm) end)
+    end
+    if fia_touched then
+        local red = weapon_effect_total("WeaponFia", cur)
+        local factor = math.max(0.05, 1 - red)
+        pcall(function()
+            if st.mis_start and st.mis_end then
+                obj:set_weapon_misfire(st.mis_start * factor, st.mis_end * factor)
+            elseif st.mis then
+                obj:set_weapon_misfire(st.mis * factor)
+            end
+        end)
+    end
+    if vel_touched and st.speed then
+        local mult = weapon_effect_total("WeaponBulletSpeed", cur)
+        local new_speed = math.max(1, st.speed * (1 + mult))
+        pcall(function() obj:set_weapon_bullet_speed(new_speed) end)
+    end
 end
 
--- Sincroniza TODAS las armas del inventory del actor.
 function sync_weapon_perks()
     if not db.actor or not roguelike_core.is_mode_active() then return end
-    -- si no hay ninguno comprado, no hay nada que sincronizar (rapido path)
     local any = false
     for _, pid in ipairs(ARM_PERKS) do
         if weapon_perk_level(pid, nil) > 0 then any = true break end
@@ -538,8 +744,6 @@ end
 -- Compra
 -- ---------------------------------------------------------------------------
 
--- Devuelve un string id de mensaje para la UI:
---   roguelike_perk_bought | roguelike_perk_no_points | roguelike_perk_max
 function buy(kind, class, id)
     local p = BY_ID[id]
     if not p or p.kind ~= kind then return "roguelike_perk_max" end
@@ -557,11 +761,12 @@ function buy(kind, class, id)
     end
 
     if level >= p.max_level then return "roguelike_perk_max" end
-    if available < 1 then return "roguelike_perk_no_points" end
 
-    -- Ramas (F4.3): el nivel 1 es libre; los niveles altos exigen afinidad
-    -- de la rama del perk (combate o supervivencia).
     local next_level = level + 1
+    local cost = (cost_version == 0) and 1 or rank_cost(p, next_level)
+    if available < cost then return "roguelike_perk_no_points" end
+
+    -- Ramas: el nivel 1 es libre; los niveles altos exigen afinidad.
     if p.branch then
         local req = affinity_req(next_level)
         if req > 0 and (affinity[p.branch] or 0) < req then
@@ -571,26 +776,26 @@ function buy(kind, class, id)
 
     if kind == "run" then
         run_levels[id] = level + 1
-        apply_effect(p, 1) -- delta: solo el nivel nuevo
     else
         roguelike_meta.add_class_perk_level(class, id)
-        apply_effect(p, 1)
     end
-    -- perk de arma: aplicar de inmediato sobre las armas del inventory
+
+    -- Aplicar el efecto nuevo
+    if IMMUNITY_EFFECTS[p.effect] then
+        set_immunity(p.effect)
+    elseif not (is_weapon_perk(p.effect) or EVENT_EFFECTS[p.effect] or p.effect == "WearRegen") then
+        apply_effect(p, 1) -- delta: solo el nivel nuevo
+    end
     if is_weapon_perk(p.effect) then sync_weapon_perks() end
-    log("comprado %s (nivel %d)", id, level + 1)
+    log("comprado %s (nivel %d, costo %d)", id, level + 1, cost)
     return "roguelike_perk_bought"
 end
 
 load_config()
-log("cargado (%d perks)", #PERKS)
+log("cargado (%d perks, cost_version %d)", #PERKS, cost_version)
 
 -- ---------------------------------------------------------------------------
 -- Update por frame (llamado desde el HUD de roguelike_highlight)
--- Perk run_maintain: el engine NO permite frenar el desgaste del arma
--- directamente, asi que regenera condicion lentamente el arma equipada:
--- en la practica el arma se mantiene mas cerca de 100% (menos desgaste
--- neto). value = condicion recuperada por segundo por nivel.
 -- ---------------------------------------------------------------------------
 
 local last_wear_tick = 0
@@ -601,24 +806,43 @@ local last_survival_tick = 0
 function on_frame_update()
     if not db.actor or not roguelike_core.is_mode_active() then return end
     local now = time_global()
-    -- Afinidad de supervivencia por tiempo de run (1 punto por minuto), F4.3
+    update_temp_buffs(now)
+
+    -- Ultimo recurso (run_last): bajo 25% de vida maxima, +velocidad 5 s,
+    -- espera de 60 s entre activaciones.
+    local ls = run_levels["run_last"] or 0
+    if ls > 0 and not temp_buffs.last.active and now >= last_stand_ready_at then
+        local low = false
+        pcall(function()
+            local cond = db.actor:cast_Actor():conditions()
+            low = cond:GetHealth() < 0.25 * cond:GetMaxHealth()
+        end)
+        if low then
+            apply_temp_buff("last", 0.15 * ls, 5)
+            last_stand_ready_at = now + 60000
+        end
+    end
+
     if last_survival_tick == 0 then last_survival_tick = now end
     if now - last_survival_tick >= 60000 then
         last_survival_tick = now
         add_affinity("survival", 1)
     end
-    -- diagnostico: si el perk de carga esta comprado, mostrar cada 5s
-    -- si el boost se mantiene o alguien lo resetea
+
     if (run_levels["run_carry"] or 0) > 0 and now - last_weight_log >= 5000 then
         last_weight_log = now
-        log_weights("tick")
+        pcall(function()
+            log("tick | max_weight(inv)=%s max_walk=%s",
+                tostring(db.actor:get_actor_max_weight()),
+                tostring(db.actor:get_actor_max_walk_weight()))
+        end)
     end
-    -- perks de combate con arma: sync cada 1s (cubre armas newly picked up);
-    -- sync_weapon_perks tiene quick path si no hay ninguno comprado
+
     if now - last_weapon_sync >= 1000 then
         last_weapon_sync = now
         sync_weapon_perks()
     end
+
     local lvl = run_levels["run_maintain"] or 0
     if lvl <= 0 then return end
     if now - last_wear_tick < 1000 then return end

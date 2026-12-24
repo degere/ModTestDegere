@@ -158,235 +158,235 @@
     <text>Resistencia a radiaciones</text>
   </string>
   <string id="roguelike_perk_run_rad_desc">
-    <text>+8% inmunidad a radiaciones por nivel (run)</text>
+    <text>+15% inmunidad a radiaciones por rango (run; tope 60%)</text>
   </string>
   <string id="roguelike_perk_run_psi">
-    <text>Resistencia psiquica</text>
+    <text>Resistencia psíquica</text>
   </string>
   <string id="roguelike_perk_run_psi_desc">
-    <text>+8% inmunidad telepatica por nivel (run)</text>
+    <text>+15% inmunidad psíquica por rango (run; tope 60%)</text>
   </string>
   <string id="roguelike_perk_run_burn">
     <text>Resistencia a quemaduras</text>
   </string>
   <string id="roguelike_perk_run_burn_desc">
-    <text>+8% inmunidad a quemaduras por nivel (run)</text>
+    <text>+15% inmunidad a quemaduras por rango (run; tope 60%)</text>
   </string>
   <string id="roguelike_perk_run_expl">
     <text>Resistencia a explosiones</text>
   </string>
   <string id="roguelike_perk_run_expl_desc">
-    <text>+8% inmunidad a explosiones por nivel (run)</text>
+    <text>+15% inmunidad a explosiones por rango (run; tope 60%)</text>
   </string>
   <string id="roguelike_perk_run_carry">
     <text>Mula de carga</text>
   </string>
   <string id="roguelike_perk_run_carry_desc">
-    <text>+10 kg de capacidad de carga por nivel (run)</text>
+    <text>+10 kg de capacidad de carga por rango (run)</text>
   </string>
   <string id="roguelike_perk_run_wound">
     <text>Piel gruesa</text>
   </string>
   <string id="roguelike_perk_run_wound_desc">
-    <text>+8% inmunidad a heridas por nivel (run)</text>
+    <text>+15% inmunidad a heridas por rango (run; tope 60%)</text>
   </string>
   <string id="roguelike_perk_cls_p_stamina">
-    <text>Recuperacion rapida (Pistola)</text>
+    <text>Vitalidad y energía</text>
   </string>
   <string id="roguelike_perk_cls_p_stamina_desc">
-    <text>+15% recuperacion de energia por nivel (arbol metagame de pistola)</text>
+    <text>+0.05 de vida máxima Y +0.05 de stamina máxima por rango (pistola)</text>
   </string>
   <string id="roguelike_perk_cls_p_carry">
-    <text>Carga ligera (Pistola)</text>
+    <text>Carga ligera</text>
   </string>
   <string id="roguelike_perk_cls_p_carry_desc">
-    <text>+10 kg de capacidad de carga por nivel (arbol metagame de pistola)</text>
+    <text>+10 kg de capacidad de carga por rango (pistola)</text>
   </string>
   <string id="roguelike_perk_cls_p_rad">
-    <text>Nacido en la Zona (Pistola)</text>
+    <text>Nacido en la Zona</text>
   </string>
   <string id="roguelike_perk_cls_p_rad_desc">
-    <text>+8% inmunidad a radiaciones por nivel (arbol metagame de pistola)</text>
+    <text>+15% contra radiación por rango (pistola; tope 60%)</text>
   </string>
   <string id="roguelike_perk_cls_s_wound">
-    <text>Endurecido en batalla (Escopeta)</text>
+    <text>Endurecido en batalla</text>
   </string>
   <string id="roguelike_perk_cls_s_wound_desc">
-    <text>+10% inmunidad a heridas por nivel (arbol metagame de escopeta)</text>
+    <text>+15% contra heridas por rango (escopeta; tope 60%)</text>
   </string>
   <string id="roguelike_perk_cls_s_hp">
-    <text>Botiquin de campo (Escopeta)</text>
+    <text>Vitalidad y energía</text>
   </string>
   <string id="roguelike_perk_cls_s_hp_desc">
-    <text>+15% recuperacion de vida por nivel (arbol metagame de escopeta)</text>
+    <text>+0.05 de vida máxima Y +0.05 de stamina máxima por rango (escopeta)</text>
   </string>
   <string id="roguelike_perk_cls_s_burn">
-    <text>A prueba de fuego (Escopeta)</text>
+    <text>A prueba de fuego</text>
   </string>
   <string id="roguelike_perk_cls_s_burn_desc">
-    <text>+10% inmunidad a quemaduras por nivel (arbol metagame de escopeta)</text>
+    <text>+15% contra fuego por rango (escopeta; tope 60%)</text>
   </string>
   <string id="roguelike_perk_cls_r_psi">
-    <text>Escudo psi (Rifle)</text>
+    <text>Escudo psi</text>
   </string>
   <string id="roguelike_perk_cls_r_psi_desc">
-    <text>+10% inmunidad telepatica por nivel (arbol metagame de rifle)</text>
+    <text>+15% contra psi por rango (rifle; tope 60%)</text>
   </string>
   <string id="roguelike_perk_cls_r_expl">
-    <text>Placa anti-blast (Rifle)</text>
+    <text>Placa anti-blast</text>
   </string>
   <string id="roguelike_perk_cls_r_expl_desc">
-    <text>+10% inmunidad a explosiones por nivel (arbol metagame de rifle)</text>
+    <text>+15% contra explosiones por rango (rifle; tope 60%)</text>
   </string>
   <string id="roguelike_perk_cls_r_shock">
-    <text>Puesta a tierra (Rifle)</text>
+    <text>Puesta a tierra</text>
   </string>
   <string id="roguelike_perk_cls_r_shock_desc">
-    <text>+10% inmunidad a descargas electricas por nivel (arbol metagame de rifle)</text>
+    <text>+15% contra electricidad por rango (rifle; tope 60%)</text>
   </string>
   <string id="roguelike_perk_cls_p_damage">
-    <text>Puntas huecas (Pistola)</text>
+    <text>Puntas huecas</text>
   </string>
   <string id="roguelike_perk_cls_p_damage_desc">
-    <text>+8% de daño con pistolas por nivel (metagame)</text>
+    <text>+10% de daño por rango (pistola)</text>
   </string>
   <string id="roguelike_perk_cls_p_acc">
-    <text>Puntería rápida (Pistola)</text>
+    <text>Puntería rápida</text>
   </string>
   <string id="roguelike_perk_cls_p_acc_desc">
-    <text>-0.15° de dispersión con pistolas por nivel (metagame)</text>
+    <text>-10% de dispersión por rango desde la base (pistola)</text>
   </string>
   <string id="roguelike_perk_cls_p_rof">
-    <text>Dedo rápido (Pistola)</text>
+    <text>Dedo rápido</text>
   </string>
   <string id="roguelike_perk_cls_p_rof_desc">
-    <text>+6% de cadencia con pistolas por nivel (metagame)</text>
+    <text>+8% de cadencia por rango desde la base (pistola)</text>
   </string>
   <string id="roguelike_perk_cls_p_mag">
-    <text>Cargador extendido (Pistola)</text>
+    <text>Cargador extendido</text>
   </string>
   <string id="roguelike_perk_cls_p_mag_desc">
-    <text>+1 bala en el cargador de pistolas por nivel (metagame)</text>
+    <text>+2 balas por rango (pistola)</text>
   </string>
   <string id="roguelike_perk_cls_s_damage">
-    <text>Cartuchos demoledores (Escopeta)</text>
+    <text>Cartuchos demoledores</text>
   </string>
   <string id="roguelike_perk_cls_s_damage_desc">
-    <text>+12% de daño con escopetas por nivel (metagame)</text>
+    <text>+15% de daño por rango (escopeta)</text>
   </string>
   <string id="roguelike_perk_cls_s_mag">
-    <text>Cargador ampliado (Escopeta)</text>
+    <text>Cargador ampliado</text>
   </string>
   <string id="roguelike_perk_cls_s_mag_desc">
-    <text>+1 bala en el cargador de escopetas por nivel (metagame)</text>
+    <text>+1 cartucho por rango (escopeta)</text>
   </string>
   <string id="roguelike_perk_cls_s_ctrl">
-    <text>Control de retroceso (Escopeta)</text>
+    <text>Control de retroceso</text>
   </string>
   <string id="roguelike_perk_cls_s_ctrl_desc">
-    <text>-0.03 de retroceso con escopetas por nivel (metagame)</text>
+    <text>-12% de retroceso por rango sobre la base (escopeta)</text>
   </string>
   <string id="roguelike_perk_cls_s_fia">
-    <text>Mecanismo fiable (Escopeta)</text>
+    <text>Mecanismo fiable</text>
   </string>
   <string id="roguelike_perk_cls_s_fia_desc">
-    <text>-20% de probabilidad de atasco con escopetas por nivel (metagame)</text>
+    <text>-20% de fallos por rango desde la base (escopeta)</text>
   </string>
   <string id="roguelike_perk_cls_s_speed">
-    <text>Combate cercano (Escopeta)</text>
+    <text>Combate cercano</text>
   </string>
   <string id="roguelike_perk_cls_s_speed_desc">
-    <text>+0.05 de coeficiente de carrera por nivel (metagame de escopeta)</text>
+    <text>+0.05 de carrera por rango (escopeta)</text>
   </string>
   <string id="roguelike_perk_cls_r_damage">
-    <text>Penetración (Rifle)</text>
+    <text>Penetración</text>
   </string>
   <string id="roguelike_perk_cls_r_damage_desc">
-    <text>+10% de daño con rifles por nivel (metagame)</text>
+    <text>+12% de daño por rango (rifle)</text>
   </string>
   <string id="roguelike_perk_cls_r_acc">
-    <text>Tiro preciso (Rifle)</text>
+    <text>Tiro preciso</text>
   </string>
   <string id="roguelike_perk_cls_r_acc_desc">
-    <text>-0.20° de dispersión con rifles por nivel (metagame)</text>
+    <text>-15% de dispersión por rango desde la base (rifle)</text>
   </string>
   <string id="roguelike_perk_cls_r_ctrl">
-    <text>Estabilizador (Rifle)</text>
+    <text>Estabilizador</text>
   </string>
   <string id="roguelike_perk_cls_r_ctrl_desc">
-    <text>-0.025 de retroceso con rifles por nivel (metagame)</text>
+    <text>-10% de retroceso por rango sobre la base (rifle)</text>
   </string>
   <string id="roguelike_perk_cls_r_fia">
-    <text>Munición fiable (Rifle)</text>
+    <text>Munición fiable</text>
   </string>
   <string id="roguelike_perk_cls_r_fia_desc">
-    <text>-15% de probabilidad de atasco con rifles por nivel (metagame)</text>
+    <text>-15% de fallos por rango desde la base (rifle)</text>
   </string>
   <string id="roguelike_perk_cls_r_velocity">
-    <text>Balas de alta velocidad (Rifle)</text>
+    <text>Alta velocidad</text>
   </string>
   <string id="roguelike_perk_cls_r_velocity_desc">
-    <text>+10% de velocidad de bala con rifles por nivel (metagame)</text>
+    <text>+10% de velocidad de bala por rango desde la base (rifle)</text>
   </string>
   <string id="roguelike_perk_run_maintain">
     <text>Mantenimiento (arma)</text>
   </string>
   <string id="roguelike_perk_run_maintain_desc">
-    <text>Restaura lentamente la condicion del arma equipada: menos desgaste neto por nivel (run)</text>
+    <text>Restaura lentamente la condición del arma equipada por rango (run)</text>
   </string>
   <string id="roguelike_perk_run_damage">
     <text>Daño de arma</text>
   </string>
   <string id="roguelike_perk_run_damage_desc">
-    <text>+10% de daño de arma por nivel, aplicado a todas tus armas (run)</text>
+    <text>+15% de daño de arma por rango, a todas tus armas (run)</text>
   </string>
   <string id="roguelike_perk_run_acc">
     <text>Precisión de arma</text>
   </string>
   <string id="roguelike_perk_run_acc_desc">
-    <text>-0.2° de dispersión de arma por nivel: tiros más agrupados, todas las armas (run)</text>
+    <text>-15% de dispersión por rango desde el valor base (tope 60%, run)</text>
   </string>
   <string id="roguelike_perk_run_ctrl">
     <text>Control de arma</text>
   </string>
   <string id="roguelike_perk_run_ctrl_desc">
-    <text>Menos retroceso de arma por nivel, aplicado a todas tus armas (run)</text>
+    <text>-12% de retroceso por rango sobre el retroceso base del arma (run)</text>
   </string>
   <string id="roguelike_perk_run_rof">
-    <text>Cadencia de tiro</text>
+    <text>Cadencia de arma</text>
   </string>
   <string id="roguelike_perk_run_rof_desc">
-    <text>+8% de cadencia de tiro por nivel, aplicado a todas tus armas (run)</text>
+    <text>+10% de cadencia (RPM) por rango desde la base (run)</text>
   </string>
   <string id="roguelike_perk_run_fia">
     <text>Fiabilidad de arma</text>
   </string>
   <string id="roguelike_perk_run_fia_desc">
-    <text>-20% de probabilidad de atasco por nivel, aplicada a todas tus armas (run)</text>
+    <text>-20% de probabilidad de atasco por rango desde la base (run)</text>
   </string>
   <string id="roguelike_perk_run_mag">
     <text>Cargador extenso</text>
   </string>
   <string id="roguelike_perk_run_mag_desc">
-    <text>+2 balas por cargador por nivel, aplicadas a todas tus armas (run)</text>
+    <text>+3 balas al cargador por rango (run)</text>
   </string>
   <string id="roguelike_perk_run_speed">
     <text>Carrera</text>
   </string>
   <string id="roguelike_perk_run_speed_desc">
-    <text>+0.10 de coeficiente de carrera por nivel (run)</text>
+    <text>+0.10 de coeficiente de carrera por rango (run)</text>
   </string>
   <string id="roguelike_perk_run_sprint">
     <text>Sprint</text>
   </string>
   <string id="roguelike_perk_run_sprint_desc">
-    <text>+0.10 de coeficiente de sprint por nivel (run)</text>
+    <text>+0.10 de coeficiente de sprint por rango (run)</text>
   </string>
   <string id="roguelike_perk_run_jump">
     <text>Salto</text>
   </string>
   <string id="roguelike_perk_run_jump_desc">
-    <text>+0.15 de velocidad de salto por nivel (run)</text>
+    <text>+0.15 de velocidad de salto por rango (run)</text>
   </string>
   <string id="pda_perks_title">
     <text>Perks</text>
@@ -757,5 +757,56 @@
   </string>
   <string id="roguelike_btn_max">
     <text>Máx.</text>
+  </string>
+  <string id="roguelike_perk_run_scav">
+    <text>Carroñero</text>
+  </string>
+  <string id="roguelike_perk_run_scav_desc">
+    <text>+10% de probabilidad de botín extra por rango (run)</text>
+  </string>
+  <string id="roguelike_perk_run_trade">
+    <text>Regateo</text>
+  </string>
+  <string id="roguelike_perk_run_trade_desc">
+    <text>8% de descuento en precios de mercader por rango (run)</text>
+  </string>
+  <string id="roguelike_perk_run_vital">
+    <text>Vitalidad y energía</text>
+  </string>
+  <string id="roguelike_perk_run_vital_desc">
+    <text>Sube la vida máxima Y la stamina máxima +0.05 cada una por rango (run)</text>
+  </string>
+  <string id="roguelike_perk_run_last">
+    <text>Último recurso</text>
+  </string>
+  <string id="roguelike_perk_run_last_desc">
+    <text>Bajo 25% de vida máxima: +15% de velocidad por 5 s; espera de 60 s (run)</text>
+  </string>
+  <string id="roguelike_perk_run_leech">
+    <text>Segundo aliento</text>
+  </string>
+  <string id="roguelike_perk_run_leech_desc">
+    <text>Recupera 4% de la vida máxima por baja (run)</text>
+  </string>
+  <string id="roguelike_perk_run_adren">
+    <text>Adrenalina</text>
+  </string>
+  <string id="roguelike_perk_run_adren_desc">
+    <text>Recupera 10% de la stamina máxima por baja (run)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_breach">
+    <text>Asalto</text>
+  </string>
+  <string id="roguelike_perk_cls_s_breach_desc">
+    <text>Baja a menos de 10 m: +15% de velocidad por 4 s (escopeta)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_hunter">
+    <text>Cazador</text>
+  </string>
+  <string id="roguelike_perk_cls_r_hunter_desc">
+    <text>Baja a más de 50 m: recupera 15% de la stamina máxima (rifle)</text>
+  </string>
+  <string id="roguelike_perk_cost">
+    <text>Siguiente rango: costo $COST$</text>
   </string>
 </string_table>

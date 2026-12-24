@@ -155,238 +155,238 @@
     <text>Maximum level reached.</text>
   </string>
   <string id="roguelike_perk_run_rad">
-    <text>Radiation Resistance</text>
+    <text>Radiation resistance</text>
   </string>
   <string id="roguelike_perk_run_rad_desc">
-    <text>+8% radiation immunity per level (run)</text>
+    <text>+15% radiation immunity per rank (run; 60% cap)</text>
   </string>
   <string id="roguelike_perk_run_psi">
-    <text>Psionic Resistance</text>
+    <text>Psionic resistance</text>
   </string>
   <string id="roguelike_perk_run_psi_desc">
-    <text>+8% telepathic immunity per level (run)</text>
+    <text>+15% psionic immunity per rank (run; 60% cap)</text>
   </string>
   <string id="roguelike_perk_run_burn">
-    <text>Burn Resistance</text>
+    <text>Fire resistance</text>
   </string>
   <string id="roguelike_perk_run_burn_desc">
-    <text>+8% burn immunity per level (run)</text>
+    <text>+15% fire immunity per rank (run; 60% cap)</text>
   </string>
   <string id="roguelike_perk_run_expl">
-    <text>Explosion Resistance</text>
+    <text>Explosion resistance</text>
   </string>
   <string id="roguelike_perk_run_expl_desc">
-    <text>+8% explosion immunity per level (run)</text>
+    <text>+15% explosion immunity per rank (run; 60% cap)</text>
   </string>
   <string id="roguelike_perk_run_carry">
-    <text>Pack Mule</text>
+    <text>Pack mule</text>
   </string>
   <string id="roguelike_perk_run_carry_desc">
-    <text>+10 kg carry capacity per level (run)</text>
+    <text>+10 kg carry capacity per rank (run)</text>
   </string>
   <string id="roguelike_perk_run_wound">
-    <text>Thick Hide</text>
+    <text>Thick skin</text>
   </string>
   <string id="roguelike_perk_run_wound_desc">
-    <text>+8% wound immunity per level (run)</text>
+    <text>+15% wound immunity per rank (run; 60% cap)</text>
   </string>
   <string id="roguelike_perk_cls_p_stamina">
-    <text>Quick Recovery (Pistol)</text>
+    <text>Vitality and stamina</text>
   </string>
   <string id="roguelike_perk_cls_p_stamina_desc">
-    <text>+15% stamina restore per level (pistol meta tree)</text>
+    <text>+0.05 max health AND +0.05 max stamina per rank (pistol)</text>
   </string>
   <string id="roguelike_perk_cls_p_carry">
-    <text>Light Load (Pistol)</text>
+    <text>Light load</text>
   </string>
   <string id="roguelike_perk_cls_p_carry_desc">
-    <text>+10 kg carry capacity per level (pistol meta tree)</text>
+    <text>+10 kg carry capacity per rank (pistol)</text>
   </string>
   <string id="roguelike_perk_cls_p_rad">
-    <text>Zone Born (Pistol)</text>
+    <text>Born in the Zone</text>
   </string>
   <string id="roguelike_perk_cls_p_rad_desc">
-    <text>+8% radiation immunity per level (pistol meta tree)</text>
+    <text>+15% radiation resistance per rank (pistol; 60% cap)</text>
   </string>
   <string id="roguelike_perk_cls_s_wound">
-    <text>Battle Hardened (Shotgun)</text>
+    <text>Battle hardened</text>
   </string>
   <string id="roguelike_perk_cls_s_wound_desc">
-    <text>+10% wound immunity per level (shotgun meta tree)</text>
+    <text>+15% wound resistance per rank (shotgun; 60% cap)</text>
   </string>
   <string id="roguelike_perk_cls_s_hp">
-    <text>Field Medic (Shotgun)</text>
+    <text>Vitality and stamina</text>
   </string>
   <string id="roguelike_perk_cls_s_hp_desc">
-    <text>+15% health restore per level (shotgun meta tree)</text>
+    <text>+0.05 max health AND +0.05 max stamina per rank (shotgun)</text>
   </string>
   <string id="roguelike_perk_cls_s_burn">
-    <text>Fireproof (Shotgun)</text>
+    <text>Fireproof</text>
   </string>
   <string id="roguelike_perk_cls_s_burn_desc">
-    <text>+10% burn immunity per level (shotgun meta tree)</text>
+    <text>+15% fire resistance per rank (shotgun; 60% cap)</text>
   </string>
   <string id="roguelike_perk_cls_r_psi">
-    <text>Psi Shield (Rifle)</text>
+    <text>Psy shield</text>
   </string>
   <string id="roguelike_perk_cls_r_psi_desc">
-    <text>+10% telepathic immunity per level (rifle meta tree)</text>
+    <text>+15% psionic resistance per rank (rifle; 60% cap)</text>
   </string>
   <string id="roguelike_perk_cls_r_expl">
-    <text>Blast Plating (Rifle)</text>
+    <text>Anti-blast plate</text>
   </string>
   <string id="roguelike_perk_cls_r_expl_desc">
-    <text>+10% explosion immunity per level (rifle meta tree)</text>
+    <text>+15% explosion resistance per rank (rifle; 60% cap)</text>
   </string>
   <string id="roguelike_perk_cls_r_shock">
-    <text>Grounding (Rifle)</text>
+    <text>Grounding</text>
   </string>
   <string id="roguelike_perk_cls_r_shock_desc">
-    <text>+10% electric shock immunity per level (rifle meta tree)</text>
+    <text>+15% shock resistance per rank (rifle; 60% cap)</text>
   </string>
   <string id="roguelike_perk_cls_p_damage">
-    <text>Hollow Points (Pistol)</text>
+    <text>Hollow points</text>
   </string>
   <string id="roguelike_perk_cls_p_damage_desc">
-    <text>+8% damage with pistols per level (metagame)</text>
+    <text>+10% damage per rank (pistol)</text>
   </string>
   <string id="roguelike_perk_cls_p_acc">
-    <text>Quick Aim (Pistol)</text>
+    <text>Quick draw</text>
   </string>
   <string id="roguelike_perk_cls_p_acc_desc">
-    <text>-0.15° dispersion with pistols per level (metagame)</text>
+    <text>-10% dispersion per rank from base (pistol)</text>
   </string>
   <string id="roguelike_perk_cls_p_rof">
-    <text>Fast Finger (Pistol)</text>
+    <text>Fast finger</text>
   </string>
   <string id="roguelike_perk_cls_p_rof_desc">
-    <text>+6% fire rate with pistols per level (metagame)</text>
+    <text>+8% fire rate per rank from base (pistol)</text>
   </string>
   <string id="roguelike_perk_cls_p_mag">
-    <text>Extended Magazine (Pistol)</text>
+    <text>Extended mag</text>
   </string>
   <string id="roguelike_perk_cls_p_mag_desc">
-    <text>+1 round in pistol magazines per level (metagame)</text>
+    <text>+2 rounds per rank (pistol)</text>
   </string>
   <string id="roguelike_perk_cls_s_damage">
-    <text>Devastating Shells (Shotgun)</text>
+    <text>Devastating shells</text>
   </string>
   <string id="roguelike_perk_cls_s_damage_desc">
-    <text>+12% damage with shotguns per level (metagame)</text>
+    <text>+15% damage per rank (shotgun)</text>
   </string>
   <string id="roguelike_perk_cls_s_mag">
-    <text>Extended Shell Loader (Shotgun)</text>
+    <text>Expanded mag</text>
   </string>
   <string id="roguelike_perk_cls_s_mag_desc">
-    <text>+1 round in shotgun magazines per level (metagame)</text>
+    <text>+1 shell per rank (shotgun)</text>
   </string>
   <string id="roguelike_perk_cls_s_ctrl">
-    <text>Recoil Control (Shotgun)</text>
+    <text>Recoil control</text>
   </string>
   <string id="roguelike_perk_cls_s_ctrl_desc">
-    <text>-0.03 recoil with shotguns per level (metagame)</text>
+    <text>-12% recoil per rank off base (shotgun)</text>
   </string>
   <string id="roguelike_perk_cls_s_fia">
-    <text>Reliable Action (Shotgun)</text>
+    <text>Reliable action</text>
   </string>
   <string id="roguelike_perk_cls_s_fia_desc">
-    <text>-20% jam probability with shotguns per level (metagame)</text>
+    <text>-20% misfire per rank from base (shotgun)</text>
   </string>
   <string id="roguelike_perk_cls_s_speed">
-    <text>Close Quarters (Shotgun)</text>
+    <text>Close combat</text>
   </string>
   <string id="roguelike_perk_cls_s_speed_desc">
-    <text>+0.05 run speed coefficient per level (shotgun metagame)</text>
+    <text>+0.05 run speed per rank (shotgun)</text>
   </string>
   <string id="roguelike_perk_cls_r_damage">
-    <text>Penetration (Rifle)</text>
+    <text>Penetration</text>
   </string>
   <string id="roguelike_perk_cls_r_damage_desc">
-    <text>+10% damage with rifles per level (metagame)</text>
+    <text>+12% damage per rank (rifle)</text>
   </string>
   <string id="roguelike_perk_cls_r_acc">
-    <text>Precision Shot (Rifle)</text>
+    <text>Precise shot</text>
   </string>
   <string id="roguelike_perk_cls_r_acc_desc">
-    <text>-0.20° dispersion with rifles per level (metagame)</text>
+    <text>-15% dispersion per rank from base (rifle)</text>
   </string>
   <string id="roguelike_perk_cls_r_ctrl">
-    <text>Stabilizer (Rifle)</text>
+    <text>Stabilizer</text>
   </string>
   <string id="roguelike_perk_cls_r_ctrl_desc">
-    <text>-0.025 recoil with rifles per level (metagame)</text>
+    <text>-10% recoil per rank off base (rifle)</text>
   </string>
   <string id="roguelike_perk_cls_r_fia">
-    <text>Reliable Ammunition (Rifle)</text>
+    <text>Reliable ammo</text>
   </string>
   <string id="roguelike_perk_cls_r_fia_desc">
-    <text>-15% jam probability with rifles per level (metagame)</text>
+    <text>-15% misfire per rank from base (rifle)</text>
   </string>
   <string id="roguelike_perk_cls_r_velocity">
-    <text>High-Velocity Rounds (Rifle)</text>
+    <text>High velocity</text>
   </string>
   <string id="roguelike_perk_cls_r_velocity_desc">
-    <text>+10% bullet speed with rifles per level (metagame)</text>
+    <text>+10% bullet speed per rank from base (rifle)</text>
   </string>
   <string id="roguelike_perk_run_maintain">
-    <text>Maintenance (weapon)</text>
+    <text>Weapon maintenance</text>
   </string>
   <string id="roguelike_perk_run_maintain_desc">
-    <text>Slowly restores equipped weapon condition: less net wear per level (run)</text>
+    <text>Slowly restores equipped weapon condition per rank (run)</text>
   </string>
   <string id="roguelike_perk_run_damage">
-    <text>Weapon Damage</text>
+    <text>Weapon damage</text>
   </string>
   <string id="roguelike_perk_run_damage_desc">
-    <text>+10% weapon damage per level, applied to all your weapons (run)</text>
+    <text>+15% weapon damage per rank, all your weapons (run)</text>
   </string>
   <string id="roguelike_perk_run_acc">
-    <text>Weapon Precision</text>
+    <text>Weapon accuracy</text>
   </string>
   <string id="roguelike_perk_run_acc_desc">
-    <text>-0.2° weapon dispersion per level: tighter shot grouping, all weapons (run)</text>
+    <text>-15% dispersion per rank from base (60% cap, run)</text>
   </string>
   <string id="roguelike_perk_run_ctrl">
-    <text>Weapon Control</text>
+    <text>Weapon control</text>
   </string>
   <string id="roguelike_perk_run_ctrl_desc">
-    <text>Less weapon recoil per level, applied to all your weapons (run)</text>
+    <text>-12% recoil per rank off the weapon base recoil (run)</text>
   </string>
   <string id="roguelike_perk_run_rof">
-    <text>Fire Rate</text>
+    <text>Fire rate</text>
   </string>
   <string id="roguelike_perk_run_rof_desc">
-    <text>+8% fire rate per level, applied to all your weapons (run)</text>
+    <text>+10% RPM per rank from base (run)</text>
   </string>
   <string id="roguelike_perk_run_fia">
-    <text>Weapon Reliability</text>
+    <text>Weapon reliability</text>
   </string>
   <string id="roguelike_perk_run_fia_desc">
-    <text>-20% jam probability per level, applied to all your weapons (run)</text>
+    <text>-20% misfire chance per rank from base (run)</text>
   </string>
   <string id="roguelike_perk_run_mag">
-    <text>Extended Magazine</text>
+    <text>Extended mag</text>
   </string>
   <string id="roguelike_perk_run_mag_desc">
-    <text>+2 rounds per magazine per level, applied to all your weapons (run)</text>
+    <text>+3 rounds to magazine per rank (run)</text>
   </string>
   <string id="roguelike_perk_run_speed">
-    <text>Running</text>
+    <text>Run speed</text>
   </string>
   <string id="roguelike_perk_run_speed_desc">
-    <text>+0.10 run speed coefficient per level (run)</text>
+    <text>+0.10 run coefficient per rank (run)</text>
   </string>
   <string id="roguelike_perk_run_sprint">
     <text>Sprint</text>
   </string>
   <string id="roguelike_perk_run_sprint_desc">
-    <text>+0.10 sprint coefficient per level (run)</text>
+    <text>+0.10 sprint coefficient per rank (run)</text>
   </string>
   <string id="roguelike_perk_run_jump">
     <text>Jump</text>
   </string>
   <string id="roguelike_perk_run_jump_desc">
-    <text>+0.15 jump speed per level (run)</text>
+    <text>+0.15 jump speed per rank (run)</text>
   </string>
   <string id="pda_perks_title">
     <text>Perks</text>
@@ -757,5 +757,56 @@
   </string>
   <string id="roguelike_btn_max">
     <text>Max.</text>
+  </string>
+  <string id="roguelike_perk_run_scav">
+    <text>Scavenger</text>
+  </string>
+  <string id="roguelike_perk_run_scav_desc">
+    <text>+10% extra loot chance per rank (run)</text>
+  </string>
+  <string id="roguelike_perk_run_trade">
+    <text>Haggling</text>
+  </string>
+  <string id="roguelike_perk_run_trade_desc">
+    <text>8% merchant price discount per rank (run)</text>
+  </string>
+  <string id="roguelike_perk_run_vital">
+    <text>Vitality and stamina</text>
+  </string>
+  <string id="roguelike_perk_run_vital_desc">
+    <text>Raises max health AND max stamina +0.05 each per rank (run)</text>
+  </string>
+  <string id="roguelike_perk_run_last">
+    <text>Last stand</text>
+  </string>
+  <string id="roguelike_perk_run_last_desc">
+    <text>Below 25% max health: +15% speed for 5 s; 60 s cooldown (run)</text>
+  </string>
+  <string id="roguelike_perk_run_leech">
+    <text>Second wind</text>
+  </string>
+  <string id="roguelike_perk_run_leech_desc">
+    <text>Restores 4% of max health per kill (run)</text>
+  </string>
+  <string id="roguelike_perk_run_adren">
+    <text>Adrenaline</text>
+  </string>
+  <string id="roguelike_perk_run_adren_desc">
+    <text>Restores 10% of max stamina per kill (run)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_breach">
+    <text>Breach</text>
+  </string>
+  <string id="roguelike_perk_cls_s_breach_desc">
+    <text>Kill under 10 m: +15% speed for 4 s (shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_hunter">
+    <text>Hunter</text>
+  </string>
+  <string id="roguelike_perk_cls_r_hunter_desc">
+    <text>Kill beyond 50 m: restores 15% max stamina (rifle)</text>
+  </string>
+  <string id="roguelike_perk_cost">
+    <text>Next rank: cost $COST$</text>
   </string>
 </string_table>

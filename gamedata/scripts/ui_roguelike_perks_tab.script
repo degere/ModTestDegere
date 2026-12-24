@@ -207,6 +207,8 @@ function ui_roguelike_perks_tab:show_detail(e)
         :gsub("%$N%$", tostring(e.level))
         :gsub("%$MAX%$", tostring(e.max_level))
     lvl_txt = lvl_txt .. "\n" .. branch_color(e.branch) .. tr("roguelike_branch_" .. e.branch) .. "%c[210,210,210]"
+    local cost_txt = tr("roguelike_perk_cost"):gsub("%$COST%$", tostring(e.cost or 1))
+    lvl_txt = lvl_txt .. "\n" .. cost_txt
     pcall(function() self.perk_level:SetText(lvl_txt) end)
     pcall(function() self.perks_desc:SetText(tr(e.name_id .. "_desc")) end)
 

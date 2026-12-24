@@ -1,49 +1,41 @@
 ; roguelike_perks.ltx
-; Definicion de perks del modo Roguelike (F4).
-; Los ids de seccion los conoce roguelike_perks.script; aqui van las cifras
-; (efecto por nivel y nivel maximo) para tunear sin tocar el script.
-;
-;   type   = run  -> se compra con puntos de nivel dentro de la partida
-;          = class-> arbol unico de la clase, se compra con puntos de
-;                    metagame (1 punto por nivel de metagame, persiste
-;                    entre runs en appdata/roguelike_meta.ltx)
-;   effect = nombre del Boost de CActorCondition (ver lua_help.script:
-;            BoostRadiationImmunity, BoostTelepaticImmunity, BoostMaxWeight,
-;            BoostHpRestore, BoostPowerRestore, ...)
-;   value  = cantidad aplicada por nivel comprado
-;   max    = nivel maximo del perk
-
-; ---------------------------------------------------------------------------
-; Arbol COMUN de run (puntos de nivel: 1 por nivel ganado)
-; ---------------------------------------------------------------------------
+; Definicion de perks del modo Roguelike (F4 v2, guia GUIA_PERKS_v2).
+; value = cantidad por rango; max = nivel maximo; cost = costo por rango.
+; type = run (puntos de nivel) | class (puntos de metagame por clase).
+; Los IDs se conocen en roguelike_perks.script; los saves viejos usan
+; cost_version 0 (costo 1 por rango) hasta que se inicie una run nueva.
 
 [run_rad]
 type   = run
 name   = roguelike_perk_run_rad
-value  = 0.08
+value  = 0.15
 max    = 5
 effect = RadiationImmunity
+cost   = 1,1,2,2,3
 
 [run_psi]
 type   = run
 name   = roguelike_perk_run_psi
-value  = 0.08
+value  = 0.15
 max    = 5
 effect = TelepaticImmunity
+cost   = 1,1,2,2,3
 
 [run_burn]
 type   = run
 name   = roguelike_perk_run_burn
-value  = 0.08
+value  = 0.15
 max    = 3
 effect = BurnImmunity
+cost   = 1,1,2
 
 [run_expl]
 type   = run
 name   = roguelike_perk_run_expl
-value  = 0.08
+value  = 0.15
 max    = 3
 effect = ExplImmunity
+cost   = 1,1,2
 
 [run_carry]
 type   = run
@@ -51,13 +43,15 @@ name   = roguelike_perk_run_carry
 value  = 10
 max    = 5
 effect = MaxWeight
+cost   = 1,1,2,2,3
 
 [run_wound]
 type   = run
 name   = roguelike_perk_run_wound
-value  = 0.08
+value  = 0.15
 max    = 3
 effect = WoundImmunity
+cost   = 1,1,2
 
 [run_maintain]
 type   = run
@@ -65,18 +59,136 @@ name   = roguelike_perk_run_maintain
 value  = 0.002
 max    = 3
 effect = WearRegen
+cost   = 1,1,2
 
-; ---------------------------------------------------------------------------
-; Arbol de PISTOLA (metagame): agilidad y carga
-; ---------------------------------------------------------------------------
+[run_scav]
+type   = run
+name   = roguelike_perk_run_scav
+value  = 0.1
+max    = 3
+effect = LootBonus
+cost   = 1,1,2
+
+[run_trade]
+type   = run
+name   = roguelike_perk_run_trade
+value  = 0.08
+max    = 3
+effect = TradeDiscount
+cost   = 1,1,2
+
+[run_vital]
+type   = run
+name   = roguelike_perk_run_vital
+value  = 0.05
+max    = 3
+effect = MaxVital
+cost   = 1,1,2
+
+[run_last]
+type   = run
+name   = roguelike_perk_run_last
+value  = 0.15
+max    = 2
+effect = LastStand
+cost   = 1,1
+
+[run_damage]
+type   = run
+name   = roguelike_perk_run_damage
+value  = 0.15
+max    = 3
+effect = WeaponDamage
+cost   = 1,1,2
+
+[run_acc]
+type   = run
+name   = roguelike_perk_run_acc
+value  = -0.15
+max    = 3
+effect = WeaponAcc
+cost   = 1,1,2
+
+[run_ctrl]
+type   = run
+name   = roguelike_perk_run_ctrl
+value  = -0.12
+max    = 3
+effect = WeaponCtrl
+cost   = 1,1,2
+
+[run_rof]
+type   = run
+name   = roguelike_perk_run_rof
+value  = 0.1
+max    = 3
+effect = WeaponRof
+cost   = 1,1,2
+
+[run_fia]
+type   = run
+name   = roguelike_perk_run_fia
+value  = 0.2
+max    = 3
+effect = WeaponFia
+cost   = 1,1,2
+
+[run_mag]
+type   = run
+name   = roguelike_perk_run_mag
+value  = 3
+max    = 3
+effect = WeaponMag
+cost   = 1,1,2
+
+[run_speed]
+type   = run
+name   = roguelike_perk_run_speed
+value  = 0.1
+max    = 3
+effect = MoveRun
+cost   = 1,1,2
+
+[run_sprint]
+type   = run
+name   = roguelike_perk_run_sprint
+value  = 0.1
+max    = 3
+effect = MoveSprint
+cost   = 1,1,2
+
+[run_jump]
+type   = run
+name   = roguelike_perk_run_jump
+value  = 0.15
+max    = 3
+effect = MoveJump
+cost   = 1,1,2
+
+[run_leech]
+type   = run
+name   = roguelike_perk_run_leech
+value  = 0.04
+max    = 3
+effect = Leech
+cost   = 1,1,2
+
+[run_adren]
+type   = run
+name   = roguelike_perk_run_adren
+value  = 0.1
+max    = 3
+effect = Adren
+cost   = 1,1,2
 
 [cls_p_stamina]
 type   = class
 class  = pistol
 name   = roguelike_perk_cls_p_stamina
-value  = 0.15
+value  = 0.05
 max    = 3
-effect = PowerRestore
+effect = MaxVital
+cost   = 1,3,5
 
 [cls_p_carry]
 type   = class
@@ -85,116 +197,88 @@ name   = roguelike_perk_cls_p_carry
 value  = 10
 max    = 3
 effect = MaxWeight
+cost   = 1,3,5
 
 [cls_p_rad]
 type   = class
 class  = pistol
 name   = roguelike_perk_cls_p_rad
-value  = 0.08
-max    = 3
-effect = RadiationImmunity
-
-; ---------------------------------------------------------------------------
-; Arbol de ESCOPETA (metagame): resistencia y regeneracion
-; ---------------------------------------------------------------------------
-
-[cls_s_wound]
-type   = class
-class  = shotgun
-name   = roguelike_perk_cls_s_wound
-value  = 0.10
-max    = 3
-effect = WoundImmunity
-
-[cls_s_hp]
-type   = class
-class  = shotgun
-name   = roguelike_perk_cls_s_hp
 value  = 0.15
 max    = 3
-effect = HpRestore
-
-[cls_s_burn]
-type   = class
-class  = shotgun
-name   = roguelike_perk_cls_s_burn
-value  = 0.10
-max    = 3
-effect = BurnImmunity
-
-; ---------------------------------------------------------------------------
-; Arbol de RIFLE (metagame): proteccion elite
-; ---------------------------------------------------------------------------
-
-[cls_r_psi]
-type   = class
-class  = rifle
-name   = roguelike_perk_cls_r_psi
-value  = 0.10
-max    = 3
-effect = TelepaticImmunity
-
-[cls_r_expl]
-type   = class
-class  = rifle
-name   = roguelike_perk_cls_r_expl
-value  = 0.10
-max    = 3
-effect = ExplImmunity
-
-[cls_r_shock]
-type   = class
-class  = rifle
-name   = roguelike_perk_cls_r_shock
-value  = 0.10
-max    = 3
-effect = ShockImmunity
-
-; ---------------------------------------------------------------------------
-; Arboles de CLASE ampliados (metagame). Los perks Weapon* de clase solo se
-; aplican a las armas de su especialidad: pistol=w_pistol, shotgun=w_shotgun,
-; rifle=w_rifle/assault_rifle/sniper_rifle. Los valores son por nivel.
-; ---------------------------------------------------------------------------
+effect = RadiationImmunity
+cost   = 1,3,5
 
 [cls_p_damage]
 type   = class
 class  = pistol
 name   = roguelike_perk_cls_p_damage
-value  = 0.08
+value  = 0.1
 max    = 3
 effect = WeaponDamage
+cost   = 1,3,5
 
 [cls_p_acc]
 type   = class
 class  = pistol
 name   = roguelike_perk_cls_p_acc
-value  = -0.15
+value  = -0.1
 max    = 3
 effect = WeaponAcc
+cost   = 1,3,5
 
 [cls_p_rof]
 type   = class
 class  = pistol
 name   = roguelike_perk_cls_p_rof
-value  = 0.06
+value  = 0.08
 max    = 3
 effect = WeaponRof
+cost   = 1,3,5
 
 [cls_p_mag]
 type   = class
 class  = pistol
 name   = roguelike_perk_cls_p_mag
-value  = 1
+value  = 2
 max    = 2
 effect = WeaponMag
+cost   = 1,3
+
+[cls_s_wound]
+type   = class
+class  = shotgun
+name   = roguelike_perk_cls_s_wound
+value  = 0.15
+max    = 3
+effect = WoundImmunity
+cost   = 1,3,5
+
+[cls_s_hp]
+type   = class
+class  = shotgun
+name   = roguelike_perk_cls_s_hp
+value  = 0.05
+max    = 3
+effect = MaxVital
+cost   = 1,3,5
+
+[cls_s_burn]
+type   = class
+class  = shotgun
+name   = roguelike_perk_cls_s_burn
+value  = 0.15
+max    = 3
+effect = BurnImmunity
+cost   = 1,3,5
 
 [cls_s_damage]
 type   = class
 class  = shotgun
 name   = roguelike_perk_cls_s_damage
-value  = 0.12
+value  = 0.15
 max    = 3
 effect = WeaponDamage
+cost   = 1,3,5
 
 [cls_s_mag]
 type   = class
@@ -203,22 +287,25 @@ name   = roguelike_perk_cls_s_mag
 value  = 1
 max    = 2
 effect = WeaponMag
+cost   = 1,3
 
 [cls_s_ctrl]
 type   = class
 class  = shotgun
 name   = roguelike_perk_cls_s_ctrl
-value  = -0.03
+value  = -0.12
 max    = 3
 effect = WeaponCtrl
+cost   = 1,3,5
 
 [cls_s_fia]
 type   = class
 class  = shotgun
 name   = roguelike_perk_cls_s_fia
-value  = 0.20
+value  = 0.2
 max    = 2
 effect = WeaponFia
+cost   = 1,3
 
 [cls_s_speed]
 type   = class
@@ -227,30 +314,70 @@ name   = roguelike_perk_cls_s_speed
 value  = 0.05
 max    = 2
 effect = MoveRun
+cost   = 1,3
+
+[cls_s_breach]
+type   = class
+class  = shotgun
+name   = roguelike_perk_cls_s_breach
+value  = 0.15
+max    = 2
+effect = Breach
+cost   = 1,3
+
+[cls_r_psi]
+type   = class
+class  = rifle
+name   = roguelike_perk_cls_r_psi
+value  = 0.15
+max    = 3
+effect = TelepaticImmunity
+cost   = 1,3,5
+
+[cls_r_expl]
+type   = class
+class  = rifle
+name   = roguelike_perk_cls_r_expl
+value  = 0.15
+max    = 3
+effect = ExplImmunity
+cost   = 1,3,5
+
+[cls_r_shock]
+type   = class
+class  = rifle
+name   = roguelike_perk_cls_r_shock
+value  = 0.15
+max    = 3
+effect = ShockImmunity
+cost   = 1,3,5
 
 [cls_r_damage]
 type   = class
 class  = rifle
 name   = roguelike_perk_cls_r_damage
-value  = 0.10
+value  = 0.12
 max    = 3
 effect = WeaponDamage
+cost   = 1,3,5
 
 [cls_r_acc]
 type   = class
 class  = rifle
 name   = roguelike_perk_cls_r_acc
-value  = -0.20
+value  = -0.15
 max    = 3
 effect = WeaponAcc
+cost   = 1,3,5
 
 [cls_r_ctrl]
 type   = class
 class  = rifle
 name   = roguelike_perk_cls_r_ctrl
-value  = -0.025
+value  = -0.1
 max    = 3
 effect = WeaponCtrl
+cost   = 1,3,5
 
 [cls_r_fia]
 type   = class
@@ -259,93 +386,22 @@ name   = roguelike_perk_cls_r_fia
 value  = 0.15
 max    = 2
 effect = WeaponFia
+cost   = 1,3
 
 [cls_r_velocity]
 type   = class
 class  = rifle
 name   = roguelike_perk_cls_r_velocity
-value  = 0.10
+value  = 0.1
 max    = 3
 effect = WeaponBulletSpeed
+cost   = 1,3,5
 
-; ---------------------------------------------------------------------------
-; Perks de COMBATE con arma (run). Requieren la API nativa de stats de arma
-; (add_hit_power, add_weapon_dispersion, add_weapon_recoil, set_weapon_rpm,
-; set_weapon_misfire, add_weapon_mag_size). Se reaplican sobre TODAS las armas
-; del inventory con snapshot de valores base por arma (ver roguelike_perks).
-;   WeaponDamage: value = fraccion del dano base sumada por nivel (0.10 = +10%)
-;   WeaponAcc   : value = grados de dispersion restados por nivel (negativo)
-;   WeaponCtrl  : value = grados de recoil restados por nivel (negativo)
-;   WeaponRof   : value = fraccion del RPM base sumada por nivel (0.08 = +8%)
-;   WeaponFia   : value = fraccion de la prob. de atasco restada por nivel
-;   WeaponMag   : value = balas agregadas al cargador por nivel (entero)
-; ---------------------------------------------------------------------------
-
-[run_damage]
-type   = run
-name   = roguelike_perk_run_damage
-value  = 0.10
-max    = 3
-effect = WeaponDamage
-
-[run_acc]
-type   = run
-name   = roguelike_perk_run_acc
-value  = -0.20
-max    = 3
-effect = WeaponAcc
-
-[run_ctrl]
-type   = run
-name   = roguelike_perk_run_ctrl
-value  = -0.02
-max    = 3
-effect = WeaponCtrl
-
-[run_rof]
-type   = run
-name   = roguelike_perk_run_rof
-value  = 0.08
-max    = 3
-effect = WeaponRof
-
-[run_fia]
-type   = run
-name   = roguelike_perk_run_fia
-value  = 0.20
-max    = 3
-effect = WeaponFia
-
-[run_mag]
-type   = run
-name   = roguelike_perk_run_mag
-value  = 2
-max    = 3
-effect = WeaponMag
-
-; ---------------------------------------------------------------------------
-; Perks de MOVIMIENTO (run). Setters absolutos del actor con getter:
-; se aplica el delta sumado al valor actual (patron de MaxWeight) y se
-; reaplica todo en cada spawn del actor (valores nuevos = base vanilla).
-; ---------------------------------------------------------------------------
-
-[run_speed]
-type   = run
-name   = roguelike_perk_run_speed
-value  = 0.10
-max    = 3
-effect = MoveRun
-
-[run_sprint]
-type   = run
-name   = roguelike_perk_run_sprint
-value  = 0.10
-max    = 3
-effect = MoveSprint
-
-[run_jump]
-type   = run
-name   = roguelike_perk_run_jump
+[cls_r_hunter]
+type   = class
+class  = rifle
+name   = roguelike_perk_cls_r_hunter
 value  = 0.15
-max    = 3
-effect = MoveJump
+max    = 2
+effect = Hunter
+cost   = 1,3

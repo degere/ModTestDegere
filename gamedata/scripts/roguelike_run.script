@@ -213,6 +213,7 @@ end
 
 local function reset_run_content()
     pcall(function() roguelike_perks.set_run_levels({}) end)
+    pcall(function() roguelike_perks.set_cost_version(1) end)
     if roguelike_campaign and type(roguelike_campaign.reset_run) == "function" then
         pcall(function() roguelike_campaign.reset_run() end)
     end
@@ -294,6 +295,7 @@ function on_new_game()
     roguelike_core.new_run(nil)
     pcall(function() roguelike_perks.reset_affinity() end)
     pcall(function() roguelike_perks.set_run_levels({}) end)
+    pcall(function() roguelike_perks.set_cost_version(1) end)
     read_mode()
     pending_announce = "new"
     pcall(function()
@@ -325,6 +327,7 @@ function save_state(m_data)
             modifiers = s.modifiers or {},
             run_perks = roguelike_perks.get_run_levels(),
             perk_affinity = roguelike_perks.get_affinity(),
+            perk_cost_version = roguelike_perks.get_cost_version(),
             loadout_given = not loadout_pending,
             chips     = roguelike_chips.get_chips_state(),
             chip_bases = roguelike_chips.get_bases_state(),
@@ -371,6 +374,8 @@ function load_state(m_data)
             })
             pcall(function() roguelike_perks.set_run_levels(saved.run_perks) end)
             pcall(function() roguelike_perks.set_affinity(saved.perk_affinity) end)
+            -- Saves viejos (sin perk_cost_version) usan costo legacy de 1 por rango
+            pcall(function() roguelike_perks.set_cost_version(saved.perk_cost_version or 0) end)
             pcall(function()
                 roguelike_chips.set_chips_state(saved.chips or {})
                 roguelike_chips.set_bases_state(saved.chip_bases or {})
@@ -467,6 +472,7 @@ function on_game_load()
         roguelike_core.new_run(nil)
         pcall(function() roguelike_perks.reset_affinity() end)
         pcall(function() roguelike_perks.set_run_levels({}) end)
+    pcall(function() roguelike_perks.set_cost_version(1) end)
         read_mode() -- DESPUÉS de new_run: fija mode y class sobre el estado nuevo
         pending_announce = "new"
         loadout_pending = roguelike_core.is_mode_active()

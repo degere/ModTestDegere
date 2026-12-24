@@ -600,6 +600,14 @@ function on_npc_death(victim, who)
     -- =========================================================
     local is_mutant = is_mut or (not is_stalker and mutant_key(victim) ~= nil)
     local chance = cfg.base_chance + (lvl - 1) * cfg.level_bonus
+    -- Carroñero (run_scav): mas botín por baja (+10% de chance por rango)
+    local scav_lv = 0
+    pcall(function() scav_lv = roguelike_perks.get_perk_level("run", nil, "run_scav") or 0 end)
+    local scav_mult = 1 + 0.10 * scav_lv
+    if scav_mult > 1 then
+        chance = chance * scav_mult
+        if chance > 1 then chance = 1 end
+    end
     if roguelike_core.flow_float("loot") <= chance then
         local section = nil
         local mkey = not is_stalker and mutant_key(victim) or nil
@@ -613,7 +621,7 @@ function on_npc_death(victim, who)
         local created = safe_create(section, pos, lvi, gvi, parent)
 
         -- 2a tirada en niveles altos
-        if created and lvl >= cfg.high_level and roguelike_core.flow_float("loot") < cfg.high_chance then
+        if created and lvl >= cfg.high_level and roguelike_core.flow_float("loot") < math.min(1, cfg.high_chance * scav_mult) then
             local section2
             if is_mutant then
                 section2 = weighted_pick((mkey and MUTANT_PARTS[mkey]) or MUTANT_PARTS_DEFAULT)
