@@ -46,6 +46,14 @@ local ICON_BY_EFFECT = {
     WearRegen         = "ui_traits_icon_tinkering_armor",
     PowerRestore      = "ui_skills_icon_medicine",
     HpRestore         = "ui_skills_icon_medicine",
+    MaxVital          = "ui_skills_icon_medicine",
+    Leech             = "ui_traits_icon_bloodlust",
+    Adren             = "ui_traits_icon_pain_rush",
+    LootBonus         = "ui_skills_icon_bartering",
+    TradeDiscount     = "ui_skills_icon_bartering",
+    LastStand         = "ui_traits_icon_pain_rush",
+    Breach            = "ui_traits_icon_melee_mutant",
+    Hunter            = "ui_traits_icon_predator",
 }
 local ICON_BY_BRANCH = {
     combat   = "ui_skills_icon_strength",

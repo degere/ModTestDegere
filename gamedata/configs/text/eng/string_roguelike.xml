@@ -809,4 +809,112 @@
   <string id="roguelike_perk_cost">
     <text>Next rank: cost $COST$</text>
   </string>
+  <string id="roguelike_perk_cls_p_wound">
+    <text>Street skin</text>
+  </string>
+  <string id="roguelike_perk_cls_p_wound_desc">
+    <text>+15% wound resistance per rank (pistol; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_expl">
+    <text>Reflexes</text>
+  </string>
+  <string id="roguelike_perk_cls_p_expl_desc">
+    <text>+15% explosion resistance per rank (pistol; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_speed">
+    <text>Light feet</text>
+  </string>
+  <string id="roguelike_perk_cls_p_speed_desc">
+    <text>+0.08 run speed per rank (pistol)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_sprint">
+    <text>Quick escape</text>
+  </string>
+  <string id="roguelike_perk_cls_p_sprint_desc">
+    <text>+0.08 sprint per rank (pistol)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_leech">
+    <text>Second wind</text>
+  </string>
+  <string id="roguelike_perk_cls_p_leech_desc">
+    <text>Restores 4% of max health per kill (pistol)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_acc">
+    <text>Close aim</text>
+  </string>
+  <string id="roguelike_perk_cls_s_acc_desc">
+    <text>-10% dispersion per rank from base (shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_rof">
+    <text>Shotgun rate</text>
+  </string>
+  <string id="roguelike_perk_cls_s_rof_desc">
+    <text>+8% fire rate per rank from base (shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_expl">
+    <text>Armored body</text>
+  </string>
+  <string id="roguelike_perk_cls_s_expl_desc">
+    <text>+15% explosion resistance per rank (shotgun; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_carry">
+    <text>Big sack</text>
+  </string>
+  <string id="roguelike_perk_cls_s_carry_desc">
+    <text>+10 kg carry per rank (shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_adren">
+    <text>Combat adrenaline</text>
+  </string>
+  <string id="roguelike_perk_cls_s_adren_desc">
+    <text>Restores 10% max stamina per kill (shotgun)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_mag">
+    <text>Tac mag</text>
+  </string>
+  <string id="roguelike_perk_cls_r_mag_desc">
+    <text>+2 rounds per rank (rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_rof">
+    <text>Rifle rate</text>
+  </string>
+  <string id="roguelike_perk_cls_r_rof_desc">
+    <text>+8% fire rate per rank from base (rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_wound">
+    <text>Cured leather</text>
+  </string>
+  <string id="roguelike_perk_cls_r_wound_desc">
+    <text>+15% wound resistance per rank (rifle; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_burn">
+    <text>Fire resistance</text>
+  </string>
+  <string id="roguelike_perk_cls_r_burn_desc">
+    <text>+15% fire resistance per rank (rifle; 60% cap)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_carry">
+    <text>Expedition pack</text>
+  </string>
+  <string id="roguelike_perk_cls_r_carry_desc">
+    <text>+10 kg carry per rank (rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_vital">
+    <text>Vitality and stamina</text>
+  </string>
+  <string id="roguelike_perk_cls_r_vital_desc">
+    <text>+0.05 max health AND +0.05 max stamina per rank (rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_leech">
+    <text>Second wind</text>
+  </string>
+  <string id="roguelike_perk_cls_r_leech_desc">
+    <text>Restores 4% of max health per kill (rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_adren">
+    <text>Sniper adrenaline</text>
+  </string>
+  <string id="roguelike_perk_cls_r_adren_desc">
+    <text>Restores 10% max stamina per kill (rifle)</text>
+  </string>
 </string_table>

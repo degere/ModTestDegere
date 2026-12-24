@@ -809,4 +809,112 @@
   <string id="roguelike_perk_cost">
     <text>Siguiente rango: costo $COST$</text>
   </string>
+  <string id="roguelike_perk_cls_p_wound">
+    <text>Piel urbana</text>
+  </string>
+  <string id="roguelike_perk_cls_p_wound_desc">
+    <text>+15% contra heridas por rango (pistola; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_expl">
+    <text>Reflejos</text>
+  </string>
+  <string id="roguelike_perk_cls_p_expl_desc">
+    <text>+15% contra explosiones por rango (pistola; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_speed">
+    <text>Pies ligeros</text>
+  </string>
+  <string id="roguelike_perk_cls_p_speed_desc">
+    <text>+0.08 de carrera por rango (pistola)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_sprint">
+    <text>Escape rápido</text>
+  </string>
+  <string id="roguelike_perk_cls_p_sprint_desc">
+    <text>+0.08 de sprint por rango (pistola)</text>
+  </string>
+  <string id="roguelike_perk_cls_p_leech">
+    <text>Segundo aliento</text>
+  </string>
+  <string id="roguelike_perk_cls_p_leech_desc">
+    <text>Recupera 4% de la vida máxima por baja (pistola)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_acc">
+    <text>Puntería de cerca</text>
+  </string>
+  <string id="roguelike_perk_cls_s_acc_desc">
+    <text>-10% de dispersión por rango desde la base (escopeta)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_rof">
+    <text>Cadencia de escopeta</text>
+  </string>
+  <string id="roguelike_perk_cls_s_rof_desc">
+    <text>+8% de cadencia por rango desde la base (escopeta)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_expl">
+    <text>Cuerpo blindado</text>
+  </string>
+  <string id="roguelike_perk_cls_s_expl_desc">
+    <text>+15% contra explosiones por rango (escopeta; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_carry">
+    <text>Saco grande</text>
+  </string>
+  <string id="roguelike_perk_cls_s_carry_desc">
+    <text>+10 kg de carga por rango (escopeta)</text>
+  </string>
+  <string id="roguelike_perk_cls_s_adren">
+    <text>Adrenalina de combate</text>
+  </string>
+  <string id="roguelike_perk_cls_s_adren_desc">
+    <text>Recupera 10% de la stamina máxima por baja (escopeta)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_mag">
+    <text>Cargador táctico</text>
+  </string>
+  <string id="roguelike_perk_cls_r_mag_desc">
+    <text>+2 balas por rango (rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_rof">
+    <text>Cadencia de rifle</text>
+  </string>
+  <string id="roguelike_perk_cls_r_rof_desc">
+    <text>+8% de cadencia por rango desde la base (rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_wound">
+    <text>Cuero curtido</text>
+  </string>
+  <string id="roguelike_perk_cls_r_wound_desc">
+    <text>+15% contra heridas por rango (rifle; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_burn">
+    <text>Resistencia al fuego</text>
+  </string>
+  <string id="roguelike_perk_cls_r_burn_desc">
+    <text>+15% contra fuego por rango (rifle; tope 60%)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_carry">
+    <text>Mochila de expediciones</text>
+  </string>
+  <string id="roguelike_perk_cls_r_carry_desc">
+    <text>+10 kg de carga por rango (rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_vital">
+    <text>Vitalidad y energía</text>
+  </string>
+  <string id="roguelike_perk_cls_r_vital_desc">
+    <text>+0.05 de vida máxima Y +0.05 de stamina máxima por rango (rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_leech">
+    <text>Segundo aliento</text>
+  </string>
+  <string id="roguelike_perk_cls_r_leech_desc">
+    <text>Recupera 4% de la vida máxima por baja (rifle)</text>
+  </string>
+  <string id="roguelike_perk_cls_r_adren">
+    <text>Adrenalina de francotirador</text>
+  </string>
+  <string id="roguelike_perk_cls_r_adren_desc">
+    <text>Recupera 10% de la stamina máxima por baja (rifle)</text>
+  </string>
 </string_table>

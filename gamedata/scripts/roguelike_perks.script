@@ -87,6 +87,25 @@ local PERKS = {
     { id = "cls_r_fia",   kind = "class", class = "rifle", effect = "WeaponFia", value = 0.15, max_level = 2 },
     { id = "cls_r_velocity", kind = "class", class = "rifle", effect = "WeaponBulletSpeed", value = 0.10, max_level = 3 },
     { id = "cls_r_hunter", kind = "class", class = "rifle", effect = "Hunter", value = 0.15, max_level = 2 },
+    -- ampliacion de arboles de clase (v2.1): mas opciones por clase
+    { id = "cls_p_wound", kind = "class", class = "pistol", effect = "WoundImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_p_expl", kind = "class", class = "pistol", effect = "ExplImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_p_speed", kind = "class", class = "pistol", effect = "MoveRun", value = 0.08, max_level = 2 },
+    { id = "cls_p_sprint", kind = "class", class = "pistol", effect = "MoveSprint", value = 0.08, max_level = 2 },
+    { id = "cls_p_leech", kind = "class", class = "pistol", effect = "Leech", value = 0.04, max_level = 2 },
+    { id = "cls_s_acc", kind = "class", class = "shotgun", effect = "WeaponAcc", value = -0.10, max_level = 3 },
+    { id = "cls_s_rof", kind = "class", class = "shotgun", effect = "WeaponRof", value = 0.08, max_level = 3 },
+    { id = "cls_s_expl", kind = "class", class = "shotgun", effect = "ExplImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_s_carry", kind = "class", class = "shotgun", effect = "MaxWeight", value = 10, max_level = 2 },
+    { id = "cls_s_adren", kind = "class", class = "shotgun", effect = "Adren", value = 0.10, max_level = 2 },
+    { id = "cls_r_mag", kind = "class", class = "rifle", effect = "WeaponMag", value = 2, max_level = 2 },
+    { id = "cls_r_rof", kind = "class", class = "rifle", effect = "WeaponRof", value = 0.08, max_level = 3 },
+    { id = "cls_r_wound", kind = "class", class = "rifle", effect = "WoundImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_r_burn", kind = "class", class = "rifle", effect = "BurnImmunity", value = 0.15, max_level = 3 },
+    { id = "cls_r_carry", kind = "class", class = "rifle", effect = "MaxWeight", value = 10, max_level = 2 },
+    { id = "cls_r_vital", kind = "class", class = "rifle", effect = "MaxVital", value = 0.05, max_level = 3 },
+    { id = "cls_r_leech", kind = "class", class = "rifle", effect = "Leech", value = 0.04, max_level = 2 },
+    { id = "cls_r_adren", kind = "class", class = "rifle", effect = "Adren", value = 0.10, max_level = 2 },
 }
 
 local BY_ID = {}
@@ -204,6 +223,23 @@ local function class_level(id)
     return t[id] or 0
 end
 
+-- Suma value*nivel de los perks ACTIVOS de un efecto (run + clase actual).
+-- Uso para efectos de baja (Leech/Adren) que pueden existir en varios arboles.
+local function effect_power_on_kill(effect)
+    local st = roguelike_core.get_raw_state()
+    local total = 0
+    for _, p in ipairs(PERKS) do
+        if p.effect == effect then
+            if p.kind == "run" then
+                total = total + p.value * (run_levels[p.id] or 0)
+            elseif p.class == st.class then
+                total = total + p.value * class_level(p.id)
+            end
+        end
+    end
+    return total
+end
+
 -- Baja de NPC: afinidad de combate + efectos de perks de baja (v2).
 -- Se mantiene el hook actual: no se filtra por quien mata.
 function on_npc_killed(victim)
@@ -232,13 +268,13 @@ function on_npc_killed(victim)
     pcall(function() cond = db.actor:cast_Actor():conditions() end)
     if not cond then return end
 
-    local leech = run_levels["run_leech"] or 0
+    local leech = effect_power_on_kill("Leech")
     if leech > 0 then
-        pcall(function() cond:ChangeHealth(0.04 * leech * cond:GetMaxHealth()) end)
+        pcall(function() cond:ChangeHealth(leech * cond:GetMaxHealth()) end)
     end
-    local adren = run_levels["run_adren"] or 0
+    local adren = effect_power_on_kill("Adren")
     if adren > 0 then
-        pcall(function() cond:ChangePower(0.10 * adren * cond:GetMaxPower()) end)
+        pcall(function() cond:ChangePower(adren * cond:GetMaxPower()) end)
     end
 
     local st = roguelike_core.get_raw_state()
