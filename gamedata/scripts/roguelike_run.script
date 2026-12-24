@@ -406,6 +406,7 @@ end
 function read_mode()
     local active = false
     local class  = nil
+    local campaign_mode = nil
     pcall(function()
         local cfg = axr_main and axr_main.config
         active = cfg and cfg:r_value("character_creation",
@@ -416,6 +417,13 @@ function read_mode()
         if c == "pistol" or c == "shotgun" or c == "rifle" then
             class = c
         end
+        -- Modo de campaña elegido en el menú de nuevo juego (normal | corto).
+        -- Si el menú no lo escribió, se conserva el valor de la run (LTX).
+        local cm = cfg and cfg:r_value("character_creation",
+            "new_game_roguelike_campaign_mode", 3)
+        if cm == "short" or cm == "full" then
+            campaign_mode = cm
+        end
     end)
     if active and not class then
         class = "pistol" -- default: no dejar la run sin personaje del roster
@@ -423,7 +431,11 @@ function read_mode()
     local raw = roguelike_core.get_raw_state()
     raw.mode  = active and "roguelike" or nil
     raw.class = active and class or nil
-    log("modo roguelike activo: %s (clase: %s)", tostring(active), tostring(class))
+    if active and campaign_mode then
+        raw.campaign_mode = campaign_mode
+    end
+    log("modo roguelike activo: %s (clase: %s, campaña: %s)",
+        tostring(active), tostring(class), tostring(raw.campaign_mode))
     sync_engine_death_menu()
     return active
 end

@@ -40,6 +40,15 @@
   <string id="roguelike_class_rifle">
     <text>Rifle</text>
   </string>
+  <string id="st_cap_list_roguelike_campaign">
+    <text>Campaign mode</text>
+  </string>
+  <string id="st_cap_list_roguelike_campaign_normal">
+    <text>Normal mode</text>
+  </string>
+  <string id="st_cap_list_roguelike_campaign_short">
+    <text>Short mode</text>
+  </string>
   <string id="st_cap_list_roguelike_class">
     <text>Class (Roguelike)</text>
   </string>

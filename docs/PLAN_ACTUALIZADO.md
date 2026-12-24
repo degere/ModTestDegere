@@ -126,3 +126,10 @@ Línea base con 3 escenas repetibles → scripts (debug, diag de peso 5 s, HUD, 
 3. Corregir lo que falle, `debug = false` en release y empaquetar el release de
    Modded Exes.
 4. Mejoras de la Fase 4 (orden 1→7), una por rama.
+
+### Progreso Fase 4
+- **F4.1 Modo corto:** implementado y desplegado. Incluye selector en el menú de
+  nuevo juego (junto al desplegable de clases): "Modo de campaña" con
+  `Modo normal` / `Modo corto`, guardado en `character_creation` y leído por
+  `roguelike_run.read_mode()` al crear la run. LTX `[core] campaign_mode` sigue
+  como valor por defecto si el menú no escribe selección.

@@ -737,6 +737,13 @@ function UINewGame:Main_Controls()
 		self:Register(self.list_roguelike_class, "list_roguelike_class")
 		self:LoadRogueClass()
 
+		-- Roguelike mod: modo de campaña (normal | corto), mismo patrón que la clase
+		self.list_roguelike_campaign_cap = xml:InitStatic("main_dialog:options:cap_list_roguelike_campaign", self.templ_options)
+		self.list_roguelike_campaign = xml:InitComboBox("main_dialog:options:list_roguelike_campaign", self.templ_options)
+		self.list_roguelike_campaign:SetAutoDelete(true)
+		self:Register(self.list_roguelike_campaign, "list_roguelike_campaign")
+		self:LoadRogueCampaignMode()
+
 		self.ck_conditions_cap = xml:InitStatic("main_dialog:options:cap_check_conditions",self.templ_options)
 		self.ck_conditions = xml:InitCheck("main_dialog:options:check_conditions",	self.templ_options)
 		self:Register(self.ck_conditions,"check_conditions")
@@ -815,6 +822,7 @@ function UINewGame:Main_CallBacks()
 	self:AddCallback("check_warfare", ui_events.BUTTON_CLICKED, self.OnCheckSetWarfare, self)
 	self:AddCallback("check_roguelike", ui_events.BUTTON_CLICKED, self.OnCheckSetRoguelike, self)
 	self:AddCallback("list_roguelike_class", ui_events.LIST_ITEM_SELECT, self.OnSelectRogueClass, self)
+	self:AddCallback("list_roguelike_campaign", ui_events.LIST_ITEM_SELECT, self.OnSelectRogueCampaignMode, self)
 	self:AddCallback("list_difficulty", ui_events.LIST_ITEM_SELECT, self.OnSelectDifficulty, self)
 	self:AddCallback("list_economy", ui_events.LIST_ITEM_SELECT, self.OnSelectEconomy, self)
 	self:AddCallback("list_hardcore_lives", ui_events.LIST_ITEM_SELECT, self.OnSelectHardcoreLives, self)
@@ -1615,6 +1623,26 @@ function UINewGame:OnSelectRogueClass()
 	self.selected_roguelike_class = pick or self.table_roguelike_class[1]
 end
 
+-- Roguelike mod: modo de campaña (normal | corto), mismo patrón que LoadRogueClass
+function UINewGame:LoadRogueCampaignMode(rand)
+	self.table_roguelike_campaign = {
+		{ id = "full",  name = "st_cap_list_roguelike_campaign_normal" },
+		{ id = "short", name = "st_cap_list_roguelike_campaign_short" },
+	}
+	self.list_roguelike_campaign:ClearList()
+	for i = 1, #self.table_roguelike_campaign do
+		self.list_roguelike_campaign:AddItem(game.translate_string(self.table_roguelike_campaign[i].name), i)
+	end
+	local pick = rand and self.table_roguelike_campaign[math.random(#self.table_roguelike_campaign)] or self.table_roguelike_campaign[1]
+	self.list_roguelike_campaign:SetText(game.translate_string(pick.name))
+	self.selected_roguelike_campaign = pick
+end
+
+function UINewGame:OnSelectRogueCampaignMode()
+	local pick = self.table_roguelike_campaign[self.list_roguelike_campaign:CurrentID()]
+	self.selected_roguelike_campaign = pick or self.table_roguelike_campaign[1]
+end
+
 
 -- Update visuals
 function UINewGame:UpdateAll (rand, faction)
@@ -1888,6 +1916,14 @@ function UINewGame:OnStartGame()
 		axr_main.config:w_value("character_creation","new_game_roguelike_class",rl_class)
 	else
 		axr_main.config:w_value("character_creation","new_game_roguelike_class",nil)
+	end
+	-- Roguelike mod: modo de campaña elegido en el desplegable (solo si el modo está activo)
+	if self.ck_roguelike and self.ck_roguelike:GetCheck() then
+		local pick = self.selected_roguelike_campaign
+		local rl_campaign = (pick and pick.id) or "full"
+		axr_main.config:w_value("character_creation","new_game_roguelike_campaign_mode",rl_campaign)
+	else
+		axr_main.config:w_value("character_creation","new_game_roguelike_campaign_mode",nil)
 	end
 	axr_main.config:w_value("character_creation","new_game_timer_mode",timer or nil)
 	
