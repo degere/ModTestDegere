@@ -54,9 +54,9 @@ plan anterior; el cotejo detallado sigue en `INFORME_PARA_CLAUDE.md`.
   script (`VCVARS` configurable por entorno); `build_release_package.py` acepta
   `--exe` y `--nombre` (sin rutas fijas); docs `ARQUITECTURA`, `BUILD_ENGINE` y
   `INSTALACION` actualizadas.
-- [ ] Resolver `extern/xray-16`: la guía condiciona a "si nada lo usa", pero sí lo
-  usan `build_engine.cmd` y docs; además el submódulo tiene un commit local
-  (`e9a3484`). Pendiente de decisión del usuario.
+- [x] `extern/xray-16` resuelto (24-dic): commits locales respaldados en el fork
+  `degere/xray-16` (rama `roguelike-chip-api`, head `e9a3484`); submódulo,
+  `build_engine.cmd` y refs en docs/README/.gitignore eliminados.
 - [ ] Compilación limpia. **Listo cuando:** un clon nuevo compila siguiendo solo la documentación.
 
 ### Fase 2 — actualizar la base de Modded Exes
@@ -88,9 +88,12 @@ Línea base con 3 escenas repetibles → scripts (debug, diag de peso 5 s, HUD, 
 - `seed_mode` ya existe: no repetirlo.
 - Orden de mejoras 1→7: confirmado.
 
-**Abiertas (requieren al usuario):**
-1. ¿Eliminar `extern/xray-16` + `build_engine.cmd` + docs, o conservarlo? (La condición "si nada lo usa" no se cumple.)
-2. ¿Subir los commits del motor a un fork `degere/xray-monolith`? Es externo a GitHub y requiere tu autorización.
+**También resueltas con el usuario (24-dic):**
+- `extern/xray-16`: commits respaldados en `degere/xray-16` (rama `roguelike-chip-api`);
+  submódulo y `build_engine.cmd` eliminados.
+- Commits del motor subidos al fork `degere/xray-monolith` (rama `roguelike-chip-api`).
+
+**Abiertas:** ninguna de las decisiones anteriores queda pendiente.
 
 ## 5. Próximo paso propuesto
 

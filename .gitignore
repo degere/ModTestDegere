@@ -1,9 +1,4 @@
-# --- Motor (submódulo compilado en su propio árbol) ---
-extern/xray-16/bin*/
-extern/xray-16/build/
-extern/xray-16/*.user
-extern/xray-16/.vs/
-# (el submódulo tiene su propio .gitignore; esto cubre basura generada por nosotros)
+# --- Motor Modded Exes: extern/xray-monolith (clone local, ignorado completo más abajo) ---
 
 # --- Build del motor fuera del árbol ---
 build/

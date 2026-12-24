@@ -51,10 +51,11 @@ queda registrado en el log.
 
 ## Capas de motor
 
-### `extern/xray-16`
+### OpenXRay (`xray-16`) — eliminado como submódulo
 
-Submódulo de OpenXRay para cambios C++ puntuales. **Anomaly no usa este build**;
-sirve como referencia y para compilar componentes del motor open source.
+El submódulo `extern/xray-16` se eliminó el 24-dic-2026. Referencia externa:
+https://github.com/OpenXRay/xray-16 . Los commits locales de su rama
+`roguelike-chip-api` están respaldados en https://github.com/degere/xray-16 .
 
 ### `extern/xray-monolith`
 
