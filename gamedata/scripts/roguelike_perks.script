@@ -159,15 +159,20 @@ local function default_costs(p)
 end
 for _, p in ipairs(PERKS) do p.costs = default_costs(p) end
 
--- Multiplicadores de costo: acompanan los puntos por nivel (run x3, clase x4)
--- para que los perks por nivel queden parecido al ritmo original.
-local RUN_COST_MULT = 3
-local CLASS_COST_MULT = 4
+-- Multiplicadores de costo por arbol. Totales resultante (con redondeo):
+-- run ~143 (objetivo ~150), pistol ~193, shotgun ~207, rifle ~198 (~200).
+local COST_MULT = {
+    run = 1.25,
+    pistol = 1.5,
+    shotgun = 1.5,
+    rifle = 1.3,
+}
 
 local function rank_cost(p, target_level)
     local c = p.costs[target_level] or p.costs[#p.costs] or 1
-    local mult = (p.kind == "run") and RUN_COST_MULT or CLASS_COST_MULT
-    return c * mult
+    local mult = (p.kind == "run") and COST_MULT.run or COST_MULT[p.class]
+    mult = mult or 1
+    return math.max(1, math.floor(c * mult + 0.5))
 end
 
 -- Version de costos persistida en la run: 0 = saves viejos (costo 1 por rango),
@@ -398,8 +403,9 @@ function run_points_available()
     return math.max(0, (st.points or 0) - spent)
 end
 
--- Puntos de clase por nivel de metagame (arboles de clase costly 115-150).
-local CLASS_POINTS_PER_LEVEL = 4
+-- Puntos de clase por nivel de metagame (arboles de clase ~200 puntos;
+-- 5 por nivel permite completarlos antes del meta 50).
+local CLASS_POINTS_PER_LEVEL = 5
 
 function class_points_available(class)
     if not class then return 0 end
