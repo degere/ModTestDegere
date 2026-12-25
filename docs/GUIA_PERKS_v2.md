@@ -174,3 +174,16 @@ Las perks de arma solo afectan armas de la especialidad.
 - [ ] Agregar las perks nuevas de dos en dos.
 - [ ] Probar compra, guardado, carga, cambio de nivel y muerte sin bonos duplicados.
 - [ ] Jugar una run con cada build y anotar en qué nivel se consigue cada rango 3 y 5.
+
+## Actualización final implementada (25-dic)
+
+La guía anterior describía el estado inicial (1 punto por nivel y costos base).
+El estado actual ya implementado es:
+
+- Run: 3 puntos por nivel; arbol run = 143 puntos.
+- Clase: 5 puntos por nivel de metagame; arboles pistol 193, shotgun 207 y
+  rifle 198 puntos.
+- Multiplicadores de costo por arbol: run x1.25, pistol x1.5, shotgun x1.5,
+  rifle x1.3 (redondeo por rango).
+- `SetMaxHealth` ya está parcheado, compilado y desplegado en el engine; la
+  perk MaxVital (vida maxima + stamina maxima) esta funcionando.

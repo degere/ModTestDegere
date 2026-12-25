@@ -5,10 +5,10 @@
 Dos árboles de perks, ambos visibles en la **nueva pestaña PDA "Perks"**:
 
 1. **Árbol común de RUN** (dentro de la partida): se compra con los puntos
-   de nivel (1 punto por nivel ganado, ya existían en F1). Se guardan en el
+   de nivel (3 puntos por nivel ganado desde el balance final). Se guardan en el
    guardado (m_data) y **se pierden al morir**.
 2. **Árboles de CLASE** (metagame, uno por clase: pistol/shotgun/rifle):
-   se compran con puntos de **metagame = 1 punto por nivel de metagame**
+   se compran con puntos de **metagame = 5 puntos por nivel de metagame**
    (nivelDerived de la XP total acumulada entre runs). Se guardan en
    `appdata\roguelike_meta.ltx` y **persisten entre runs y partidas**:
    son mejora base permanente de esa clase.
@@ -105,3 +105,14 @@ y las APIs nativas de estadísticas de arma verificadas arriba.
   ganada (el flujo activo es el Game Over vanilla).
 - **UI PDA**: selección de filas corregida (off-by-one) y rediseño estilo
   Skill System con texturas de la comunidad (ver créditos en README/INSTALACION).
+
+## Balance final de perks (25-dic)
+
+- Run: 3 puntos por nivel; arbol run completo = 143 puntos (max 147 al nivel 50).
+- Clase: 5 puntos por nivel de metagame; totales pistol 193, shotgun 207 y
+  rifle 198 (max 245 al meta 50). Todos los arboles son completables.
+- Costo por rango con multiplicadores: run x1.25, pistol x1.5, shotgun x1.5,
+  rifle x1.3, con redondeo a entero (minimo 1). Saves legacy cost_version 0
+  conservan costo 1 por rango.
+- El engine ya incluye SetMaxHealth/GetMaxHealth y SetMaxPower: la perk
+  combinada MaxVital funciona sin parche adicional pendiente.
