@@ -874,7 +874,10 @@ end
 --######################################################################################################################
 
 -- Roguelike: mejoras vanilla del taller solo con dinero, sin kits/partes.
+-- Precio = el mas caro que cobrarian los fixers: max(mech_discount) de
+-- stalkers_upgrade_info.ltx = 5%, multiplicado por eco_factor("upgrade").
 local MONEY_ONLY_UPGRADES = true
+local FIXER_MAX_PCT = 5
 
 class "UIWorkshopUpgrade" (CUIScriptWnd)
 
@@ -1393,11 +1396,13 @@ function UIWorkshopUpgrade:UpgradePrice(section)
 		if not char_ini:section_exist(section) then return end
 		if not char_ini:line_exist(section, "cost") then return end
 		local cost = char_ini:r_u32(section, "cost") or 0
-		local pct = 2
-		if inventory_upgrades.get_price_percent then
-			pct = inventory_upgrades.get_price_percent() or pct
+		-- Tarifa fixer mas cara: 5% x factor de dificultad (misma formula
+		-- que inventory_upgrades.mech_discount, sin modificar su estado).
+		local eco = 1
+		if game_difficulties and game_difficulties.get_eco_factor then
+			eco = game_difficulties.get_eco_factor("upgrade") or 1
 		end
-		price = math.floor(cost * pct)
+		price = math.floor(cost * FIXER_MAX_PCT * eco)
 	end)
 	return price
 end
@@ -1426,7 +1431,7 @@ function UIWorkshopUpgrade:Upgrade()
 		end
 	end
 	
-	-- MONEY_ONLY_UPGRADES: cobrar solo dinero (mismo % que el menu vanilla).
+	-- MONEY_ONLY_UPGRADES: cobrar solo dinero (tarifa fixer mas cara).
 	local total_price = 0
 	for i=1,#sort_tbl do
 		total_price = total_price + self:UpgradePrice(sort_tbl[i])
