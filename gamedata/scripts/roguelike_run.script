@@ -609,6 +609,12 @@ end
 local function delete_death_saves()
     if death_save_cleanup_done then return end
     if not roguelike_core.is_mode_active() then return end
+    -- Al cerrar el juego o volver al menu el actor se destruye vivo:
+    -- no es muerte y no se deben borrar saves.
+    if not level.present() then return end
+    local alive = true
+    pcall(function() alive = db.actor and db.actor:alive() end)
+    if alive then return end
 
     local raw = roguelike_core.get_raw_state()
     local run_id = raw.run_id
@@ -732,5 +738,10 @@ function actor_on_net_destroy()
         level_change_pending = false
         return
     end
+    -- Salir del juego o volver al menu destruye el actor vivo: no es muerte.
+    if not level.present() then return end
+    local alive = true
+    pcall(function() alive = db.actor and db.actor:alive() end)
+    if alive then return end
     on_actor_death(nil, nil)
 end
