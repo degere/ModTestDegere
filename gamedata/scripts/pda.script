@@ -53,9 +53,6 @@ function set_active_subdialog(section)
 		
 	elseif (section == "eptPerks") then
 		return ui_roguelike_perks_tab.get_ui()
-
-	elseif (section == "eptElites") then
-		return ui_roguelike_elites_tab.get_ui()
 		
 	end
 end 

@@ -1031,28 +1031,4 @@
   <string id="roguelike_death_cause_env">
     <text>environment</text>
   </string>
-  <string id="pda_btn_elites">
-    <text>Elites</text>
-  </string>
-  <string id="pda_elites_title">
-    <text>Elites</text>
-  </string>
-  <string id="pda_elites_info">
-    <text>Elites detected: %d</text>
-  </string>
-  <string id="pda_elites_empty">
-    <text>No elites detected</text>
-  </string>
-  <string id="pda_elites_footer">
-    <text>Elites appear marked on the PDA map with their type.</text>
-  </string>
-  <string id="roguelike_elite_blindado">
-    <text>Armored</text>
-  </string>
-  <string id="roguelike_elite_rapido">
-    <text>Fast</text>
-  </string>
-  <string id="roguelike_elite_chips">
-    <text>With chips</text>
-  </string>
 </string_table>
