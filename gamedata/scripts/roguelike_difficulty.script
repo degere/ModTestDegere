@@ -39,6 +39,8 @@ local BOSS_ARMOR_CHIP = "roguelike_chip_armor"
 local applied_enemy_weapons = {}
 local elite_ids = {}
 local elite_armor_ids = {}
+local elite_mods = {}
+local elite_buffed = {}
 
 local function log(fmt, ...)
     local args = {...}
@@ -360,6 +362,80 @@ local function force_enemy_chip(npc)
     end)
 end
 
+
+-- Marcas de elite: spot de mapa visible en el PDA/mapa + variable persistida
+-- en el objeto de servidor para recuperar el elite al cargar el guardado.
+local ELITE_SPOT_TYPE = {
+    blindado = "treasure_unique",
+    rapido = "alife_combat_fight",
+    chips = "treasure",
+}
+local ELITE_HINT = {
+    blindado = "Elite blindado",
+    rapido = "Elite rapido",
+    chips = "Elite con chips",
+}
+
+local function alife_safe(id)
+    if not alife or id == nil then return nil end
+    local ok, se = pcall(function() return alife_object(id) end)
+    return ok and se or nil
+end
+
+local function add_elite_map_spot(id, mod)
+    local spot = ELITE_SPOT_TYPE[mod]
+    if not spot then return end
+    local se = alife_safe(id)
+    if se then pcall(function() se:visible_for_map(true) end) end
+    pcall(function()
+        level.map_add_object_spot(id, spot, ELITE_HINT[mod] or "Elite")
+    end)
+end
+
+local function remove_elite_map_spot(id, mod)
+    local spot = ELITE_SPOT_TYPE[mod]
+    if not spot then return end
+    pcall(function() level.map_remove_object_spot(id, spot) end)
+end
+
+local function save_elite_var(id, mod)
+    pcall(function() se_save_var(id, nil, "roguelike_elite", mod) end)
+end
+
+local function load_elite_var(id)
+    local ok, mod = pcall(function() return se_load_var(id, nil, "roguelike_elite") end)
+    if not ok then return nil end
+    if mod == "blindado" or mod == "rapido" or mod == "chips" then return mod end
+    return nil
+end
+
+local function buff_elite_rapid(npc)
+    local id = npc_id(npc)
+    if not id or elite_buffed[id] then return end
+    local wpn, is_wpn = get_npc_weapon(npc)
+    if not wpn or not is_wpn then return end
+    pcall(function()
+        local rpm = wpn:get_weapon_rpm()
+        if rpm and rpm > 0 then
+            wpn:set_weapon_rpm(rpm * 1.3)
+            elite_buffed[id] = true
+        end
+    end)
+end
+
+-- Restaura un elite ya guardado (save/cambio de nivel) y su marca en el PDA.
+local function restore_elite(npc)
+    local id = npc_id(npc)
+    if not id or elite_ids[id] then return end
+    local mod = load_elite_var(id)
+    if not mod then return end
+    elite_ids[id] = true
+    elite_mods[id] = mod
+    if mod == "blindado" then elite_armor_ids[id] = true end
+    if mod == "rapido" then buff_elite_rapid(npc) end
+    add_elite_map_spot(id, mod)
+end
+
 local function try_make_elite(npc)
     if not mode_active() or not cfg.enabled then return end
     if not is_hostile_enemy(npc) then return end
@@ -374,6 +450,9 @@ local function try_make_elite(npc)
     if enemy_roll(npc, 77) >= math.floor(chance * 10000) then return end
     elite_ids[id] = true
     local mod = ELITE_MODS[1 + (enemy_roll(npc, 78) % #ELITE_MODS)]
+    elite_mods[id] = mod
+    save_elite_var(id, mod)
+    add_elite_map_spot(id, mod)
     if mod == "blindado" then
         local outfit, is_outfit = get_npc_outfit(npc)
         if outfit and is_outfit and roguelike_chips
@@ -386,13 +465,7 @@ local function try_make_elite(npc)
             if ok and installed then elite_armor_ids[id] = true end
         end
     elseif mod == "rapido" then
-        local wpn, is_wpn = get_npc_weapon(npc)
-        if wpn and is_wpn then
-            pcall(function()
-                local rpm = wpn:get_weapon_rpm()
-                if rpm and rpm > 0 then wpn:set_weapon_rpm(rpm * 1.3) end
-            end)
-        end
+        buff_elite_rapid(npc)
     else
         force_enemy_chip(npc)
     end
@@ -409,12 +482,53 @@ function is_elite_armor(npc)
     return id ~= nil and elite_armor_ids[id] == true
 end
 
+function get_elites()
+    local list = {}
+    if not mode_active() then return list end
+    local actor_pos = nil
+    pcall(function() actor_pos = db.actor:position() end)
+    for id, _ in pairs(elite_ids) do
+        local se = alife_safe(id)
+        if se then
+            local entry = { id = id, mod = elite_mods[id] or "chips" }
+            local section
+            pcall(function() section = se:section_name() end)
+            entry.section = section or "npc"
+            local obj = nil
+            pcall(function() obj = level.object_by_id(id) end)
+            if obj and actor_pos then
+                local pos = nil
+                pcall(function() pos = obj:position() end)
+                if pos then
+                    local dx = pos.x - actor_pos.x
+                    local dy = pos.y - actor_pos.y
+                    local dz = pos.z - actor_pos.z
+                    entry.dist = math.floor(math.sqrt(dx * dx + dy * dy + dz * dz))
+                end
+            end
+            table.insert(list, entry)
+        end
+    end
+    table.sort(list, function(a, b)
+        return (a.dist or 999999) < (b.dist or 999999)
+    end)
+    return list
+end
+
+function on_npc_death(npc, killer_id)
+    local id = npc_id(npc)
+    if not id or not elite_ids[id] then return end
+    remove_elite_map_spot(id, elite_mods[id])
+    save_elite_var(id, nil) -- el cadaver ya no es un elite marcado
+end
+
 function on_npc_spawn(npc, server_obj)
     if cfg.enabled and is_hostile_enemy(npc) then
         buff_npc_weapon(npc)
     end
     pcall(apply_enemy_chips, npc)
     pcall(apply_boss_armor_chip, npc)
+    pcall(restore_elite, npc)
     pcall(try_make_elite, npc)
 end
 
@@ -422,6 +536,8 @@ function on_game_start()
     applied_enemy_weapons = {}
     elite_ids = {}
     elite_armor_ids = {}
+    elite_mods = {}
+    elite_buffed = {}
     load_config()
 end
 
@@ -429,4 +545,6 @@ function on_game_end()
     applied_enemy_weapons = {}
     elite_ids = {}
     elite_armor_ids = {}
+    elite_mods = {}
+    elite_buffed = {}
 end

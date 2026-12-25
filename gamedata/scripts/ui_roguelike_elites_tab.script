@@ -1,0 +1,69 @@
+-- Pestana PDA "Elites": lista de enemigos elite detectados con su tipo y
+-- distancia. Las marcas en el mapa las crea roguelike_difficulty.
+local SINGLETON = nil
+
+local MOD_STRING = {
+    blindado = "roguelike_elite_blindado",
+    rapido = "roguelike_elite_rapido",
+    chips = "roguelike_elite_chips",
+}
+
+local function tr(id)
+    return game.translate_string(id)
+end
+
+function get_ui()
+    SINGLETON = SINGLETON or ui_roguelike_elites_tab()
+    SINGLETON:Reset()
+    return SINGLETON
+end
+
+class "ui_roguelike_elites_tab" (CUIScriptWnd)
+
+function ui_roguelike_elites_tab:__init()
+    super()
+    self:SetWndRect(Frect():set(0, 0, 1024, 768))
+    self.xml = CScriptXmlInit()
+    self.xml:ParseFile("ui_roguelike_elites.xml")
+    self.info_wnd = self.xml:InitTextWnd("elites_info", self)
+    self.rows = {}
+    for i = 1, 10 do
+        self.rows[i] = self.xml:InitTextWnd("row" .. i, self)
+    end
+end
+
+function ui_roguelike_elites_tab:Reset()
+    local elites = {}
+    pcall(function()
+        if roguelike_difficulty and roguelike_difficulty.get_elites then
+            elites = roguelike_difficulty.get_elites() or {}
+        end
+    end)
+    if #elites == 0 then
+        pcall(function() self.info_wnd:SetText(tr("pda_elites_empty")) end)
+    else
+        pcall(function()
+            self.info_wnd:SetText(string.format(tr("pda_elites_info"), #elites))
+        end)
+    end
+    for i = 1, 10 do
+        local e = elites[i]
+        if not e then
+            pcall(function() self.rows[i]:SetText("") end)
+        else
+            local mod = tr(MOD_STRING[e.mod] or MOD_STRING.chips)
+            local text = mod .. " - " .. tostring(e.section or "npc")
+            if e.dist then text = text .. " - " .. e.dist .. " m" end
+            pcall(function() self.rows[i]:SetText(text) end)
+        end
+    end
+end
+
+function ui_roguelike_elites_tab:Update()
+    CUIScriptWnd.Update(self)
+    local tg = time_global()
+    if not self._tmr or self._tmr < tg then
+        self._tmr = tg + 2000
+        self:Reset()
+    end
+end
