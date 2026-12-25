@@ -22,6 +22,7 @@ local cfg = {
     chance_per_level = 0.02,
     chance_cap = 0.60,
     elite_bonus = 0.15,
+    elite_chance = 0.08,
     max_chips = 2,
     max_tier = 5,
     boss_chips = true,
@@ -36,6 +37,8 @@ local HOSTILE_COMMS = {
 local CHIP_TYPES = { "dmg", "rof", "acc", "ctrl", "mag", "fia" }
 local BOSS_ARMOR_CHIP = "roguelike_chip_armor"
 local applied_enemy_weapons = {}
+local elite_ids = {}
+local elite_armor_ids = {}
 
 local function log(fmt, ...)
     local args = {...}
@@ -68,6 +71,7 @@ local function load_config()
         cfg.chance_per_level = rf("chance_per_level", cfg.chance_per_level)
         cfg.chance_cap = math.max(0, math.min(1, rf("chance_cap", cfg.chance_cap)))
         cfg.elite_bonus = rf("elite_bonus", cfg.elite_bonus)
+        cfg.elite_chance = rf("elite_chance", cfg.elite_chance)
         cfg.max_chips = math.max(0, math.floor(rf("max_chips", cfg.max_chips)))
         cfg.max_tier = math.max(1, math.min(5, math.floor(rf("max_tier", cfg.max_tier))))
         cfg.boss_chips = rb("boss_chips", cfg.boss_chips)
@@ -315,8 +319,9 @@ end
 function on_npc_before_hit(npc, shit, bone_id, flags)
     if not mode_active() or not cfg.enabled or not cfg.boss_armor_chip then return end
     if not npc or not shit then return end
-    if not is_boss_section(npc_section(npc)) then return end
-    apply_boss_armor_chip(npc)
+    local is_boss = is_boss_section(npc_section(npc))
+    if not is_boss and not is_elite_armor(npc) then return end
+    if is_boss then apply_boss_armor_chip(npc) end
 
     local outfit, is_outfit = get_npc_outfit(npc)
     if not outfit or not is_outfit then return end
@@ -329,19 +334,99 @@ function on_npc_before_hit(npc, shit, bone_id, flags)
     shit.power = power * (1 - reduction)
 end
 
+
+-- ---------------------------------------------------------------------------
+-- Enemigos elite con modificadores (F4 elite): blindado, rapido o con chips.
+-- Se marcan con un roll deterministico al spawnear y dieron mejor botin
+-- (roguelike_loot consulta is_elite). La marca visual se define aparte.
+-- ---------------------------------------------------------------------------
+
+local ELITE_MODS = { "blindado", "rapido", "chips" }
+
+local function force_enemy_chip(npc)
+    if not roguelike_chips
+        or type(roguelike_chips.install_chip_on_object) ~= "function" then return end
+    local wpn, is_wpn = get_npc_weapon(npc)
+    if not wpn or not is_wpn then return end
+    local existing = existing_chip_list(wpn)
+    if existing and #existing > 0 then return end
+    local level = actor_level()
+    local difficulty = 1
+    pcall(function() difficulty = roguelike_progression.difficulty_for_npc(npc) or 1 end)
+    local typ = CHIP_TYPES[1 + (enemy_roll(npc, 91) % #CHIP_TYPES)]
+    local sec = chip_section(typ, enemy_tier(level, difficulty))
+    pcall(function()
+        roguelike_chips.install_chip_on_object(wpn, sec, { silent = true })
+    end)
+end
+
+local function try_make_elite(npc)
+    if not mode_active() or not cfg.enabled then return end
+    if not is_hostile_enemy(npc) then return end
+    if is_boss_section(npc_section(npc)) then return end
+    local id = npc_id(npc)
+    if not id or elite_ids[id] then return end
+    local difficulty = 1
+    pcall(function() difficulty = roguelike_progression.difficulty_for_npc(npc) or 1 end)
+    local chance = cfg.elite_chance
+    if difficulty >= 4 then chance = chance + 0.10 end
+    chance = math.max(0, math.min(0.5, chance))
+    if enemy_roll(npc, 77) >= math.floor(chance * 10000) then return end
+    elite_ids[id] = true
+    local mod = ELITE_MODS[1 + (enemy_roll(npc, 78) % #ELITE_MODS)]
+    if mod == "blindado" then
+        local outfit, is_outfit = get_npc_outfit(npc)
+        if outfit and is_outfit and roguelike_chips
+            and type(roguelike_chips.install_chip_on_object) == "function" then
+            local ok, installed = pcall(function()
+                return roguelike_chips.install_chip_on_object(outfit, BOSS_ARMOR_CHIP, {
+                    silent = true, boss = true,
+                })
+            end)
+            if ok and installed then elite_armor_ids[id] = true end
+        end
+    elseif mod == "rapido" then
+        local wpn, is_wpn = get_npc_weapon(npc)
+        if wpn and is_wpn then
+            pcall(function()
+                local rpm = wpn:get_weapon_rpm()
+                if rpm and rpm > 0 then wpn:set_weapon_rpm(rpm * 1.3) end
+            end)
+        end
+    else
+        force_enemy_chip(npc)
+    end
+    log("enemigo elite %s (%s) id=%s", tostring(npc_section(npc)), mod, tostring(id))
+end
+
+function is_elite(npc)
+    local id = npc_id(npc)
+    return id ~= nil and elite_ids[id] == true
+end
+
+function is_elite_armor(npc)
+    local id = npc_id(npc)
+    return id ~= nil and elite_armor_ids[id] == true
+end
+
 function on_npc_spawn(npc, server_obj)
     if cfg.enabled and is_hostile_enemy(npc) then
         buff_npc_weapon(npc)
     end
     pcall(apply_enemy_chips, npc)
     pcall(apply_boss_armor_chip, npc)
+    pcall(try_make_elite, npc)
 end
 
 function on_game_start()
     applied_enemy_weapons = {}
+    elite_ids = {}
+    elite_armor_ids = {}
     load_config()
 end
 
 function on_game_end()
     applied_enemy_weapons = {}
+    elite_ids = {}
+    elite_armor_ids = {}
 end

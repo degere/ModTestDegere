@@ -599,6 +599,11 @@ function on_npc_death(victim, who)
     -- los chips son independientes de esta tirada)
     -- =========================================================
     local is_mutant = is_mut or (not is_stalker and mutant_key(victim) ~= nil)
+    local elite_victim = false
+    pcall(function()
+        elite_victim = roguelike_difficulty and roguelike_difficulty.is_elite
+            and roguelike_difficulty.is_elite(victim) or false
+    end)
     local chance = cfg.base_chance + (lvl - 1) * cfg.level_bonus
     -- Carroñero (run_scav): mas botín por baja (+10% de chance por rango)
     local scav_lv = 0
@@ -619,6 +624,9 @@ function on_npc_death(victim, who)
             end
         end
     end)
+    if elite_victim then
+        chance = math.min(1, chance + 0.25) -- elites dan mejor botin
+    end
     if roguelike_core.flow_float("loot") <= chance then
         local section = nil
         local mkey = not is_stalker and mutant_key(victim) or nil
@@ -655,6 +663,7 @@ function on_npc_death(victim, who)
     -- =========================================================
     local chip_parent = is_stalker and victim:id() or 65535
     local difficulty = enemy_difficulty(victim)
+    if elite_victim then difficulty = math.min(5, difficulty + 1) end
     local t1_max = math.max(1, math.floor(cfg.chip_t1_max))
     local high_max = math.max(0, math.floor(cfg.chip_high_max))
 
