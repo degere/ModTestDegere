@@ -147,7 +147,7 @@ Línea base con 3 escenas repetibles → scripts (debug, diag de peso 5 s, HUD, 
   penalties y barras netas), guardar/cargar (incluida la restauración de
   élites), muerte/borrado de saves con resumen al morir, minijefes/zonas,
   oleadas early balanceadas (nerf de perros) y log sin errores Lua.
-- Ajustes post-release: el engine fuerza  en
-   (todas las armaduras permiten mochila) y el taller de
+- Ajustes post-release: el engine fuerza `backpack_avaliable = true` en
+  `CCustomOutfit` (todas las armaduras permiten mochila) y el taller de
   mejoras vanilla cobra solo dinero, sin kits/partes (chips intactos).
-  Patch del engine regenerado y validado ().
+  Patch del engine regenerado y validado (`PATCH_APPLIES_OK`).
