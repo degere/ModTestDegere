@@ -72,6 +72,19 @@ index 68cfc2bb..79552bd1 100644
  			.def("ChangeEntityMorale", &CEntityCondition::ChangeEntityMorale)
  			.def("ChangeBleeding", &CEntityCondition::ChangeBleeding)
  			.def("BleedingSpeed", &CEntityCondition::BleedingSpeed)
+diff --git a/src/xrGame/CustomOutfit.cpp b/src/xrGame/CustomOutfit.cpp
+index 72631d2e..46a342be 100644
+--- a/src/xrGame/CustomOutfit.cpp
++++ b/src/xrGame/CustomOutfit.cpp
+@@ -119,6 +119,8 @@ void CCustomOutfit::Load(LPCSTR section)
+ 	m_BonesProtectionSect = READ_IF_EXISTS(pSettings, r_string, section, "bones_koeff_protection", "");
+ 	bIsHelmetAvaliable = !!READ_IF_EXISTS(pSettings, r_bool, section, "helmet_avaliable", true);
+ 	bIsBackpackAvaliable = !!READ_IF_EXISTS(pSettings, r_bool, section, "backpack_avaliable", true);
++	// Roguelike: todas las armaduras permiten equipar mochila (backpack).
++	bIsBackpackAvaliable = true;
+ 
+ 	// Added by Axel, to enable optional condition use on any item
+ 	m_flags.set(FUsingCondition, READ_IF_EXISTS(pSettings, r_bool, section, "use_condition", TRUE));
 diff --git a/src/xrGame/Entity.cpp b/src/xrGame/Entity.cpp
 index a5d6daa3..1d409167 100644
 --- a/src/xrGame/Entity.cpp
