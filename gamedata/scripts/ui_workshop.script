@@ -878,7 +878,7 @@ end
 -- stalkers_upgrade_info.ltx = 5%, multiplicado por eco_factor("upgrade").
 local MONEY_ONLY_UPGRADES = true
 local FIXER_MAX_PCT = 5
-local UPGRADE_NO_COST_PRICE = 20000 -- upgrades sin "cost" en item_upgrades.ltx
+local MIN_UPGRADE_PRICE = 20000 -- todas las mejoras son caras: minimo 20000 RU
 
 class "UIWorkshopUpgrade" (CUIScriptWnd)
 
@@ -1394,8 +1394,8 @@ function UIWorkshopUpgrade:UpgradePrice(section)
 	pcall(function()
 		local char_ini = ini_file("item_upgrades.ltx")
 		-- r_u32 aborta si la clave falta: validar antes de leer.
-		if not char_ini:section_exist(section) then price = UPGRADE_NO_COST_PRICE return end
-		if not char_ini:line_exist(section, "cost") then price = UPGRADE_NO_COST_PRICE return end
+		if not char_ini:section_exist(section) then price = MIN_UPGRADE_PRICE return end
+		if not char_ini:line_exist(section, "cost") then price = MIN_UPGRADE_PRICE return end
 		local cost = char_ini:r_u32(section, "cost") or 0
 		-- Tarifa fixer mas cara: 5% x factor de dificultad (misma formula
 		-- que inventory_upgrades.mech_discount, sin modificar su estado).
@@ -1404,6 +1404,8 @@ function UIWorkshopUpgrade:UpgradePrice(section)
 			eco = game_difficulties.get_eco_factor("upgrade") or 1
 		end
 		price = math.floor(cost * FIXER_MAX_PCT * eco)
+		-- Todas las mejoras son caras: nadie baja del minimo.
+		if price < MIN_UPGRADE_PRICE then price = MIN_UPGRADE_PRICE end
 	end)
 	return price
 end
