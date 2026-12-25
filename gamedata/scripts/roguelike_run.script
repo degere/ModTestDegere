@@ -215,6 +215,7 @@ local function reset_run_content()
     pcall(function() roguelike_perks.set_run_levels({}) end)
     pcall(function() roguelike_perks.set_cost_version(1) end)
     pcall(function() roguelike_reputation.reset_for_new_run() end)
+    pcall(function() roguelike_progression.reset_run_stats() end)
     if roguelike_campaign and type(roguelike_campaign.reset_run) == "function" then
         pcall(function() roguelike_campaign.reset_run() end)
     end
@@ -298,6 +299,7 @@ function on_new_game()
     pcall(function() roguelike_perks.set_run_levels({}) end)
     pcall(function() roguelike_perks.set_cost_version(1) end)
     pcall(function() roguelike_reputation.reset_for_new_run() end)
+    pcall(function() roguelike_progression.reset_run_stats() end)
     read_mode()
     pending_announce = "new"
     pcall(function()
@@ -330,6 +332,8 @@ function save_state(m_data)
             run_perks = roguelike_perks.get_run_levels(),
             perk_affinity = roguelike_perks.get_affinity(),
             reputation = roguelike_reputation.get_rep(),
+            kills = roguelike_progression.get_run_stats().kills,
+            xp_earned = roguelike_progression.get_run_stats().xp,
             perk_cost_version = roguelike_perks.get_cost_version(),
             loadout_given = not loadout_pending,
             chips     = roguelike_chips.get_chips_state(),
@@ -378,6 +382,7 @@ function load_state(m_data)
             pcall(function() roguelike_perks.set_run_levels(saved.run_perks) end)
             pcall(function() roguelike_perks.set_affinity(saved.perk_affinity) end)
             pcall(function() roguelike_reputation.set_rep(saved.reputation or {}) end)
+            pcall(function() roguelike_progression.set_run_stats({ kills = saved.kills or 0, xp = saved.xp_earned or 0 }) end)
             -- Saves viejos (sin perk_cost_version) usan costo legacy de 1 por rango
             pcall(function() roguelike_perks.set_cost_version(saved.perk_cost_version or 0) end)
             pcall(function()
@@ -478,6 +483,7 @@ function on_game_load()
         pcall(function() roguelike_perks.set_run_levels({}) end)
     pcall(function() roguelike_perks.set_cost_version(1) end)
     pcall(function() roguelike_reputation.reset_for_new_run() end)
+    pcall(function() roguelike_progression.reset_run_stats() end)
         read_mode() -- DESPUÉS de new_run: fija mode y class sobre el estado nuevo
         pending_announce = "new"
         loadout_pending = roguelike_core.is_mode_active()
@@ -697,6 +703,24 @@ function on_actor_death(victim, who)
 
     announce("Roguelike", "Muerte " .. tostring(roguelike_core.get_state().attempt)
         .. ". El Zone reclama su tributo.")
+    -- Resumen de muerte: zona, bajas, causa, semilla y XP ganada
+    pcall(function()
+        local stats = roguelike_progression.get_run_stats()
+        local st = roguelike_core.get_raw_state()
+        local cause_id = "roguelike_death_cause_env"
+        if who then
+            local is_mut = false
+            pcall(function() is_mut = IsMonster and IsMonster(who) or false end)
+            cause_id = is_mut and "roguelike_death_cause_mutant" or "roguelike_death_cause_npc"
+        end
+        local summary = game.translate_string("roguelike_death_summary")
+        summary = summary:gsub("%$ZONA%$", current_level_name())
+        summary = summary:gsub("%$KILLS%$", tostring(stats.kills))
+        summary = summary:gsub("%$CAUSA%$", game.translate_string(cause_id))
+        summary = summary:gsub("%$SEED%$", tostring(st.seed or 0))
+        summary = summary:gsub("%$XP%$", tostring(stats.xp))
+        announce("Resumen de muerte", summary)
+    end)
     show_death_menu()
     return false
 end

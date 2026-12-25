@@ -125,6 +125,28 @@ local function mutant_xp(victim)
     return nil
 end
 
+-- Estadisticas de la run para el resumen de muerte: bajas y XP ganada.
+local run_kills = 0
+local run_xp_earned = 0
+
+function get_run_stats()
+    return { kills = run_kills, xp = run_xp_earned }
+end
+
+function set_run_stats(t)
+    run_kills = 0
+    run_xp_earned = 0
+    if type(t) == "table" then
+        run_kills = tonumber(t.kills) or 0
+        run_xp_earned = tonumber(t.xp) or 0
+    end
+end
+
+function reset_run_stats()
+    run_kills = 0
+    run_xp_earned = 0
+end
+
 local function xp_for_npc(victim)
     local comm = nil
     local is_mut = false
@@ -260,6 +282,8 @@ function on_npc_death(victim, who)
         gained = math.max(1, math.floor(gained * 1.5))
     end
     st.xp = st.xp + gained
+    run_kills = run_kills + 1
+    run_xp_earned = run_xp_earned + gained
 
     -- Metagame: la XP total del personaje del roster persiste entre runs
     pcall(function() roguelike_meta.add_xp(st.class, gained) end)

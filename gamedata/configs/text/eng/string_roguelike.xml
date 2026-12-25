@@ -1019,4 +1019,16 @@
   <string id="roguelike_rep_freedom_task_text">
     <text>Reach allied reputation with Freedom.</text>
   </string>
+  <string id="roguelike_death_summary">
+    <text>Zone: $ZONA$ | Kills: $KILLS$ | Cause: $CAUSA$ | Seed: $SEED$ | XP: $XP$</text>
+  </string>
+  <string id="roguelike_death_cause_mutant">
+    <text>mutant</text>
+  </string>
+  <string id="roguelike_death_cause_npc">
+    <text>NPC</text>
+  </string>
+  <string id="roguelike_death_cause_env">
+    <text>environment</text>
+  </string>
 </string_table>
