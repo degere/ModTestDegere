@@ -14,6 +14,8 @@
 ]]
 
 local MAX_LEVEL = 50
+-- Puntos de perk de run por cada subida de nivel (arbol completo ~113 puntos).
+local RUN_POINTS_PER_LEVEL = 3
 
 -- XP base por eliminar un NPC, según su comunidad (facción).
 -- Valores provisionales de F1; balance en fases posteriores.
@@ -242,7 +244,7 @@ local function check_level_up()
     while st.level < MAX_LEVEL and st.xp >= xp_to_next(st.level) do
         st.xp    = st.xp - xp_to_next(st.level)
         st.level = st.level + 1
-        st.points = st.points + 1
+        st.points = st.points + RUN_POINTS_PER_LEVEL
         leveled  = true
     end
     if st.level >= MAX_LEVEL then

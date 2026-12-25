@@ -392,12 +392,16 @@ function run_points_available()
     return math.max(0, (st.points or 0) - spent)
 end
 
+-- Puntos de clase por nivel de metagame (arboles de clase costly 115-150).
+local CLASS_POINTS_PER_LEVEL = 4
+
 function class_points_available(class)
     if not class then return 0 end
     local lvl = roguelike_meta.meta_progress(class)
     local t = roguelike_meta.get_class_perk_levels(class)
     local spent = (cost_version == 0) and sum_levels(t) or spent_with_costs(t)
-    return math.max(0, (lvl - 1) - spent)
+    local earned = (lvl - 1) * CLASS_POINTS_PER_LEVEL
+    return math.max(0, earned - spent)
 end
 
 function get_perk_level(kind, class, id)
