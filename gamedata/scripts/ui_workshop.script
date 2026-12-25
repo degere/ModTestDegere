@@ -873,6 +873,9 @@ end
 --#															3. UPGRADE													#
 --######################################################################################################################
 
+-- Roguelike: mejoras vanilla del taller solo con dinero, sin kits/partes.
+local MONEY_ONLY_UPGRADES = true
+
 class "UIWorkshopUpgrade" (CUIScriptWnd)
 
 function UIWorkshopUpgrade:__init(xml, owner, x, y) super(xml, owner, x, y)
@@ -1200,8 +1203,7 @@ function UIWorkshopUpgrade:EvaluateUpgrades()
 			if self.upgr_xml[row][col].btn:GetCheck()
 			and (not self.inst_upgr[v.section])
 			then
-				self:DischargeKit(self.upgr_toolkit)
-				self:DischargeKit(v.tool)
+				-- MONEY_ONLY_UPGRADES: no se consumen kits/partes.
 				self.inst_upgr[v.section] = true
 				
 				utils_obj.play_sound("interface\\inv_slot")
@@ -1244,16 +1246,10 @@ function UIWorkshopUpgrade:EvaluateUpgrade(row, col, info)
 	-- Process the rest
 	else
 		
-		-- Flag 1: is workshop toolkit available
-		local main_tool = self.upgr_toolkit
-		flags[1] = main_tool and self.upgr_tools[main_tool] and is_not_empty(self.upgr_tools[main_tool]) and true or false
-		
-		-- Flag 2: is upgrade kit available
-		local tool = info.tool
-		flags[2] = tool and self.upgr_tools[tool] and is_not_empty(self.upgr_tools[tool]) and true or false
-		
-		-- Flag 3: is main toolkit available
-		flags[3] = self.toolkits_state[ math.ceil(col/2) ] and true or false
+		-- MONEY_ONLY_UPGRADES: kits/partes no son requisito; solo dinero.
+		flags[1] = true
+		flags[2] = true
+		flags[3] = true
 		
 		-- Flag 4: check if another upgrade in the same group is not installed
 		if (not info.solo) then
@@ -1340,6 +1336,12 @@ function UIWorkshopUpgrade:CollectUpgradekits(sec_add)
 end
 
 function UIWorkshopUpgrade:SetkitInfo(sec, XML_txt, XML_ico, XML_ico_tmp)
+	if MONEY_ONLY_UPGRADES then
+		local valid = sec and ini_sys:section_exist(sec)
+		if valid then utils_xml.set_icon(sec, false, XML_ico_tmp, XML_ico) end
+		XML_txt:SetText(valid and (clr_list["g"] .. "OK") or "")
+		return
+	end
 	local cnt = 0
 	if self.upgr_tools[sec] then
 		for id, num in pairs(self.upgr_tools[sec]) do
@@ -1383,6 +1385,20 @@ function UIWorkshopUpgrade:Close()
 	self.owner:Close()
 end
 
+function UIWorkshopUpgrade:UpgradePrice(section)
+	local price = 0
+	pcall(function()
+		local char_ini = ini_file("item_upgrades.ltx")
+		local cost = char_ini:r_u32(section, "cost") or 0
+		local pct = 2
+		if inventory_upgrades.get_price_percent then
+			pct = inventory_upgrades.get_price_percent() or pct
+		end
+		price = math.floor(cost * pct)
+	end)
+	return price
+end
+
 function UIWorkshopUpgrade:Upgrade()
 	local obj = self.CC:GetCell_Selected(true)
 	if (not obj) then
@@ -1407,6 +1423,20 @@ function UIWorkshopUpgrade:Upgrade()
 		end
 	end
 	
+	-- MONEY_ONLY_UPGRADES: cobrar solo dinero (mismo % que el menu vanilla).
+	local total_price = 0
+	for i=1,#sort_tbl do
+		total_price = total_price + self:UpgradePrice(sort_tbl[i])
+	end
+	local cash = db.actor:money()
+	if cash < total_price then
+		self.info_text:SetText(clr_list["o"] .. game.translate_string("st_upgr_enough_money")
+			.. "  |  " .. tostring(total_price) .. " RU")
+		return
+	end
+	if total_price > 0 then db.actor:give_money(-total_price) end
+	printf("Workshop roguelike: mejora cobrada %d RU", total_price)
+
 	-- Install upgrades
 	inventory_upgrades.force_upgrade = true
 	for i=1,#sort_tbl do
@@ -1415,12 +1445,14 @@ function UIWorkshopUpgrade:Upgrade()
 	end
 	inventory_upgrades.force_upgrade = false
 
-	-- Discharge tools
+	-- Discharge tools (desactivado en MONEY_ONLY_UPGRADES)
+	if not MONEY_ONLY_UPGRADES then
 	for i=1,#self.upgr_tools_pick do
 		local t_obj = level.object_by_id(self.upgr_tools_pick[i])
 		if t_obj then
 			utils_item.discharge(t_obj)
 		end
+	end
 	end
 		
 	-- Effect
