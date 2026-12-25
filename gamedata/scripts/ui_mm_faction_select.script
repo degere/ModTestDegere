@@ -50,6 +50,14 @@ local function with_roguelike_base_loadout(loadout)
 	for _, sec in ipairs(items) do
 		present[sec] = true
 	end
+	-- Roguelike siempre empieza con el PDA maximo (device_pda_3);
+	-- se reemplaza cualquier PDA previo del loadout seleccionado.
+	for i = #items, 1, -1 do
+		if string.find(items[i], "device_pda_", 1, true) then
+			present[items[i]] = nil
+			table.remove(items, i)
+		end
+	end
 	-- Roguelike siempre empieza con el cuchillo máximo; no conserva uno previo.
 	for i = #items, 1, -1 do
 		if items[i] ~= "wpn_knife5" and string.find(items[i], "wpn_knife", 1, true) then
@@ -58,7 +66,7 @@ local function with_roguelike_base_loadout(loadout)
 		end
 	end
 	local base = {
-		{ "cash", 1 }, { "device_pda_1", 1 }, { "device_flashlight", 1 },
+		{ "cash", 1 }, { "device_pda_3", 1 }, { "device_flashlight", 1 },
 		{ "itm_backpack", 1 }, { "box_matches", 1 }, { "flask", 1 },
 		{ "helm_resp", 1 }, { "novice_outfit", 1 }, { "wpn_knife5", 1 },
 		{ "stalker_patch", 1 }, { "bolt", 1 }, { "bread", 2 },
