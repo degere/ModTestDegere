@@ -65,10 +65,13 @@ Get-ChildItem -Path $src -Recurse -File | ForEach-Object {
     Install-File -Source $_.FullName -Relative (Join-Path "gamedata" $rel)
 }
 
-# El paquete EXE + overlay trae bin/AnomalyDX11.exe junto a tools/.
-$binSource = Join-Path $repo "bin\AnomalyDX11.exe"
-if (Test-Path $binSource) {
-    Install-File -Source $binSource -Relative (Join-Path "bin" "AnomalyDX11.exe")
+# El paquete EXE + overlay trae bin/ con el EXE y las DLLs de runtime
+# (sl.*.dll, nvngx_dlss.dll), necesarias también en una Anomaly vacia.
+$binSourceDir = Join-Path $repo "bin"
+if (Test-Path $binSourceDir) {
+    Get-ChildItem -Path $binSourceDir -File | ForEach-Object {
+        Install-File -Source $_.FullName -Relative (Join-Path "bin" $_.Name)
+    }
 }
 
 $manifest | Out-File -FilePath $manifestPath -Encoding utf8
