@@ -79,3 +79,29 @@ por arma. Para añadir otro perk, agregar la sección en roguelike_perks.ltx +
 entrada en PERKS (en roguelike_perks.script) + strings eng/spa. Los efectos
 disponibles son los Boost* de CActorCondition, setters directos de peso/condición
 y las APIs nativas de estadísticas de arma verificadas arriba.
+
+## Ampliaciones posterior a la versión inicial (24-dic, release)
+
+- **Perks v2** (`roguelike_perks.script` reescrito): costos por rango, fórmulas
+  desde la base, inmunidades agregadas con tope 60% y perk combinada `MaxVital`
+  (vida máxima + stamina máxima). Nuevos perks run: `run_scav`, `run_trade`,
+  `run_vital`, `run_last`, `run_leech`, `run_adren`; clase: `cls_s_breach`,
+  `cls_r_hunter`. Saves legacy (`cost_version = 0`) conservan costo 1 por rango.
+- **Ampliación de clases** (+18 perks): pistola +5, escopeta +5, rifle +8;
+  efectos `Leech`/`Adren` generalizados con `effect_power_on_kill`.
+- **Inmunidades completas**: `WoundImmunity` = balas ("Resistencia balística"),
+  `StrikeImmunity` (golpes), `FireWoundImmunity` (incendiarias) y
+  `ChemicalBurnImmunity` (químicos), en run y las 3 clases.
+- **Chips F4.4 v2 (sin rotura)**: todos los chips excepto `mag` y `wpnheal`
+  tienen penalty por tipo, escalando 10% por tier (T1=10% ... T5=50%, tope 90%).
+  `effective_totals`/`reapply_item_chips` recalculan stats desde la base y las
+  barras/texto muestran valores netos. Canceladas a pedido del jugador: rotura
+  de chips, alijo entre runs (F4.5) y muerte no Ironman (F4.7).
+- **F4.6 Reputación de facciones** (`roguelike_reputation.script`): dolg y
+  freedom; matar miembro -2, matar bandit/monolith/greh +1 a ambas; tramos
+  hostil <= -3 / aliado >= 3 con relaciones del engine; comercio y botín
+  modificados; misiones PDA por facción.
+- **Resumen al morir**: anuncio con zona, bajas, causa de muerte, semilla y XP
+  ganada (el flujo activo es el Game Over vanilla).
+- **UI PDA**: selección de filas corregida (off-by-one) y rediseño estilo
+  Skill System con texturas de la comunidad (ver créditos en README/INSTALACION).

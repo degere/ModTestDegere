@@ -133,3 +133,17 @@ Línea base con 3 escenas repetibles → scripts (debug, diag de peso 5 s, HUD, 
   `Modo normal` / `Modo corto`, guardado en `character_creation` y leído por
   `roguelike_run.read_mode()` al crear la run. LTX `[core] campaign_mode` sigue
   como valor por defecto si el menú no escribe selección.
+
+## 6. Release (24-dic, segunda mitad)
+
+- `debug = false` en `[core]` de `roguelike_mod.ltx` (release).
+- Paquete generado con `tools/build_release_package.py`:
+  `releases/Anomaly-Roguelike-1.5.3.zip` (+ `.sha256`), con el EXE de
+  `roguelike-main` (SetMaxHealth/GetMaxHealth), DLLs de runtime, gamedata
+  completa, instalador y README (`docs/INSTALACION.md` con créditos a la
+  comunidad).
+- Checklist final pendiente de verificación en juego por el jugador: 3 clases y
+  kit, niveles/perks (compra y persistencia de clase), chips (instalación,
+  penalties y barras netas), guardar/cargar (incluida la restauración de
+  élites), muerte/borrado de saves con resumen al morir, minijefes/zonas,
+  oleadas early balanceadas (nerf de perros) y log sin errores Lua.

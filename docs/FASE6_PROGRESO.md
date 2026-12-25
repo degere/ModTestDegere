@@ -94,3 +94,17 @@ F6 ya fue verificada por el jugador. Estos puntos quedan como checklist para com
 ## Próxima fase
 
 Ver [FASE7_PLAN.md](FASE7_PLAN.md): minijefes que desbloquean zonas y puntos de comercio.
+
+## Ampliaciones de enemigos (24-dic, release)
+
+- **Enemigos élite con modificadores** (`roguelike_difficulty.script`):
+  `try_make_elite` al spawnear (`elite_chance = 0.08` en `[enemy_chips]`, +0.10
+  desde dificultad 4, tope 0.5). Modificadores: `blindado` (chip de armadura +
+  reducción de daño), `rapido` (RPM x1.3) y `chips` (fuerza un chip en el arma).
+- **Marcas en mapa/minimap**: spot de objeto por tipo con hint ("Elite
+  blindado/rapido/con chips"); el tipo se persiste en el objeto de servidor
+  (`roguelike_elite`) y se restaura al cargar/cambiar de nivel; se limpia al
+  morir. El loot de élites tiene +25% de chance y difficulty +1.
+- **Nerf de perros early**: `dog_attack_params_weak` mordida 0.24 -> 0.16 y
+  salto 0.32 -> 0.22; `rl_wave_small_mutant` quita pseudodog y deja una entrada
+  de perro (resto `flesh_weak`).

@@ -51,14 +51,36 @@ los chips nativos y algunos buffs no funcionarán con Anomaly stock.
 1. Cierra Anomaly antes de instalar.
 2. Instala el paquete y abre el juego con `bin/AnomalyDX11.exe` o con el launcher
    configurado para DX11.
-3. Con `debug = true` en `gamedata/configs/mods/roguelike_mod.ltx`, revisa
-   `appdata/logs/xray_<usuario>.log` para `[roguelike]`.
+3. El release viene con `debug = false`. Si necesitás logs, activá
+   `debug = true` temporalmente en `gamedata/configs/mods/roguelike_mod.ltx`
+   y revisá `appdata/logs/xray_<usuario>.log` para `[roguelike]`.
 4. Crea una run Roguelike nueva y comprueba el kit de clase.
 
 El flujo de muerte publicable es el **Game Over vanilla**: el botón **Nueva
 partida** crea una run nueva y los saves de la run anterior se eliminan. El
 diálogo Experimental de Roguelike con selección de semilla está inactivo; no
 debe dárselo por funcional.
+
+## Créditos a la comunidad
+
+Este mod se apoya en trabajo de terceros. Gracias a sus autores:
+
+- **Modded Exes / xray-monolith** — motor open source de `themrdemonized` sobre el que corre el mod (rama `roguelike-main`).
+  https://github.com/themrdemonized/xray-monolith
+- **S.T.A.L.K.E.R. Anomaly 1.5.3** — plataforma de juego.
+  https://www.moddb.com/mods/stalker-anomaly
+- **Haruka Skill System v1.5.0** ("Anomaly Skill System") — texturas de barras de progreso, fondo de skills e íconos
+  (`ui_haruka_skills.dds`, `ui_haruka_skills_bar.dds`, `ui_icons_skills.dds`).
+  https://www.moddb.com/mods/stalker-anomaly/addons/anomaly-skill-system
+- **Skills Expansion 2.1** — íconos de skills/traits y texturas de interfaz
+  (`ui_icons_ut_skills.dds`, `ui_icons_ut_traits.dds`, `ui_buttons_ut_traits.dds`, `ui_traits_interface.dds`).
+  https://www.moddb.com/mods/stalker-anomaly/addons/skills-expansion-for-anomaly-skill-system
+- **Skill System UI in PDA v1.1 (Eslider)** — referencia de diseño del menú de perks del PDA
+  (filas con ícono + nombre + barra + %, panel de detalle con botón grande).
+  https://www.moddb.com/mods/stalker-anomaly/addons/skill-system-ui-in-pda
+
+Las texturas de los mods de skills se incluyen en `gamedata/textures/ui/` y sus definiciones
+en `gamedata/configs/ui/textures_descr/` para que la UI del juego las resuelva.
 
 ## Licencia
 
