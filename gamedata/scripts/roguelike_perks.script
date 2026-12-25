@@ -159,9 +159,15 @@ local function default_costs(p)
 end
 for _, p in ipairs(PERKS) do p.costs = default_costs(p) end
 
+-- Multiplicadores de costo: acompanan los puntos por nivel (run x3, clase x4)
+-- para que los perks por nivel queden parecido al ritmo original.
+local RUN_COST_MULT = 3
+local CLASS_COST_MULT = 4
+
 local function rank_cost(p, target_level)
     local c = p.costs[target_level] or p.costs[#p.costs] or 1
-    return c
+    local mult = (p.kind == "run") and RUN_COST_MULT or CLASS_COST_MULT
+    return c * mult
 end
 
 -- Version de costos persistida en la run: 0 = saves viejos (costo 1 por rango),
