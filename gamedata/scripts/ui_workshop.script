@@ -878,6 +878,7 @@ end
 -- stalkers_upgrade_info.ltx = 5%, multiplicado por eco_factor("upgrade").
 local MONEY_ONLY_UPGRADES = true
 local FIXER_MAX_PCT = 5
+local UPGRADE_NO_COST_PRICE = 20000 -- upgrades sin "cost" en item_upgrades.ltx
 
 class "UIWorkshopUpgrade" (CUIScriptWnd)
 
@@ -1393,8 +1394,8 @@ function UIWorkshopUpgrade:UpgradePrice(section)
 	pcall(function()
 		local char_ini = ini_file("item_upgrades.ltx")
 		-- r_u32 aborta si la clave falta: validar antes de leer.
-		if not char_ini:section_exist(section) then return end
-		if not char_ini:line_exist(section, "cost") then return end
+		if not char_ini:section_exist(section) then price = UPGRADE_NO_COST_PRICE return end
+		if not char_ini:line_exist(section, "cost") then price = UPGRADE_NO_COST_PRICE return end
 		local cost = char_ini:r_u32(section, "cost") or 0
 		-- Tarifa fixer mas cara: 5% x factor de dificultad (misma formula
 		-- que inventory_upgrades.mech_discount, sin modificar su estado).
